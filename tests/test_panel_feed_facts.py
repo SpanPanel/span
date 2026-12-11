@@ -12,15 +12,17 @@ the panel has not published it: `feeds_role` on the feedthrough power sensor,
 `fed_by_device_type` on the grid power sensor beside `at_service_entrance`, and
 `data_model_version` on the software version sensor beside `panel_size`.
 
-Two values share a name and must stay apart. The rating current monitoring
-judges the mains against, `package_ratings.service_rating_a`, is the main
-breaker, else the protection ahead of the upstream lugs. The utility service
-rating is a fact about the installation and never stands in for either, so the
-monitor's limit is the same on every capture as before the sensor existed.
+Two ratings must stay apart. The mains limit current monitoring judges the
+mains against, `package_ratings.mains_limit_a`, is the main breaker, else the
+protection ahead of the upstream lugs. The utility service rating,
+`snapshot.service_rating_a`, is a fact about the installation and never stands
+in for either, so the monitor's limit is the same on every capture as before
+the sensor existed.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Final
 
@@ -32,7 +34,7 @@ from span_panel_api import SpanPanelSnapshot
 
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.id_builder import build_panel_unique_id
-from custom_components.span_panel.package_ratings import service_rating_a
+from custom_components.span_panel.package_ratings import mains_limit_a
 from custom_components.span_panel.sensor_definitions import STATUS_SENSORS
 from custom_components.span_panel.sensor_panel import SpanPanelStatus
 
@@ -46,8 +48,8 @@ from .captures_replay import (
     without_topics,
 )
 from .factories import SpanPanelSnapshotFactory
-from .test_expected_entities import _install
-from .test_panel_properties import _coordinator
+from .helpers import coordinator_stand_in
+from .replayed_panel import install_replay
 
 LUGS_TYPE: Final = "energy.ebus.device.lugs"
 SERVICE_RATING: Final = "service_rating"
@@ -96,15 +98,26 @@ def _lugs(tree: RetainedTree, direction: str) -> str | None:
     return found[0] if found else None
 
 
+def _mapping(value: object) -> Mapping[str, object]:
+    """Return `value` as a string-keyed mapping, or an empty one.
+
+    Every level of a Homie `$description` is optional and parsed JSON is
+    `object`, so each level is narrowed here rather than at each read, which
+    keeps `Any` out of the reads below.
+    """
+    if not isinstance(value, Mapping):
+        return {}
+    return {str(key): item for key, item in value.items()}
+
+
 def _declares_service_rating(tree: RetainedTree) -> bool:
     """Whether the upstream lugs' `$description` declares `connection/service-rating`."""
     upstream = _lugs(tree, "UPSTREAM")
     if upstream is None:
         return False
-    nodes = description(tree, upstream).get("nodes")
-    connection = nodes.get("connection") if isinstance(nodes, dict) else None
-    properties = connection.get("properties") if isinstance(connection, dict) else None
-    return isinstance(properties, dict) and "service-rating" in properties
+    nodes = _mapping(description(tree, upstream).get("nodes"))
+    properties = _mapping(_mapping(nodes.get("connection")).get("properties"))
+    return "service-rating" in properties
 
 
 DECLARING: Final = [c for c in CAPTURES if _declares_service_rating(c.tree())]
@@ -120,7 +133,7 @@ def _entity_id(hass: HomeAssistant, serial: str, key: str) -> str | None:
 async def _attributes(hass: HomeAssistant, captured: Capture, key: str) -> dict[str, object]:
     """Install the capture; answer the state attributes of the panel sensor with this key."""
     tree = captured.tree()
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     entity_id = _entity_id(hass, str(entry.unique_id), key)
     assert entity_id is not None, key
     state = hass.states.get(entity_id)
@@ -146,7 +159,7 @@ def test_the_captures_hold_each_fact_both_published_and_unpublished() -> None:
 async def test_a_panel_declaring_a_service_rating_has_the_disabled_sensor(
     hass: HomeAssistant, captured: Capture
 ) -> None:
-    entry = await _install(hass, captured.tree(), captured.name)
+    entry = await install_replay(hass, captured.tree(), captured.name)
     entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
 
     assert entity_id is not None
@@ -167,7 +180,7 @@ async def test_the_enabled_sensor_reads_the_utility_service_rating(
     tree = captured.tree()
     rating = snapshot(tree).service_rating_a
     assert rating is not None
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
     assert entity_id is not None
 
@@ -188,7 +201,7 @@ async def test_a_declared_service_rating_not_yet_published_still_has_its_sensor(
     assert upstream is not None
     unpublished = without_topics(tree, upstream, "connection/service-rating")
     assert snapshot(unpublished).service_rating_a is None
-    entry = await _install(hass, unpublished, captured.name)
+    entry = await install_replay(hass, unpublished, captured.name)
     entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
     assert entity_id is not None
 
@@ -199,7 +212,7 @@ async def test_a_declared_service_rating_not_yet_published_still_has_its_sensor(
 
 @pytest.mark.parametrize("captured", NOT_DECLARING, ids=[c.name for c in NOT_DECLARING])
 async def test_a_panel_not_declaring_it_has_none(hass: HomeAssistant, captured: Capture) -> None:
-    entry = await _install(hass, captured.tree(), captured.name)
+    entry = await install_replay(hass, captured.tree(), captured.name)
 
     assert _entity_id(hass, str(entry.unique_id), SERVICE_RATING) is None
 
@@ -254,7 +267,8 @@ def test_an_unpublished_data_model_version_is_omitted(hass: HomeAssistant) -> No
     (software_version,) = STATUS_SENSORS
 
     def attributes(panel: SpanPanelSnapshot) -> dict[str, object]:
-        sensor = SpanPanelStatus(_coordinator(hass, panel, None), software_version, panel)
+        coordinator, _ = coordinator_stand_in(hass, panel)
+        sensor = SpanPanelStatus(coordinator, software_version, panel)
         return dict(sensor.extra_state_attributes or {})
 
     assert attributes(published)["data_model_version"] == "1.0"
@@ -279,4 +293,4 @@ def test_monitoring_still_judges_the_mains_against_the_breaker_or_upstream_prote
     captured: Capture,
 ) -> None:
     """No third fallback: the utility service rating never becomes the monitor's limit."""
-    assert service_rating_a(snapshot(captured.tree())) == MAINS_LIMIT_A[captured.name]
+    assert mains_limit_a(snapshot(captured.tree())) == MAINS_LIMIT_A[captured.name]

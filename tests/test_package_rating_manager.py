@@ -964,7 +964,7 @@ async def test_a_capacity_above_a_lowered_service_rating_is_removed_and_told(
 
     assert (
         "**Name of circuit-2**: the 20-30 ratings you copied from the SPAN app add up to more than the panel's "
-        "service rating of 40 A, so they were removed."
+        "mains rating of 40 A (its main breaker, else the protection ahead of it), so they were removed."
     ) in _message(hass, entry)
 
 

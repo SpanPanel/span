@@ -86,8 +86,7 @@ from .captures_replay import (
     without_topics,
 )
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
-from .replayed_panel import PANEL_NAME, Panel, replayed_panels
-from .test_expected_entities import FRESH_INSTALL_OPTIONS
+from .replayed_panel import FRESH_INSTALL_OPTIONS, PANEL_NAME, Panel, replayed_panels
 
 BEFORE: Final = "r202639-e"
 AFTER: Final = "r202645-e"

@@ -125,8 +125,8 @@ The following terms appear throughout this document and in the integration's sen
 
 L1/L2 Voltage and Main Breaker Rating are off by default; enable them from the panel's device page if you want them.
 
-On a panel with no main breaker, current monitoring judges the mains against the Upstream Protection Rating. The Service Rating describes the utility service
-rather than the protection that limits this panel, so monitoring does not judge against it.
+Current monitoring judges the mains against the panel's **mains rating**: its main breaker, or on a panel with no main breaker the Upstream Protection Rating.
+The Service Rating describes the utility service rather than the protection that limits this panel, so monitoring does not judge against it.
 
 **The three Feedthrough sensors and the two Downstream current sensors are off by default.** The eBus specification's maintainer has documented that the panel's
 feedthrough (downstream lugs) figures cannot be relied on: the energy registers can decrease or go negative, the power reading is inverted relative to every

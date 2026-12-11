@@ -19,8 +19,8 @@
     "spaces_changed": "**{circuit}**: cambiaron los espacios de interruptor de este circuito, por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron.",
     "rating_undeclared": "**{circuit}**: el panel ya no informa una capacidad para este circuito, por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron.",
     "circuit_removed": "**{circuit}**: este circuito ya no está en el panel, por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron.",
-    "above_service_rating": "**{circuit}**: las capacidades {package} que copiaste de la app de SPAN suman más que la capacidad de servicio del panel, de {service} A, por lo que se eliminaron.",
-    "service_rating_undeclared": "**{circuit}**: el panel ya no informa una capacidad de servicio, por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron.",
+    "above_service_rating": "**{circuit}**: las capacidades {package} que copiaste de la app de SPAN suman más que la capacidad de la alimentación principal del panel, de {service} A (su interruptor principal o, si no tiene, la protección aguas arriba), por lo que se eliminaron.",
+    "service_rating_undeclared": "**{circuit}**: el panel ya no informa una capacidad de la alimentación principal (su interruptor principal o, si no tiene, la protección aguas arriba), por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron.",
     "panel_describes_breakers": "**{circuit}**: el panel ahora publica cada circuito de un interruptor de varias cargas con su propia capacidad, que es la que usa el monitoreo de corriente, por lo que las capacidades {package} que copiaste de la app de SPAN se eliminaron."
   }
 }

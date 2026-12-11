@@ -463,11 +463,11 @@ def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
 class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, SpanPanelSnapshot]):
     """Panel power sensor with calculated amperage attribute.
 
-    Backs Current Power, Feed Through Power, Battery Power, PV Power, Grid Power
-    and Site Power. The attributes that qualify one of them alone belong to that
-    sensor's own subclass -- `SpanPanelCurrentPowerSensor`,
-    `SpanPanelFeedthroughPowerSensor` -- and never here, where they would read as
-    qualifying every other sensor's value too.
+    Renders Battery Power, PV Power, Grid Power and Site Power itself, and is the
+    base of `SpanPanelCurrentPowerSensor` and `SpanPanelFeedthroughPowerSensor`,
+    which render Current Power and Feed Through Power. An attribute that
+    qualifies one sensor alone belongs to that sensor's subclass and never here,
+    where it would read as qualifying every other sensor's value too.
     """
 
     def __init__(

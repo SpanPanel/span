@@ -45,7 +45,7 @@ from custom_components.span_panel.runtime import loaded_runtime_data
 
 from .captures_replay import ReplayClient, capture, replay
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
-from .test_expected_entities import FRESH_INSTALL_OPTIONS
+from .replayed_panel import FRESH_INSTALL_OPTIONS
 
 SETTLE_TIMEOUT_S = 5.0
 """How long a test waits for Home Assistant to settle before it calls the reload stuck."""

@@ -54,7 +54,6 @@ from custom_components.span_panel.sensor_definitions import (
     GRID_POWER_FLOW_SENSOR,
     PANEL_DATA_STATUS_SENSORS,
     PANEL_ENERGY_SENSORS,
-    PANEL_POWER_SENSORS,
     PV_METADATA_SENSORS,
     PV_POWER_SENSOR,
     SITE_POWER_SENSOR,
@@ -918,18 +917,27 @@ def test_parse_numeric_state_ignores_non_numeric_value() -> None:
     assert _parse_numeric_state(restored) == (None, None)
 
 
-_PANEL_LEVEL_POWER_SENSORS: Final = (
-    *PANEL_POWER_SENSORS,
-    BATTERY_POWER_SENSOR,
-    PV_POWER_SENSOR,
-    GRID_POWER_FLOW_SENSOR,
-    SITE_POWER_SENSOR,
+_PANEL_LEVEL_POWER_SENSORS: Final[
+    tuple[tuple[type[SpanPanelPowerSensor], SpanPanelDataSensorEntityDescription], ...]
+] = (
+    (SpanPanelCurrentPowerSensor, CURRENT_POWER_SENSOR),
+    (SpanPanelFeedthroughPowerSensor, FEEDTHROUGH_POWER_SENSOR),
+    (SpanPanelPowerSensor, BATTERY_POWER_SENSOR),
+    (SpanPanelPowerSensor, PV_POWER_SENSOR),
+    (SpanPanelPowerSensor, GRID_POWER_FLOW_SENSOR),
+    (SpanPanelPowerSensor, SITE_POWER_SENSOR),
 )
+"""Each panel-level power sensor with the class production builds it with."""
 
 
-@pytest.mark.parametrize("description", _PANEL_LEVEL_POWER_SENSORS, ids=lambda d: d.key)
+@pytest.mark.parametrize(
+    ("sensor_class", "description"),
+    _PANEL_LEVEL_POWER_SENSORS,
+    ids=[description.key for _, description in _PANEL_LEVEL_POWER_SENSORS],
+)
 def test_panel_power_sensor_reads_unknown_while_panel_offline(
     hass: HomeAssistant,
+    sensor_class: type[SpanPanelPowerSensor],
     description: SpanPanelDataSensorEntityDescription,
 ) -> None:
     """An offline panel's power is unknown, never a 0 W nobody measured.
@@ -946,7 +954,7 @@ def test_panel_power_sensor_reads_unknown_while_panel_offline(
         power_flow_site=1300.0,
     )
     coordinator = _make_coordinator(hass, snapshot)
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = sensor_class(coordinator, description, snapshot)
     sensor._update_native_value()
     assert isinstance(sensor.native_value, float)
 

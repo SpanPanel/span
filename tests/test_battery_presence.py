@@ -23,7 +23,8 @@ from custom_components.span_panel.util import SUB_DEVICE_BESS, classify_sub_devi
 
 from .captures_replay import snapshot
 from .factories import SpanPanelSnapshotFactory
-from .test_expected_entities import _battery_unvalued, _install, _no_battery
+from .replayed_panel import install_replay
+from .test_expected_entities import _battery_unvalued, _no_battery
 
 
 @pytest.fixture(autouse=True)
@@ -68,7 +69,7 @@ async def test_a_declared_battery_gets_its_device_before_its_first_reading(
     assert unvalued.present is True
     assert unvalued.soe_percentage is None
 
-    entry = await _install(hass, tree, "battery-declared-unvalued")
+    entry = await install_replay(hass, tree, "battery-declared-unvalued")
     (battery,) = _battery_devices(hass, entry.entry_id)
     registry = er.async_get(hass)
     soe = [
@@ -86,6 +87,6 @@ async def test_a_panel_that_declares_no_battery_gets_none(hass: HomeAssistant) -
     tree = _no_battery()
     assert snapshot(tree).battery.present is False
 
-    entry = await _install(hass, tree, "battery-undeclared")
+    entry = await install_replay(hass, tree, "battery-undeclared")
 
     assert _battery_devices(hass, entry.entry_id) == []

@@ -31,8 +31,8 @@ from .captures_replay import (
     panel_device_id,
     snapshot,
 )
+from .replayed_panel import install_replay
 from .test_current_monitor import _make_hass, _make_monitor
-from .test_expected_entities import _install
 
 CIRCUIT_TYPE = "energy.ebus.device.circuit"
 
@@ -62,7 +62,7 @@ async def test_each_settable_lock_is_a_lock_entity_on_its_set_topic(
 ) -> None:
     tree = captured.tree()
     replayed = snapshot(tree)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     registered = _registered(hass, entry.entry_id)
 
     for evse_id, evse in replayed.evse.items():
@@ -79,7 +79,7 @@ async def test_readings_exist_exactly_where_declared(
     tree = captured.tree()
     replayed = snapshot(tree)
     panel = panel_device_id(tree)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     registered = _registered(hass, entry.entry_id)
     serial = replayed.serial_number
 
@@ -107,7 +107,7 @@ async def test_a_circuit_that_declares_no_switch_has_no_control(
 ) -> None:
     tree = captured.tree()
     serial = snapshot(tree).serial_number
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     registered = _registered(hass, entry.entry_id)
 
     for circuit in devices_of_type(tree, CIRCUIT_TYPE):

@@ -32,7 +32,8 @@ from custom_components.span_panel.id_builder import build_circuit_unique_id
 
 from .captures_replay import CAPTURES, Capture, snapshot
 from .factories import SpanCircuitSnapshotFactory
-from .test_expected_entities import _install, _topology
+from .replayed_panel import install_replay
+from .test_expected_entities import _topology
 
 FACTS: Final = ("tags", "locations", "dedicated", "poles", "connection_point")
 """The circuit facts, by the name each carries as an attribute and in the topology."""
@@ -103,7 +104,7 @@ async def _power_sensor_attributes(
     """Install the capture; answer each circuit with its power sensor's state attributes."""
     tree = captured.tree()
     replayed = snapshot(tree)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     registry = er.async_get(hass)
     found: list[tuple[str, SpanCircuitSnapshot, dict[str, object]]] = []
     for circuit_id, circuit in replayed.circuits.items():
@@ -144,7 +145,7 @@ async def test_the_topology_carries_each_circuit_fact_or_null(
 ) -> None:
     tree = captured.tree()
     replayed = snapshot(tree)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     records = topology["circuits"]

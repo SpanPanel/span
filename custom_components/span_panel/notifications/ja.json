@@ -19,8 +19,8 @@
     "spaces_changed": "**{circuit}**: この回路のブレーカースペースが変わったため、SPAN アプリからコピーした {package} の定格は削除されました。",
     "rating_undeclared": "**{circuit}**: パネルがこの回路の定格を報告しなくなったため、SPAN アプリからコピーした {package} の定格は削除されました。",
     "circuit_removed": "**{circuit}**: この回路はパネルにもうないため、SPAN アプリからコピーした {package} の定格は削除されました。",
-    "above_service_rating": "**{circuit}**: SPAN アプリからコピーした {package} の定格の合計がパネルのサービス定格 {service} A を超えているため、削除されました。",
-    "service_rating_undeclared": "**{circuit}**: パネルがサービス定格を報告しなくなったため、SPAN アプリからコピーした {package} の定格は削除されました。",
+    "above_service_rating": "**{circuit}**: SPAN アプリからコピーした {package} の定格の合計がパネルの主幹定格 {service} A（主幹ブレーカー、ない場合は上流保護）を超えているため、削除されました。",
+    "service_rating_undeclared": "**{circuit}**: パネルが主幹定格（主幹ブレーカー、ない場合は上流保護）を報告しなくなったため、SPAN アプリからコピーした {package} の定格は削除されました。",
     "panel_describes_breakers": "**{circuit}**: パネルが複数負荷ブレーカーの各回路をそれぞれの定格で公開するようになり、電流モニタリングはその定格を使用するため、SPAN アプリからコピーした {package} の定格は削除されました。"
   }
 }

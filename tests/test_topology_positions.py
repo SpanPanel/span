@@ -16,7 +16,8 @@ import pytest
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from .captures_replay import CAPTURES, Capture, RetainedTree, capture, panel_device_id, snapshot
-from .test_expected_entities import R202639_CAPTURE, _install, _topology
+from .replayed_panel import install_replay
+from .test_expected_entities import R202639_CAPTURE, _topology
 
 UNKNOWN_MODEL: Final = "UNKNOWN"
 
@@ -37,7 +38,7 @@ def _unknown_model() -> RetainedTree:
 async def _positions(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, tree: RetainedTree, stem: str
 ) -> dict[str, object]:
-    entry = await _install(hass, tree, stem)
+    entry = await install_replay(hass, tree, stem)
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     return topology

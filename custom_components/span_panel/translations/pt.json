@@ -464,10 +464,10 @@
       "message": "O painel não publica uma capacidade de disjuntor para este circuito, por isso não é possível copiar capacidades da aplicação SPAN para ele."
     },
     "package_ratings_no_service_rating": {
-      "message": "O painel não publica uma capacidade de serviço, por isso as capacidades copiadas da aplicação SPAN não podem ser verificadas com ela."
+      "message": "O painel não publica uma capacidade da alimentação principal (o seu disjuntor principal ou, na falta dele, a proteção a montante), por isso as capacidades copiadas da aplicação SPAN não podem ser verificadas com ela."
     },
     "package_ratings_not_arrived": {
-      "message": "O painel não reportou a capacidade deste circuito, o seu espaço de disjuntor ou a sua capacidade de serviço, com os quais as capacidades copiadas são verificadas, por isso não podem ser verificadas."
+      "message": "O painel não reportou a capacidade deste circuito, o seu espaço de disjuntor ou a sua capacidade da alimentação principal (o seu disjuntor principal ou, na falta dele, a proteção a montante), com os quais as capacidades copiadas são verificadas, por isso não podem ser verificadas."
     },
     "package_ratings_panel_describes_breakers": {
       "message": "Este painel publica cada circuito de um disjuntor de várias cargas com a sua própria capacidade, e a monitorização de corrente avalia os circuitos que partilham um contador segundo essas capacidades, por isso não há capacidades a copiar da aplicação SPAN."
@@ -482,7 +482,7 @@
       "message": "A primeira capacidade tem de ser os {panel_rating} A que o painel publica para este circuito. Introduza as capacidades pela ordem em que a aplicação SPAN as mostra."
     },
     "package_ratings_above_service_rating": {
-      "message": "As capacidades copiadas da aplicação SPAN somam mais do que a capacidade de serviço do painel, de {service_rating} A."
+      "message": "As capacidades copiadas da aplicação SPAN somam mais do que a capacidade da alimentação principal do painel, de {service_rating} A (o seu disjuntor principal ou, na falta dele, a proteção a montante)."
     },
     "package_ratings_circuit_unknown": {
       "message": "Este painel não tem nenhum circuito com esse identificador."
@@ -727,7 +727,7 @@
     },
     "set_circuit_package_ratings": {
       "name": "Definir capacidades do pacote do circuito",
-      "description": "Copiar da aplicação SPAN as capacidades de um disjuntor tandem, pela ordem em que as mostra (20-30A é [20, 30]), para que a monitorização de corrente avalie o espaço do circuito pelos dois disjuntores em conjunto. A primeira tem de ser a capacidade que o painel publica para o circuito, e apenas a capacidade do painel limpa-as. O sensor de capacidade do disjuntor continua a mostrar a capacidade do painel. Só é oferecido para um circuito que ocupa um ou dois espaços de disjuntor, com os dois disjuntores em conjunto não acima da capacidade de serviço do painel, e não num painel que publica cada circuito de um disjuntor de várias cargas com a sua própria capacidade. Uma cópia para um circuito que ocupa dois espaços é guardada mas não aplicada, porque o painel indica apenas a média das duas fases desse circuito, o que pode ocultar uma fase sobrecarregada.",
+      "description": "Copiar da aplicação SPAN as capacidades de um disjuntor tandem, pela ordem em que as mostra (20-30A é [20, 30]), para que a monitorização de corrente avalie o espaço do circuito pelos dois disjuntores em conjunto. A primeira tem de ser a capacidade que o painel publica para o circuito, e apenas a capacidade do painel limpa-as. O sensor de capacidade do disjuntor continua a mostrar a capacidade do painel. Só é oferecido para um circuito que ocupa um ou dois espaços de disjuntor, com os dois disjuntores em conjunto não acima da capacidade da alimentação principal do painel (o seu disjuntor principal ou, na falta dele, a proteção a montante), e não num painel que publica cada circuito de um disjuntor de várias cargas com a sua própria capacidade. Uma cópia para um circuito que ocupa dois espaços é guardada mas não aplicada, porque o painel indica apenas a média das duas fases desse circuito, o que pode ocultar uma fase sobrecarregada.",
       "fields": {
         "circuit_id": {
           "name": "Circuito",

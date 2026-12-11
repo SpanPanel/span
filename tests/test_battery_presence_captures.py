@@ -15,7 +15,7 @@ from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.util import SUB_DEVICE_BESS, classify_sub_device_identifier
 
 from .captures_replay import CAPTURES, Capture, devices_of_type, snapshot
-from .test_expected_entities import _install
+from .replayed_panel import install_replay
 
 BATTERY_TYPE = "energy.ebus.device.bess"
 
@@ -45,7 +45,7 @@ async def test_a_battery_device_exists_exactly_where_one_is_declared(
     tree = captured.tree()
     replayed = snapshot(tree)
     declared = bool(devices_of_type(tree, BATTERY_TYPE))
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     batteries = _battery_devices(hass, entry.entry_id)
 
     assert len(batteries) == (1 if declared else 0)
@@ -81,7 +81,7 @@ async def test_a_circuit_fed_battery_reports_its_connection(
     tree = captured.tree()
     replayed = snapshot(tree)
     assert replayed.battery.connected is True
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     (battery,) = _battery_devices(hass, entry.entry_id)
     connected = [
         entity

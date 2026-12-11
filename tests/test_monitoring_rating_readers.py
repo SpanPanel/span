@@ -25,14 +25,15 @@ from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.counter_plausibility import LIFETIME_HOURS, lifetime_bound_wh
 from custom_components.span_panel.id_builder import build_circuit_unique_id
 from custom_components.span_panel.package_rating_manager import PackageRatingManager
-from custom_components.span_panel.package_ratings import service_rating_a
+from custom_components.span_panel.package_ratings import mains_limit_a
 from custom_components.span_panel.sensor import create_circuit_sensors
 from custom_components.span_panel.sensor_circuit import SpanCircuitPowerSensor
 from custom_components.span_panel.sensor_definitions import CIRCUIT_BREAKER_RATING_SENSOR
 
 from .captures_replay import CAPTURES, Capture, snapshot
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
-from .test_expected_entities import _install, _topology
+from .replayed_panel import install_replay
+from .test_expected_entities import _topology
 
 SERVICE_A: Final = 100
 PANEL_A: Final = 20.0
@@ -187,7 +188,7 @@ async def test_a_copied_package_does_not_change_the_energy_counter_bound(
 def _capture_with_headroom(captured: Capture) -> tuple[str, float, int] | None:
     """Return a one-space circuit whose rating, doubled as a tandem, fits the service rating, with its rating and space."""
     snap = snapshot(captured.tree())
-    service = service_rating_a(snap)
+    service = mains_limit_a(snap)
     if service is None:
         return None
     for circuit_id, circuit in sorted(snap.circuits.items()):
@@ -246,7 +247,7 @@ async def test_a_replay_with_one_stored_package_reports_its_capacity(
     tree = captured.tree()
     replayed = snapshot(tree)
 
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     topology = await _topology(hass, hass_ws_client, entry)
 
     assert isinstance(topology, dict)
@@ -284,7 +285,7 @@ async def test_a_replay_of_a_panel_that_describes_its_breakers_drops_a_stored_pa
     entry_id = f"entry-{captured.name}"
     _store_one_package(hass_storage, entry_id, circuit_id, panel_a, space)
 
-    entry = await _install(hass, captured.tree(), captured.name)
+    entry = await install_replay(hass, captured.tree(), captured.name)
     topology = await _topology(hass, hass_ws_client, entry)
     await hass.async_block_till_done()
 

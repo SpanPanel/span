@@ -435,7 +435,7 @@ SERVICE_RATING_SENSOR: Final = SpanPanelDataSensorEntityDescription(
 """The utility service rating at the upstream lugs, shaped like `upstream_protection_rating`.
 
 A fact about the installation, not a limit: current monitoring judges the mains
-against `package_ratings.service_rating_a`, the main breaker else the upstream
+against `package_ratings.mains_limit_a`, the main breaker else the upstream
 protection, and never against this.
 """
 
