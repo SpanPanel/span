@@ -772,6 +772,7 @@ async def test_diagnostics_hold_no_postal_code(hass: HomeAssistant) -> None:
         config_entry_id=entry.entry_id,
         overlay=CurationOverlay.empty(),
         pv_binding=entry.runtime_data.pv_binding,
+        bess_binding=entry.runtime_data.bess_binding,
     )
     (postal_code_sensor,) = (
         sensor

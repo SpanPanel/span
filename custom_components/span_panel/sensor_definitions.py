@@ -1000,6 +1000,28 @@ the BESS's own `$description`, and each sensor its Repair mention and its
 unavailability when the panel stops resolving the property.
 """
 
+BESS_UNIT_BATTERY_SENSOR: SpanBessMetadataSensorEntityDescription = (
+    SpanBessMetadataSensorEntityDescription(
+        key="battery_level",
+        field_path=BATTERY_SENSOR.field_path,
+        translation_key=BATTERY_SENSOR.translation_key,
+        native_unit_of_measurement=BATTERY_SENSOR.native_unit_of_measurement,
+        state_class=BATTERY_SENSOR.state_class,
+        suggested_display_precision=BATTERY_SENSOR.suggested_display_precision,
+        device_class=BATTERY_SENSOR.device_class,
+        value_fn=lambda b: b.soe_percentage,
+    )
+)
+"""`BATTERY_SENSOR` on the card of a battery the battery card does not read.
+
+The same source field, translation, unit, class and precision, under the key
+`battery_level`, which the card's unique ids carry. `BATTERY_SENSOR` keeps the
+key it has always had, `storage_battery_percentage`, which the battery card's
+panel-scoped id is built from; an own card has no such id to keep. Typed as a
+metadata description so that one entity class renders every sensor on an own
+card, as `SpanPVInverterSensor` renders every sensor on an inverter's.
+"""
+
 # ---------------------------------------------------------------------------
 # PV metadata sensors (on the solar sub-device, or on each inverter's)
 # ---------------------------------------------------------------------------
@@ -1460,6 +1482,7 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         *EVSE_SENSORS,
         *SHED_FORECAST_SENSORS,
         BATTERY_SENSOR,
+        BESS_UNIT_BATTERY_SENSOR,
         BATTERY_POWER_SENSOR,
         PV_POWER_SENSOR,
         GRID_POWER_FLOW_SENSOR,

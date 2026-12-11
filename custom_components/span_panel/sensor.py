@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from span_panel_api import SpanPanelSnapshot
 
 from .adoption import create_adopted_sensors
+from .bess_binding import own_battery_cards
 from .const import (
     CONF_DEVICE_NAME,
     ENABLE_PANEL_NET_ENERGY_SENSORS,
@@ -41,6 +42,7 @@ from .sensor_definitions import (
     BATTERY_SENSOR,
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
+    BESS_UNIT_BATTERY_SENSOR,
     CURRENT_POWER_SENSOR,
     DECLARED_PANEL_READINGS,
     DOWNSTREAM_L1_CURRENT_SENSOR,
@@ -67,6 +69,7 @@ from .sensor_definitions import (
 from .sensor_evse import SpanEvseSensor
 from .sensor_panel import (
     SpanBessMetadataSensor,
+    SpanBessUnitSensor,
     SpanMidSensor,
     SpanPanelBattery,
     SpanPanelCurrentPowerSensor,
@@ -91,6 +94,7 @@ from .util import (
 # Export the sensor classes for backward compatibility with tests
 __all__ = [
     "SpanBessMetadataSensor",
+    "SpanBessUnitSensor",
     "SpanMidSensor",
     "SpanCircuitEnergySensor",
     "SpanCircuitPowerSensor",
@@ -148,6 +152,7 @@ async def async_setup_entry(
             config_entry_id=config_entry.entry_id,
             overlay=config_entry.runtime_data.curation,
             pv_binding=config_entry.runtime_data.pv_binding,
+            bess_binding=config_entry.runtime_data.bess_binding,
         )
 
         # Add all native sensor entities
@@ -482,6 +487,36 @@ def create_battery_sensors(
     return entities
 
 
+def create_battery_unit_sensors(
+    coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
+) -> list[SpanBessUnitSensor]:
+    """Create the sensors of every battery the battery card does not read, each on its own card.
+
+    The battery card's sensors, read from that battery: state of charge, the
+    metadata, and the telemetry the battery publishes, gated as the battery
+    card gates its own. Not the panel's battery power flow, which is a site
+    figure and stays on the battery card alone.
+    """
+    entities: list[SpanBessUnitSensor] = []
+    for card in own_battery_cards(
+        coordinator.config_entry.runtime_data.bess_binding,
+        snapshot,
+        _panel_name(coordinator),
+        use_circuit_numbers=coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
+        panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+    ):
+        descriptions = [BESS_UNIT_BATTERY_SENSOR, *BESS_METADATA_SENSORS]
+        if battery_has_telemetry(card.battery):
+            descriptions.extend(
+                desc for desc in BESS_TELEMETRY_SENSORS if desc.value_fn(card.battery) is not None
+            )
+        entities.extend(
+            SpanBessUnitSensor(coordinator, description, snapshot, card)
+            for description in descriptions
+        )
+    return entities
+
+
 def _panel_name(coordinator: SpanPanelCoordinator) -> str:
     return (
         coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
@@ -617,6 +652,7 @@ def create_native_sensors(
     | SpanCircuitEnergySensor
     | SpanPanelBattery
     | SpanBessMetadataSensor
+    | SpanBessUnitSensor
     | SpanPVMetadataSensor
     | SpanPVInverterSensor
     | SpanEvseSensor
@@ -634,6 +670,7 @@ def create_native_sensors(
         | SpanCircuitEnergySensor
         | SpanPanelBattery
         | SpanBessMetadataSensor
+        | SpanBessUnitSensor
         | SpanPVMetadataSensor
         | SpanPVInverterSensor
         | SpanEvseSensor
@@ -646,6 +683,7 @@ def create_native_sensors(
     entities.extend(create_panel_sensors(coordinator, snapshot, config_entry))
     entities.extend(create_circuit_sensors(coordinator, snapshot, config_entry))
     entities.extend(create_battery_sensors(coordinator, snapshot))
+    entities.extend(create_battery_unit_sensors(coordinator, snapshot))
     entities.extend(create_mid_sensors(coordinator, snapshot))
     entities.extend(create_shed_forecast_sensors(coordinator, snapshot))
     entities.extend(create_pcs_sensors(coordinator, snapshot))

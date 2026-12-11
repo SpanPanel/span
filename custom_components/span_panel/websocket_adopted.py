@@ -65,6 +65,7 @@ from .websocket_panel import resolve_panel_device
 if TYPE_CHECKING:
     from span_panel_api import SpanPanelSnapshot
 
+    from .bess_binding import BessBinding
     from .pv_binding import PvBinding
 
 
@@ -166,7 +167,13 @@ async def handle_adopted_list(
     # Each device's row list, held here as the same object its group carries, so
     # one pass both opens the group and fills it.
     grouped: dict[str, list[dict[str, Any]]] = {}
-    for row in _rows(hass, snapshot, entry.entry_id, pv_binding=runtime_data.pv_binding):
+    for row in _rows(
+        hass,
+        snapshot,
+        entry.entry_id,
+        pv_binding=runtime_data.pv_binding,
+        bess_binding=runtime_data.bess_binding,
+    ):
         rows = grouped.get(row.device_identifier)
         if rows is None:
             rows = []
@@ -270,7 +277,13 @@ async def handle_adopted_curate(
     entry, runtime_data, snapshot = resolved
 
     key: str = msg["key"]
-    candidates = _rows(hass, snapshot, entry.entry_id, pv_binding=runtime_data.pv_binding)
+    candidates = _rows(
+        hass,
+        snapshot,
+        entry.entry_id,
+        pv_binding=runtime_data.pv_binding,
+        bess_binding=runtime_data.bess_binding,
+    )
     row = {candidate.key: candidate for candidate in candidates}.get(key)
     if row is None:
         connection.send_error(msg["id"], "unknown_key", f"No curatable row is keyed {key!r}")
@@ -334,6 +347,7 @@ def _rows(
     config_entry_id: str,
     *,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> list[_AdoptableRow]:
     """Every row on this panel a user may curate, in a deterministic order.
 
@@ -414,6 +428,7 @@ def _rows(
             entity_registry,
             config_entry_id=config_entry_id,
             pv_binding=pv_binding,
+            bess_binding=bess_binding,
         ),
         key=lambda adopted: (adopted.device_identifier, adopted.row.path),
     ):

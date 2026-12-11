@@ -73,7 +73,13 @@ from .adapter_fixtures import (
     pv_inverters_tree,
     schema_one_tree,
 )
-from .captures_replay import ReplayClient, RetainedTree, description, replay
+from .captures_replay import (
+    ReplayClient,
+    RetainedTree,
+    description,
+    replay,
+    with_second_battery,
+)
 from .helpers import add_main_meter_consumed_energy, watch_add_and_remove
 
 PANEL_NAME: Final = "Span Panel"
@@ -83,6 +89,10 @@ CHARGER: Final = "evse"
 
 GENERATOR: Final = "generator-1"
 """A device of a type this integration models nothing for, added so it is adopted."""
+
+SECOND_BATTERY: Final = "bess-2"
+SECOND_BATTERY_SERIAL: Final = "SYNTHETIC-BESS-0002"
+"""A second battery beside the capture's, so each battery's own card is built."""
 
 VENDOR_NODE: Final = "vendor"
 """A node of vendor readings added to the panel's own device, which become extension entities."""
@@ -131,7 +141,9 @@ def _every_kind_tree() -> RetainedTree:
     - a device of a type the integration models nothing for, with a property
       for each platform an adopted property can take;
     - two vendor readings on the panel's own device, which become extension
-      entities on the panel's card.
+      entities on the panel's card;
+    - a second battery (`with_second_battery`), which a first setup gives a
+      card of its own, as it gives the first.
 
     The devices added are listed among the panel's children, without which the
     tree never completes and the replay never becomes ready.
@@ -220,7 +232,7 @@ def _every_kind_tree() -> RetainedTree:
         "control/mode": "AUTO",
         "control/setpoint": "50",
     }
-    return tree
+    return with_second_battery(tree, device_id=SECOND_BATTERY, serial=SECOND_BATTERY_SERIAL)
 
 
 def _add_entry(hass: HomeAssistant, tree: RetainedTree) -> tuple[MockConfigEntry, ReplayClient]:

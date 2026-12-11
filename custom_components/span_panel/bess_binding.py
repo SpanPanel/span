@@ -6,7 +6,7 @@ card -- state of charge, the battery's metadata and telemetry, `bess_connected`
 they read `snapshot.battery`, which was the first battery in tree order. The
 battery is recorded once, at the first setup that sees one, by its `batteries`
 key and its device id, and those entities read it from then on (`source`).
-Every other battery is left to a card of its own (`has_own_card`).
+Every other battery gets a card of its own (`has_own_card`, `own_battery_cards`).
 
 Where the first setup sees several batteries at once, the registry decides. A
 battery card already registered is an install upgrading to this release: its
@@ -42,11 +42,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .util import EMPTY_BATTERY, bess_device_identifier
+from .helpers import resolve_battery_display_suffixes
+from .util import EMPTY_BATTERY, bess_device_identifier, bess_unit_device_info
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
+    from homeassistant.helpers.device_registry import DeviceInfo
     from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
 
 _LOGGER = logging.getLogger(__name__)
@@ -121,6 +123,61 @@ def battery_for(
             if battery.device_id == device_id:
                 return battery
     return keyed if keyed is not None else EMPTY_BATTERY
+
+
+@dataclass(frozen=True, slots=True)
+class OwnBatteryCard:
+    """A battery's own card, as the setup that builds it saw the battery."""
+
+    key: str
+    """The battery's `batteries` key at this setup, which the card's identifier and unique ids carry."""
+
+    battery: SpanBatterySnapshot
+    """The battery at this setup: what decides which of its entities are created."""
+
+    device_info: DeviceInfo
+
+    def read(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
+        """Return what the card's entities read: this battery, followed by its device id where its key moved."""
+        return battery_for(snapshot, self.key, self.battery.device_id)
+
+
+def own_battery_cards(
+    binding: BessBinding,
+    snapshot: SpanPanelSnapshot,
+    panel_name: str,
+    *,
+    use_circuit_numbers: bool,
+    panel_device_id: str,
+) -> list[OwnBatteryCard]:
+    """Return the card of every battery the battery card does not read, as this setup builds it.
+
+    One list for every platform, so the sensors and the link of a battery are
+    built for the same batteries under the same card. A card is identified by
+    the battery's key at this setup. A key that moves in the running session,
+    as a serial published late moves it, leaves the card reading its battery by
+    device id (`OwnBatteryCard.read`); the next setup builds the card under the
+    new key, and the card under the old one stays registered, with entities
+    nothing provides any more, until its owner removes it, as a departed
+    inverter's card does.
+    """
+    suffixes = resolve_battery_display_suffixes(snapshot, use_circuit_numbers)
+    return [
+        OwnBatteryCard(
+            key,
+            battery,
+            bess_unit_device_info(
+                snapshot.serial_number,
+                key,
+                battery,
+                panel_name,
+                suffixes[key],
+                panel_device_id=panel_device_id,
+            ),
+        )
+        for key, battery in snapshot.batteries.items()
+        if binding.has_own_card(key)
+    ]
 
 
 def read_record(stored: object) -> StoredBessBinding | None:

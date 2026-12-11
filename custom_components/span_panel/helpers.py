@@ -22,6 +22,7 @@ from span_panel_api import (
 
 from .entity_resolver import (  # noqa: F401
     build_bess_unique_id_for_entry,
+    build_bess_unit_unique_id_for_entry,
     build_binary_sensor_unique_id_for_entry,
     build_evse_unique_id_for_entry,
     build_mid_unique_id_for_entry,
@@ -41,6 +42,7 @@ from .id_builder import (  # noqa: F401
     PANEL_ENTITY_SUFFIX_MAPPING,
     PANEL_SUFFIX_MAPPING,
     build_bess_unique_id,
+    build_bess_unit_unique_id,
     build_binary_sensor_unique_id,
     build_circuit_unique_id,
     build_evse_unique_id,
@@ -70,8 +72,10 @@ __all__ = [
     "CircuitFacts",
     "adopted_capability_tokens",
     "build_bess_unique_id",
+    "build_bess_unit_unique_id",
     "build_mid_unique_id",
     "build_bess_unique_id_for_entry",
+    "build_bess_unit_unique_id_for_entry",
     "build_mid_unique_id_for_entry",
     "build_binary_sensor_unique_id",
     "build_binary_sensor_unique_id_for_entry",
@@ -123,6 +127,8 @@ __all__ = [
     "match_circuit_id",
     "outside_meter_label",
     "remove_withdrawn_controls",
+    "resolve_battery_display_suffix",
+    "resolve_battery_display_suffixes",
     "resolve_evse_display_suffix",
     "resolve_pv_display_suffix",
     "resolve_pv_display_suffixes",
@@ -578,7 +584,14 @@ def resolve_pv_display_suffix(
     Returns None for an inverter no circuit feeds. See
     `resolve_pv_display_suffixes`, which keeps several inverters' names apart.
     """
-    circuit = snapshot.circuits.get(pv.feed_circuit_id) if pv.feed_circuit_id else None
+    return _feeding_circuit_suffix(pv.feed_circuit_id, snapshot, use_circuit_numbers)
+
+
+def _feeding_circuit_suffix(
+    feed_circuit_id: str | None, snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> str | None:
+    """Name a device after the circuit feeding it, in the mode the user names circuits in; see `resolve_pv_display_suffix`."""
+    circuit = snapshot.circuits.get(feed_circuit_id) if feed_circuit_id else None
     if circuit is None:
         return None
     if circuit.measures_outside_panel:
@@ -587,6 +600,39 @@ def resolve_pv_display_suffix(
         name: str = circuit.name
         return name
     return construct_circuit_identifier_from_tabs(circuit.tabs, circuit.circuit_id)
+
+
+def _distinct_suffixes(
+    suffixes: Mapping[str, str | None], fallbacks: Mapping[str, str | None]
+) -> dict[str, str]:
+    """Make every device's suffix distinct: missing or shared ones take their fallback, then an ordinal.
+
+    Keyed like `suffixes`. A suffix that is missing or that another device
+    shares is replaced by its fallback; whatever is still missing or shared
+    then takes an ordinal, assigned in key order and never one another device
+    already holds. `resolve_pv_display_suffixes` and
+    `resolve_battery_display_suffixes` both resolve collisions here, so two
+    kinds of device never come to number theirs differently.
+    """
+    counts = Counter(suffixes.values())
+    resolved = {
+        key: fallbacks[key] if suffix is None or counts[suffix] > 1 else suffix
+        for key, suffix in suffixes.items()
+    }
+    counts = Counter(resolved.values())
+    taken = {suffix for suffix, count in counts.items() if suffix is not None and count == 1}
+    distinct: dict[str, str] = {}
+    ordinal = 0
+    for key in sorted(resolved):
+        suffix = resolved[key]
+        if suffix is not None and suffix in taken:
+            distinct[key] = suffix
+            continue
+        ordinal += 1
+        while str(ordinal) in taken:
+            ordinal += 1
+        distinct[key] = str(ordinal)
+    return {key: distinct[key] for key in suffixes}
 
 
 def resolve_pv_display_suffixes(
@@ -611,28 +657,61 @@ def resolve_pv_display_suffixes(
     named by its positions rather than by the name the user gave it.
     """
     inverters = snapshot.pv_inverters
-    suffixes = {
+    suffixes: dict[str, str | None] = {
         key: resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers)
         for key, pv in inverters.items()
     }
     if len(suffixes) < 2:
         return suffixes
-    counts = Counter(suffixes.values())
-    for key, pv in inverters.items():
-        if suffixes[key] is None or counts[suffixes[key]] > 1:
-            suffixes[key] = resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers=True)
-    counts = Counter(suffixes.values())
-    taken = {suffix for suffix, count in counts.items() if suffix is not None and count == 1}
-    ordinal = 0
-    for key in sorted(suffixes):
-        suffix = suffixes[key]
-        if suffix is not None and suffix in taken:
-            continue
-        ordinal += 1
-        while str(ordinal) in taken:
-            ordinal += 1
-        suffixes[key] = str(ordinal)
-    return suffixes
+    fallbacks = {
+        key: resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers=True)
+        for key, pv in inverters.items()
+    }
+    return dict(_distinct_suffixes(suffixes, fallbacks))
+
+
+def resolve_battery_display_suffix(
+    battery: SpanBatterySnapshot, snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> str | None:
+    """Resolve the display suffix for one battery's own card: its feeding circuit, else its model.
+
+    The circuit as `resolve_pv_display_suffix` names an inverter's. A battery
+    fed through the panel's lugs has no circuit, and takes its model. None
+    for one with neither; see `resolve_battery_display_suffixes`.
+    """
+    fed = _feeding_circuit_suffix(battery.feed_circuit_id, snapshot, use_circuit_numbers)
+    model: str | None = battery.model
+    return fed if fed is not None else model
+
+
+def resolve_battery_display_suffixes(
+    snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> dict[str, str]:
+    """Resolve every battery's display suffix, distinct from each other's, and never missing.
+
+    Keyed like `snapshot.batteries`, and resolved over every battery, the one
+    the battery card reads included, as `resolve_pv_display_suffixes` resolves
+    over every inverter. Each starts from `resolve_battery_display_suffix`;
+    where that is missing or shared, a circuit-fed battery falls back to its
+    breaker positions, and whatever is still missing or shared then takes an
+    ordinal in key order. So two batteries of one model and no circuit are
+    numbered, and discovery order never decides a name.
+
+    Unlike an inverter's, a battery's suffix is never missing: its card's name
+    always carries one, because `{panel name} Battery` alone is the battery
+    card's name.
+    """
+    batteries = snapshot.batteries
+    return _distinct_suffixes(
+        {
+            key: resolve_battery_display_suffix(battery, snapshot, use_circuit_numbers)
+            for key, battery in batteries.items()
+        },
+        {
+            key: resolve_battery_display_suffix(battery, snapshot, use_circuit_numbers=True)
+            for key, battery in batteries.items()
+        },
+    )
 
 
 def has_power_flows(snapshot: SpanPanelSnapshot) -> bool:

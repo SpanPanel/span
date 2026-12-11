@@ -33,7 +33,7 @@ from custom_components.span_panel.id_builder import (
     build_binary_sensor_unique_id,
     build_panel_unique_id,
 )
-from custom_components.span_panel.util import bess_device_identifier
+from custom_components.span_panel.util import bess_device_identifier, bess_unit_device_identifier
 
 from .captures_replay import (
     BESS_TYPE,
@@ -183,6 +183,15 @@ async def stored(hass: HomeAssistant, panel: Panel) -> StoredBessBinding | None:
     return await store_for(hass, panel.entry).async_load()
 
 
+def own_card_id(hass: HomeAssistant, panel: Panel, key: str) -> str:
+    """Return the registry id of battery `key`'s own card."""
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, bess_unit_device_identifier(panel.serial, key)), panel.entry.entry_id
+    )
+    assert device is not None, f"no card of its own for battery {key}"
+    return device.id
+
+
 def devices(hass: HomeAssistant, panel: Panel) -> set[str]:
     return {
         device.id
@@ -254,7 +263,10 @@ async def test_a_second_battery_appearing_changes_no_legacy_card_value(
     await panel.restart_on(two)
     assert legacy_card(hass, panel) == before
     assert card_device(hass, panel) == device_before
-    assert devices(hass, panel) == device_ids
+    # Nothing removed; the one device added is the second battery's own card.
+    added = devices(hass, panel) - device_ids
+    assert device_ids <= devices(hass, panel)
+    assert added == {own_card_id(hass, panel, SECOND_SERIAL)}
 
 
 async def test_the_legacy_card_telemetry_follows_the_bound_battery(

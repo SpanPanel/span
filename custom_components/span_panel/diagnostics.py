@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_ACCESS_TOKEN
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from span_panel_api import (
     MaskedTree,
     SpanMqttClient,
@@ -24,9 +24,11 @@ from .const import (
     CONF_EBUS_BROKER_USERNAME,
     CONF_HOP_PASSPHRASE,
     CONF_PANEL_CA_PEM,
+    DOMAIN,
     PANEL_CA_PENDING,
 )
 from .counter_plausibility import implausible_counters
+from .extension import battery_key_of_scope
 from .helpers import (
     has_solar_source,
     identity_digest,
@@ -35,6 +37,7 @@ from .helpers import (
 )
 from .runtime import SpanPanelConfigEntry, loaded_runtime_data
 from .schema_validation import SchemaFindings
+from .util import SUB_DEVICE_BESS, battery_key_of_device_identifier
 
 if TYPE_CHECKING:
     from .bess_binding import BessBinding, BessBindingMode
@@ -74,7 +77,9 @@ class EntityRow(TypedDict):
     device_id: str | None
 
 
-def _entity_registry_rows(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> list[EntityRow]:
+def _entity_registry_rows(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> list[EntityRow]:
     """Every registry entry this config entry owns, with the fields that explain it.
 
     The registry is where an upgrade complaint is actually settled, and none of it
@@ -93,14 +98,28 @@ def _entity_registry_rows(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> l
 
     Safe by construction rather than by redaction, which is the rule this payload
     is built to: every field is registry bookkeeping. `unique_id` embeds the panel
-    serial, which `panel.serial_number` already carries.
+    serial, which `panel.serial_number` already carries. An entity on a
+    battery's own card also embeds that card's battery key, which is usually
+    the battery's serial; it is digested where it appears, as the `battery`
+    block digests it (`_shown_battery_key`), so the row still says which card
+    it is on.
     """
     registry = er.async_get(hass)
+    card_keys = _own_battery_card_keys(hass, entry)
+
+    def unique_id_shown(registry_entry: er.RegistryEntry) -> str:
+        key = None if registry_entry.device_id is None else card_keys.get(registry_entry.device_id)
+        if key is None:
+            return registry_entry.unique_id
+        return registry_entry.unique_id.replace(
+            f"_{SUB_DEVICE_BESS}_{key}", f"_{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, key)}"
+        )
+
     return sorted(
         (
             EntityRow(
                 entity_id=registry_entry.entity_id,
-                unique_id=registry_entry.unique_id,
+                unique_id=unique_id_shown(registry_entry),
                 disabled_by=registry_entry.disabled_by.value
                 if registry_entry.disabled_by
                 else None,
@@ -403,22 +422,62 @@ class BatteryBlock(TypedDict):
     batteries: dict[str, BatteryRow]
 
 
+def _shown_battery_key(snapshot: SpanPanelSnapshot, key: str) -> str:
+    """Return a battery key as diagnostics show it: a feeding circuit's id as `circuits` shows it, else digested.
+
+    A battery's key is its serial, else the circuit feeding it, else its device
+    id, and a device id can embed a serial too, so every key but a circuit's is
+    digested as the capability tokens are. A key no battery holds now -- an own
+    card's from before its key moved -- is digested too.
+    """
+    battery = snapshot.batteries.get(key)
+    if battery is not None and battery.feed_circuit_id == key:
+        return key
+    return identity_digest(key)
+
+
+def _own_battery_card_keys(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> dict[str, str]:
+    """`{registry device id: battery key}` for every battery's own card this entry registers, current or not."""
+    keys: dict[str, str] = {}
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        for domain, identifier in device.identifiers:
+            key = battery_key_of_device_identifier(identifier) if domain == DOMAIN else None
+            if key is not None:
+                keys[device.id] = key
+    return keys
+
+
+def _curation_shown(
+    snapshot: SpanPanelSnapshot, records: dict[str, dict[str, str]]
+) -> dict[str, dict[str, str]]:
+    """Return the curation records, each battery key in a key's scope shown by `_shown_battery_key`.
+
+    A key is `{scope}/{node}/{property}`, and a battery's own scope is
+    `bess_{battery key}`; the node and property are Homie ids, which hold no
+    `/`, so the scope is everything before the last two.
+    """
+    shown: dict[str, dict[str, str]] = {}
+    for key, record in records.items():
+        parts = key.rsplit("/", 2)
+        battery_key = battery_key_of_scope(parts[0]) if len(parts) == 3 else None
+        if battery_key is None:
+            shown[key] = record
+            continue
+        scope = f"{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, battery_key)}"
+        shown["/".join((scope, *parts[1:]))] = record
+    return shown
+
+
 def _battery(snapshot: SpanPanelSnapshot, identity: BessBinding) -> BatteryBlock:
     """Which battery the battery card reads, what it reads, and each battery's place.
 
-    A battery's key is its serial, else the circuit feeding it, else its device
-    id, and a device id can embed a serial too, so every key is digested as
-    the capability tokens are -- except a feeding circuit's id, shown as the
-    `circuits` block already shows it. `card_reads` is the battery the card
-    reads, `together` where it reads several batteries together, or nothing
-    yet.
+    Every key is shown by `_shown_battery_key`. `card_reads` is the battery
+    the card reads, `together` where it reads several batteries together, or
+    nothing yet.
     """
 
     def shown(key: str) -> str:
-        battery = snapshot.batteries.get(key)
-        if battery is not None and battery.feed_circuit_id == key:
-            return key
-        return identity_digest(key)
+        return _shown_battery_key(snapshot, key)
 
     source = identity.source(snapshot)
     reads: str | None
@@ -551,7 +610,7 @@ async def async_get_config_entry_diagnostics(
     return {
         "config_entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "panel_ca": _panel_ca(entry),
-        "entities": _entity_registry_rows(hass, entry),
+        "entities": _entity_registry_rows(hass, entry, snapshot),
         "panel": panel_data,
         "circuits": circuit_data,
         # One row per group of circuits that share one meter or one relay: each
@@ -585,5 +644,5 @@ async def async_get_config_entry_diagnostics(
         # Keys and enum values only -- no wire values, no user free text (names
         # and icons live in Core's registry, not here). Same withholding rules
         # as the adoption block above.
-        "adopted_curation": runtime_data.curation.as_dicts(),
+        "adopted_curation": _curation_shown(snapshot, runtime_data.curation.as_dicts()),
     }

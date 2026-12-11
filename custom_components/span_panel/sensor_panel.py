@@ -17,6 +17,7 @@ from .coordinator import SpanPanelCoordinator
 from .energy_orientation import EnergyBinding
 from .helpers import (
     build_bess_unique_id_for_entry,
+    build_bess_unit_unique_id_for_entry,
     build_mid_unique_id_for_entry,
     build_pv_inverter_unique_id_for_entry,
     construct_panel_unique_id_for_entry,
@@ -37,7 +38,7 @@ from .sensor_definitions import (
 from .util import EMPTY_PV
 
 if TYPE_CHECKING:
-    from .bess_binding import BessBinding
+    from .bess_binding import BessBinding, OwnBatteryCard
     from .pv_binding import PvBinding
 
 
@@ -697,6 +698,47 @@ class SpanBessMetadataSensor(
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Get the data source for the BESS metadata sensor: the bound battery, or the batteries together."""
         return self._identity.source(snapshot)
+
+
+class SpanBessUnitSensor(
+    SpanSensorBase[SpanBessMetadataSensorEntityDescription, SpanBatterySnapshot]
+):
+    """A sensor on the card of a battery the battery card does not read.
+
+    The per-battery counterpart of `SpanPanelBattery` and
+    `SpanBessMetadataSensor`, shaped like `SpanPVInverterSensor`: the unique id
+    carries the battery's key at this setup, and the entity sits on that
+    battery's card (`bess_binding.own_battery_cards`). It reads the battery
+    through `OwnBatteryCard.read`, so a key that moves in the running session
+    does not blank it, and a battery that leaves reads as `EMPTY_BATTERY`.
+    """
+
+    def __init__(
+        self,
+        data_coordinator: SpanPanelCoordinator,
+        description: SpanBessMetadataSensorEntityDescription,
+        snapshot: SpanPanelSnapshot,
+        card: OwnBatteryCard,
+    ) -> None:
+        """Initialize the sensor on battery `card.key`'s card."""
+        # Before the base initializer, which builds the unique id from it.
+        self._card = card
+        super().__init__(data_coordinator, description, snapshot)
+        self._attr_device_info = card.device_info
+
+    def _generate_unique_id(
+        self,
+        snapshot: SpanPanelSnapshot,
+        description: SpanBessMetadataSensorEntityDescription,
+    ) -> str:
+        """Generate unique ID from the battery's key."""
+        return build_bess_unit_unique_id_for_entry(
+            self.coordinator, snapshot, self._card.key, description.key, self._device_name
+        )
+
+    def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
+        """Get this battery's snapshot."""
+        return self._card.read(snapshot)
 
 
 class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapshot]):

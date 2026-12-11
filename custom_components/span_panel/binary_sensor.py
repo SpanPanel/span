@@ -18,9 +18,10 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from span_panel_api import SpanEvseSnapshot, SpanPanelSnapshot, SpanPVSnapshot
+from span_panel_api import SpanBatterySnapshot, SpanEvseSnapshot, SpanPanelSnapshot, SpanPVSnapshot
 
 from .adoption import create_adopted_binary_sensors
+from .bess_binding import OwnBatteryCard, own_battery_cards
 from .const import (
     CONF_DEVICE_NAME,
     PANEL_STATUS,
@@ -37,6 +38,7 @@ from .entity import SpanPanelEntity
 from .extension import create_extension_binary_sensors
 from .field_paths import DerivedReason, FieldPathDeclarationMixin
 from .helpers import (
+    build_bess_unit_unique_id_for_entry,
     build_binary_sensor_unique_id_for_entry,
     build_evse_unique_id_for_entry,
     build_pv_inverter_unique_id_for_entry,
@@ -683,6 +685,95 @@ class SpanPVInverterBinarySensor(SpanPanelEntity, BinarySensorEntity):
         super()._handle_coordinator_update()
 
 
+# ---------------------------------------------------------------------------
+# Battery binary sensors, for each battery the battery card does not read
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SpanBessBinarySensorRequiredKeysMixin(FieldPathDeclarationMixin):
+    """Required keys mixin for one battery's binary sensors."""
+
+    value_fn: Callable[[SpanBatterySnapshot], bool | None]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpanBessBinarySensorEntityDescription(
+    BinarySensorEntityDescription, SpanBessBinarySensorRequiredKeysMixin
+):
+    """Describes one battery's binary sensor entity."""
+
+
+BESS_UNIT_CONNECTED_SENSOR = SpanBessBinarySensorEntityDescription(
+    key=BESS_CONNECTED_SENSOR.key,
+    field_path="battery.connected",
+    derived=DerivedReason.NO_SOURCE_FIELD,
+    translation_key=BESS_CONNECTED_SENSOR.translation_key,
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    value_fn=lambda battery: battery.connected,
+)
+"""`BESS_CONNECTED_SENSOR` on the card of a battery the battery card does not read.
+
+The same key, translation, source field and reason, read from that battery
+rather than from `snapshot.battery`. Created on every own card, as the battery
+card's is on every install with a battery: a link no connection reports reads
+unknown, never off.
+"""
+
+
+class SpanBessUnitBinarySensor(SpanPanelEntity, BinarySensorEntity):
+    """One battery's binary sensor on its own card, shaped like `SpanPVInverterBinarySensor`."""
+
+    def __init__(
+        self,
+        data_coordinator: SpanPanelCoordinator,
+        description: SpanBessBinarySensorEntityDescription,
+        card: OwnBatteryCard,
+    ) -> None:
+        """Initialize the binary sensor on battery `card.key`'s card."""
+        super().__init__(data_coordinator, context=description)
+        snapshot: SpanPanelSnapshot = data_coordinator.data
+        self._card = card
+        self.entity_description = description
+        self._attr_device_class = description.device_class
+        self._value_fn = description.value_fn
+        self._attr_device_info = card.device_info
+        device_name = data_coordinator.config_entry.data.get(
+            CONF_DEVICE_NAME, data_coordinator.config_entry.title
+        )
+        self._attr_unique_id = build_bess_unit_unique_id_for_entry(
+            data_coordinator, snapshot, card.key, description.key, device_name
+        )
+
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        if self.coordinator.panel_offline:
+            self._attr_is_on = None
+            super()._handle_coordinator_update()
+            return
+
+        self._attr_is_on = self._value_fn(self._card.read(self.coordinator.data))
+        super()._handle_coordinator_update()
+
+
+def _create_battery_unit_link_sensors(
+    config_entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> list[SpanBessUnitBinarySensor]:
+    """Create the link sensor on the card of every battery the battery card does not read."""
+    coordinator = config_entry.runtime_data.coordinator
+    return [
+        SpanBessUnitBinarySensor(coordinator, BESS_UNIT_CONNECTED_SENSOR, card)
+        for card in own_battery_cards(
+            config_entry.runtime_data.bess_binding,
+            snapshot,
+            config_entry.data.get(CONF_DEVICE_NAME, config_entry.title) or "Span Panel",
+            use_circuit_numbers=config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
+            panel_device_id=config_entry.runtime_data.panel_device_id,
+        )
+    ]
+
+
 class SpanPVSolarLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
     """`PV_PANEL_LINK_SENSOR` on the Solar card, reading what `pv_binding` binds the card to.
 
@@ -771,6 +862,7 @@ async def async_setup_entry(
         SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]
         | SpanEvseBinarySensor
         | SpanPVInverterBinarySensor
+        | SpanBessUnitBinarySensor
     ] = [
         _panel_binary_sensor_class(description)(coordinator, description)
         for description in BINARY_SENSORS
@@ -808,6 +900,7 @@ async def async_setup_entry(
             panel_device_id=config_entry.runtime_data.panel_device_id,
         )
         entities.append(SpanBessConnectedBinarySensor(coordinator, identity, bess_info))
+    entities.extend(_create_battery_unit_link_sensors(config_entry, snapshot))
 
     # Add the PCS activity sensor where the panel runs a Power Control System.
     # Gated on the node, not on a value: every limit this capability publishes is
@@ -857,6 +950,7 @@ async def async_setup_entry(
                 config_entry_id=config_entry.entry_id,
                 overlay=config_entry.runtime_data.curation,
                 pv_binding=config_entry.runtime_data.pv_binding,
+                bess_binding=config_entry.runtime_data.bess_binding,
             ),
         ]
     )

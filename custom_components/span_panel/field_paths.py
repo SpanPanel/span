@@ -543,6 +543,7 @@ def platform_descriptions() -> tuple[EntityDescription, ...]:
     # the leaf `runtime` module -- but this loop is the module's own and stays.)
     from .binary_sensor import (  # pylint: disable=import-outside-toplevel
         BESS_CONNECTED_SENSOR,
+        BESS_UNIT_CONNECTED_SENSOR,
         BINARY_SENSORS,
         EVSE_BINARY_SENSORS,
         EVSE_PANEL_LINK_SENSOR,
@@ -565,6 +566,7 @@ def platform_descriptions() -> tuple[EntityDescription, ...]:
         EVSE_LOCK,
         GRID_ISLANDABLE_SENSOR,
         BESS_CONNECTED_SENSOR,
+        BESS_UNIT_CONNECTED_SENSOR,
         PCS_ACTIVE_SENSOR,
         PV_PANEL_LINK_SENSOR,
         PV_INVERTER_LINK_SENSOR,

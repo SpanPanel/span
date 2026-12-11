@@ -18,6 +18,7 @@ from .const import DOMAIN
 from .device_id_migration import current_circuit_id
 from .id_builder import (
     build_bess_unique_id,
+    build_bess_unit_unique_id,
     build_binary_sensor_unique_id,
     build_circuit_unique_id,
     build_evse_unique_id,
@@ -208,6 +209,18 @@ def build_bess_unique_id_for_entry(
     """Build BESS unique_id using the panel serial from the snapshot."""
     identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
     return build_bess_unique_id(identifier, description_key)
+
+
+def build_bess_unit_unique_id_for_entry(
+    coordinator: SpanPanelCoordinator,
+    snapshot: SpanPanelSnapshot,
+    key: str,
+    description_key: str,
+    device_name: str | None = None,
+) -> str:
+    """Build the unique_id of an entity on battery `key`'s own card, using the panel serial from the snapshot."""
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    return build_bess_unit_unique_id(identifier, key, description_key)
 
 
 def build_mid_unique_id_for_entry(

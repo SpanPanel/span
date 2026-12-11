@@ -349,6 +349,23 @@ def build_bess_unique_id(serial: str, description_key: str) -> str:
     return f"span_{serial}_bess_{description_key}"
 
 
+def build_bess_unit_unique_id(serial: str, key: str, description_key: str) -> str:
+    """Build unique ID for the entities of a battery the battery card does not read (pure function).
+
+    Returns: "span_{serial}_bess_{key}_{description_key}"
+
+    `key` is the battery's `batteries` key at the setup that creates the
+    entity: its serial, else its feeding circuit's id, else its device id. The
+    serial is not lower-cased, matching `build_bess_unique_id`.
+
+    Never one of the battery card's ids, whatever the key: those are
+    `span_{serial}_bess_{suffix}` for a fixed set of suffixes, and none of
+    them ends in `_` followed by a description key an own card is built with.
+    The battery card's own entities keep the ids they have always had.
+    """
+    return f"span_{serial}_bess_{key}_{description_key}"
+
+
 def build_mid_unique_id(serial: str, description_key: str) -> str:
     """Build unique ID for Microgrid Interconnect Device sensors (pure function).
 
@@ -525,7 +542,7 @@ CIRCUIT_DEVICE_TOKEN: Final = "circuit"
 """The infix marking a device identifier as a circuit's own: `{panel serial}_circuit_{circuit id}`.
 
 Clear of every token `util.classify_sub_device_identifier` reserves (`_adopted_`,
-`_evse_`, `_pv_`, and the endings `_bess`, `_mid` and `_pv`), so the token
+`_bess_`, `_evse_`, `_pv_`, and the endings `_bess`, `_mid` and `_pv`), so the token
 never makes a circuit's device read as a sub-device. Changing it re-creates
 every circuit device without the name and area a user gave it.
 """

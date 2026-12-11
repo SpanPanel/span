@@ -346,6 +346,11 @@ unavailable while the panel has not published the commissioned maximum that boun
 When a Battery Energy Storage System (BESS) is commissioned, the integration creates a separate BESS sub-device linked to the panel via `via_device`. The BESS
 device uses manufacturer, model, serial number, and software version from battery metadata as device info attributes.
 
+- **More than one battery:** each additional battery gets a **Battery** device of its own, named after the circuit that feeds it where one does, else its model,
+  else a number. It carries that battery's Battery Level, the BESS metadata sensors, Meter Power and Communication State where the battery reports them, and
+  BESS Connected. Battery Power, the panel's own battery flow, stays on the first Battery device. That device's other sensors describe the first battery the
+  integration found, or all batteries together when it found several at once.
+
 #### BESS Sensors
 
 | Sensor              | Device Class   | Unit | Notes                                                                           |
@@ -595,9 +600,9 @@ Configure via `Settings` > `Devices & Services` > `SPAN Panel` > `Configure` > `
 ### Entity Naming Pattern
 
 The naming pattern, chosen during initial setup, decides the entity ID a new circuit entity is created with. It also decides the suffix in the name of a
-charger's device and of an additional solar inverter's: the feeding circuit's name under circuit names, and the charger's serial number or the inverter
-circuit's breaker position under circuit numbers (see [EVSE Device Naming](#evse-device-naming)). The names of a circuit's own device and its entities follow
-the SPAN app either way.
+charger's device and of an additional solar inverter's or battery's: the feeding circuit's name under circuit names, and the charger's serial number or the
+feeding circuit's breaker position under circuit numbers (see [EVSE Device Naming](#evse-device-naming)). A battery no circuit feeds is named by its model in
+either. The names of a circuit's own device and its entities follow the SPAN app either way.
 
 1. **Circuit names** (Recommended for new installations)
 

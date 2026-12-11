@@ -1054,6 +1054,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             dr.async_get(hass),
             er.async_get(hass),
             pv_binding=pv_binding,
+            bess_binding=bess_binding,
         )
 
         # After the platforms, not before: schema validation runs on the first

@@ -39,7 +39,9 @@ _LOGGER = logging.getLogger(__name__)
 # carrying its node id after the kind because a panel can have several. PV takes
 # both shapes: `{panel serial}_pv` for the panel's solar card, and
 # `{panel serial}_pv_{inverter key}` for each inverter on a panel with more than
-# one.
+# one. So does the battery: `{panel serial}_bess` for the panel's battery card,
+# and `{panel serial}_bess_{battery key}` for each battery that card does not
+# read.
 #
 # Named here, beside the builders that construct them, because the topology
 # WebSocket command has to read the grammar back. It used to restate it, and the
@@ -116,6 +118,12 @@ def classify_sub_device_identifier(identifier: str) -> str | None:
     if f"_{ADOPTED_IDENTIFIER_TOKEN}_" in identifier:
         return None
 
+    # A battery's own card, whose key follows the kind. Before the charger and
+    # inverter infixes because only this key can contain one of their tokens:
+    # a charger's node id and an inverter's key are Homie ids, which hold no
+    # `_`, and a battery's key is usually its vendor's serial, which may.
+    if battery_key_of_device_identifier(identifier) is not None:
+        return SUB_DEVICE_BESS
     # Infix, not suffix: the node id follows, and it is what distinguishes one
     # charger from another on the same panel.
     if f"_{SUB_DEVICE_EVSE}_" in identifier:
@@ -260,6 +268,63 @@ EMPTY_BATTERY: Final = SpanBatterySnapshot()
 
 Every field `None`, so each entity reading it shows unknown, never 0.
 """
+
+
+def bess_unit_device_identifier(panel_identifier: str, key: str) -> str:
+    """Return the registry identifier of a battery's own card: `{panel serial}_bess_{battery key}`.
+
+    The one builder of it: the card's `DeviceInfo` (`bess_unit_device_info`)
+    and an extension that joins the card (`extension.extension_device_identifier`)
+    ask here, and `battery_key_of_device_identifier` reads it back. `key` is the
+    battery's `batteries` key at the setup that registers the card, taken whole.
+    """
+    return f"{bess_device_identifier(panel_identifier)}_{key}"
+
+
+def battery_key_of_device_identifier(identifier: str) -> str | None:
+    """Return the battery key a battery's own card's identifier carries, or None.
+
+    The reading end of `bess_unit_device_identifier`: everything after the
+    first `_bess_`, whole, where that is not empty. Not anchored on a panel, so
+    `classify_sub_device_identifier` can ask it, and so read from the first
+    token: a panel serial holds no `_bess_`, and the key, a vendor's serial,
+    may. An adopted device's identifier answers None whatever its anchor
+    holds, as the classifier rules it out first.
+    """
+    if f"_{ADOPTED_IDENTIFIER_TOKEN}_" in identifier:
+        return None
+    _, token, key = identifier.partition(f"_{SUB_DEVICE_BESS}_")
+    return key if token and key else None
+
+
+def bess_unit_device_info(
+    panel_identifier: str,
+    key: str,
+    battery: SpanBatterySnapshot,
+    panel_name: str,
+    display_suffix: str,
+    *,
+    panel_device_id: str,
+) -> DeviceInfo:
+    """Create DeviceInfo for a battery the battery card does not read; see `bess_binding`.
+
+    Keyed by `key`, the battery's `batteries` key, and described as
+    `bess_device_info` describes the battery card's battery, serial included:
+    a battery publishes its serial, and the key is usually that serial. Named
+    `{panel name} Battery ({suffix})`, the suffix from
+    `helpers.resolve_battery_display_suffixes`, which keeps every battery's
+    apart. Linked to the panel rather than to the battery card, as every SPAN
+    sub-device is.
+    """
+    return DeviceInfo(
+        identifiers={(DOMAIN, bess_unit_device_identifier(panel_identifier, key))},
+        name=f"{panel_name} Battery ({display_suffix})",
+        manufacturer=battery.vendor_name or "Unknown",
+        model=battery.model or "Battery Storage",
+        serial_number=battery.serial_number,
+        sw_version=battery.software_version,
+        via_device_id=panel_device_id,
+    )
 
 
 def mid_device_info(
