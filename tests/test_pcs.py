@@ -11,12 +11,14 @@ publishes is the **result**: the effective `import-limit` and the
 `binding-constraint`". So the result is the entities, and the arbitration behind
 it is their attributes.
 
-**The capture is a PCS that is switched off, and every test here is written
-around that.** Every limit is `0.0`, every enablement `UNCONFIGURED`, every
-boolean `false`. Uniform data makes an assertion cheap to satisfy for the wrong
-reason — an entity wired to the neighbouring property reports the identical
-value, and an entity hardcoding a zero agrees with the wire by accident. So no
-state or attribute here is asserted against the captured values. Presence is
+**The capture is a disabled PCS, and every test here is written around that.**
+It is not enabled or active, its effective limit is `0.0` and every boolean is
+`false`. Only the off-grid limit is commissioned, and the requested limit reads
+`200.0`; the other families are `0.0` and `UNCONFIGURED`. Data this uniform
+makes an assertion cheap to satisfy for the wrong reason — an entity wired to
+the neighbouring property reports the identical value, and an entity hardcoding
+a zero agrees with the wire by accident. So no state or attribute here is
+asserted against the captured values. Presence is
 checked against the capture; every *reading* is proved by republishing a value
 that differs from the captured one and from every sibling's, and the sensor's
 whole attribute dictionary is compared at once, so a wrong wiring shows up as a
@@ -291,23 +293,42 @@ def test_the_capture_publishes_the_whole_system_surface() -> None:
         assert _published(property_id)
 
 
-def test_the_capture_is_a_pcs_that_is_switched_off() -> None:
+def test_the_capture_is_a_disabled_pcs_with_a_commissioned_off_grid_limit() -> None:
     """The fact this module is written around, asserted rather than assumed.
 
-    Every limit zero, every enablement `UNCONFIGURED`, every boolean false. That
-    is why no reading below is proved by comparing an entity against the
-    capture: fifteen wrong wirings report the same value as the right one. Were
-    the capture ever retaken with a configured PCS, this fails first and says
-    so, rather than the reading tests silently becoming redundant.
+    The capture was retaken with ebus-panel-sim 0.11.0. It publishes a configured
+    off-grid limit, enabled at 66.5 A, and a 200 A requested limit, the value
+    the emitter reads for a requested limit nobody set. Everything else is a PCS
+    that is switched off: not enabled, not active, no binding constraint, an
+    effective limit of zero, every `-active` flag false and the other families
+    unconfigured at zero.
+
+    Most of those values are still shared by several properties, which is why no
+    reading below is proved by comparing an entity against the capture. The
+    reading tests run against `_CONFIGURED` instead, and
+    `test_the_republished_values_are_all_different_from_each_other` holds every
+    value there apart from the one published, so each attribute still has to
+    move off the capture to pass. Were the capture retaken again, this fails
+    first and says so, rather than the tests built on it silently changing
+    meaning.
     """
     assert _published("enabled") == "false"
     assert _published("active") == "false"
     assert _published("binding-constraint") == "NONE"
-    assert {float(_published(f"{source}-import-limit")) for source in _SOURCES} == {0.0}
-    assert {_published(f"{source}-import-limit-enablement") for source in _SOURCES} == {
-        "UNCONFIGURED"
-    }
     assert float(_published("import-limit")) == 0.0
+    assert {source: float(_published(f"{source}-import-limit")) for source in _SOURCES} == {
+        "feed": 0.0,
+        "operator": 0.0,
+        "off-grid": 66.5,
+        "requested": 200.0,
+    }
+    assert {source: _published(f"{source}-import-limit-enablement") for source in _SOURCES} == {
+        "feed": "UNCONFIGURED",
+        "operator": "UNCONFIGURED",
+        "off-grid": "ENABLED",
+        "requested": "UNCONFIGURED",
+    }
+    assert {_published(f"{source}-import-limit-active") for source in _SOURCES} == {"false"}
 
 
 def test_the_republished_values_are_all_different_from_each_other() -> None:

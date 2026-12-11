@@ -49,29 +49,78 @@ class _Recorded:
     unread: frozenset[str] = frozenset()
 
 
-_EVERY_FIELD_RESOLVED: Final = _Recorded(unread=frozenset({"circuit.is_240v"}))
-"""Every current capture: nothing unresolved, no unit disagreement, one field produced and unread."""
+_MAIN32_CAPTURES: Final = _Recorded(
+    unread=frozenset(
+        {
+            "circuit.is_240v",
+            "circuit.poles",
+            "panel.data_model_version",
+            "panel.lugs_fed_by_device_type",
+        }
+    )
+)
+"""The `main32_*` captures: nothing unresolved, no unit disagreement, four fields produced and unread.
+
+`circuit.is_240v` predates library 3.10.0. The other three are fields 3.10.0
+added, each filled from a property these captures declare: `breaker/poles`, the
+enclosure's `info/data-model-version` and the upstream lugs'
+`connection/fed-by-device-type`. Nothing renders them yet.
+"""
+
+_R202639_CAPTURES: Final = _Recorded(
+    unread=_MAIN32_CAPTURES.unread
+    | {
+        "circuit.dedicated",
+        "circuit.locations",
+        "circuit.tags",
+        "panel.feedthrough_feeds_role",
+        "panel.service_rating_a",
+    }
+)
+"""The `r202639-*` captures: the `main32_*` four and five more fields library 3.10.0 added.
+
+These captures also declare a circuit's `info/dedicated`, `info/locations` and
+`info/tags`, the upstream lugs' `connection/service-rating`, and downstream lugs
+whose `connection/feeds-role` fills `panel.feedthrough_feeds_role`.
+"""
+
+_R202645_CAPTURES: Final = _Recorded(
+    unread=_MAIN32_CAPTURES.unread
+    | {
+        "circuit.connection_point",
+        "circuit.dedicated",
+        "circuit.locations",
+        "circuit.tags",
+        "panel.service_rating_a",
+    }
+)
+"""The `r202645-*` captures: as `r202639-*`, with `circuit.connection_point` and no feedthrough role.
+
+r202645 declares `connection/connection-point` on each circuit. These captures
+have upstream lugs only, so no downstream `connection/feeds-role` fills
+`panel.feedthrough_feeds_role`.
+"""
 
 _RECORDED: Final[Mapping[str, _Recorded]] = {
-    "main32_r202633": _EVERY_FIELD_RESOLVED,
-    "main32_r202639": _EVERY_FIELD_RESOLVED,
-    "r202639-a": _EVERY_FIELD_RESOLVED,
-    "r202639-b": _EVERY_FIELD_RESOLVED,
-    "r202639-c": _EVERY_FIELD_RESOLVED,
-    "r202639-d": _EVERY_FIELD_RESOLVED,
-    "r202639-e": _EVERY_FIELD_RESOLVED,
-    "r202639-f": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-no-battery": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-battery-unvalued": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-unpublished-readings": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-upstream-pv": _EVERY_FIELD_RESOLVED,
-    "r202645-a": _EVERY_FIELD_RESOLVED,
-    "r202645-c": _EVERY_FIELD_RESOLVED,
-    "r202645-e": _EVERY_FIELD_RESOLVED,
-    "r202645-g": _EVERY_FIELD_RESOLVED,
-    "main32_r202645": _EVERY_FIELD_RESOLVED,
-    "main32_r202645-cascade": _EVERY_FIELD_RESOLVED,
-    MIGRATED_STEM: _EVERY_FIELD_RESOLVED,
+    "main32_r202633": _MAIN32_CAPTURES,
+    "main32_r202639": _MAIN32_CAPTURES,
+    "r202639-a": _R202639_CAPTURES,
+    "r202639-b": _R202639_CAPTURES,
+    "r202639-c": _R202639_CAPTURES,
+    "r202639-d": _R202639_CAPTURES,
+    "r202639-e": _R202639_CAPTURES,
+    "r202639-f": _R202639_CAPTURES,
+    "main32_r202639-no-battery": _MAIN32_CAPTURES,
+    "main32_r202639-battery-unvalued": _MAIN32_CAPTURES,
+    "main32_r202639-unpublished-readings": _MAIN32_CAPTURES,
+    "main32_r202639-upstream-pv": _MAIN32_CAPTURES,
+    "r202645-a": _R202645_CAPTURES,
+    "r202645-c": _R202645_CAPTURES,
+    "r202645-e": _R202645_CAPTURES,
+    "r202645-g": _R202645_CAPTURES,
+    "main32_r202645": _MAIN32_CAPTURES,
+    "main32_r202645-cascade": _MAIN32_CAPTURES,
+    MIGRATED_STEM: _R202645_CAPTURES,
 }
 """What each replay's validation found, by the stem its expected-entity fixture is filed under."""
 
