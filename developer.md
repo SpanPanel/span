@@ -602,11 +602,22 @@ The injective encoding belongs to whatever identity namespace comes next, and ad
 
 ### A device or a property that arrives after setup
 
-Nothing here adds entities dynamically, so a vendor device or extension property that appears an hour after setup reaches the user through the capability reload
-and nothing else. `detect_capabilities` therefore carries one token per adopted device id and one per extension subject/path alongside the named flags, and
-`_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. One token each rather than one hash of the set: a hash of a
-shrinking set is as "new" as a hash of a growing one, so a single token would reload the integration when a device left the tree and flap it on one that came
-and went.
+Nothing here adds entities dynamically: setup builds them from the tree as it stood then. Two coordinator checks reload the entry when that tree changes, so a
+vendor device, an extension property or any other device that appears an hour after setup reaches the user through a reload.
+
+- **The declared structure.** `_check_structure_change` compares the snapshot's `structure_fingerprint`, the library's digest of which devices the tree holds
+  and what each declares, with the one the session started from. Any change reloads: a device added or removed, a declaration gained or dropped. A value, a
+  description's `version` stamp and a device's `name` do not move it, so a panel restart reloads nothing and a rename reloads only through its own name sync.
+  A snapshot without a fingerprint is skipped, and the first fingerprint a session sees is its baseline. A removed device reloads into a setup that builds
+  nothing for it; its registry rows stay.
+- **Capabilities.** `detect_capabilities` carries one token per adopted device id and one per extension subject/path alongside the named flags, and
+  `_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. It sees presence that only values show, which no declaration
+  changes. One token each rather than one hash of the set, so the check can tell a growing set from a shrinking one: a hash of a shrinking set is as "new" as a
+  hash of a growing one.
+
+Both can ask on the same pass, and the pass reloads once. A circuit entity new to the registry asks for a reload of its own on its first update
+(`developer_entity_id_and_name_handling.md` §5.2), so a circuit commissioned after setup costs two reloads: the structure's, whose setup builds the circuit's
+entities, and the one their first update asks for.
 
 ### The proxy link is recorded, and the nesting is not built
 

@@ -140,7 +140,13 @@ class Panel:
         self._seeded = True
 
     async def push(self, tree: RetainedTree) -> None:
-        """Stream `tree` to the running session, as the panel publishing it does."""
+        """Stream `tree` to the running session and serve it from now on, as the panel publishing it does.
+
+        Served as well as streamed because a push can reload the entry -- a
+        device added or removed changes the panel's declared structure -- and
+        the reload's setup connects to the tree the panel serves.
+        """
+        self.tree = tree
         await self.clients[-1].push(replay(tree))
         await self.hass.async_block_till_done()
 

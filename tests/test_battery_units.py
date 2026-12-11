@@ -82,6 +82,7 @@ from .test_bess_binding import (
     one_battery,
     second_device,
     two_batteries,
+    with_serial_unpublished,
     without_serial,
 )
 
@@ -454,10 +455,15 @@ async def test_unbound_setups_give_every_battery_its_own_card_and_the_card_the_a
 # ---------------------------------------------------------------------------
 
 
-async def test_a_departed_battery_reads_unknown_on_its_own_card(
+async def test_a_departed_battery_leaves_its_own_card_unavailable(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """Every reading goes unknown, never 0; the other cards are untouched and no device is removed."""
+    """Every reading goes unavailable, never 0; the other cards are untouched and no device is removed.
+
+    The battery leaving changes the devices the panel declares, so the entry
+    reloads, and the setup after it builds nothing for the battery: its card
+    and entities stay registered, with nothing to provide them.
+    """
     one = one_battery()
     two = two_batteries(one)
     panel = panels(one)
@@ -482,7 +488,7 @@ async def test_a_departed_battery_reads_unknown_on_its_own_card(
         if not entity.disabled_by
     }
     assert readings
-    assert set(readings.values()) == {"unknown"}
+    assert set(readings.values()) == {"unavailable"}
     assert {
         uid: state_of(hass, entity.entity_id)
         for uid, entity in entities_on(hass, legacy).items()
@@ -533,14 +539,15 @@ async def test_a_moved_key_reads_on_and_names_a_new_card_at_the_next_setup(
 ) -> None:
     """A serial the second battery publishes late moves its key from its device id to the serial.
 
-    The card keeps reading the battery in the running session, found by its
-    device id. The next setup gives the battery a card under its new key, and
+    The serial is declared from the start, so publishing it is a value and
+    reloads nothing. The card keeps reading the battery in the running session,
+    found by its device id. The next setup gives the battery a card under its new key, and
     the old card stays registered with its entities, which nothing provides any
     more, until its owner removes it -- as a departed inverter's card does.
     """
     one = one_battery()
     two = two_batteries(one)
-    unserialled = without_serial(two, second_device(one))
+    unserialled = with_serial_unpublished(two, second_device(one))
     panel = panels(one)
     await panel.set_up(one)
     await panel.restart_on(unserialled)

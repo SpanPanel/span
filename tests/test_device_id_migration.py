@@ -1080,13 +1080,28 @@ async def test_the_panel_updating_under_a_running_session_reloads_it(
     await assert_carried_over(panel, before, bathroom, caplog)
 
 
-async def test_a_circuit_leaving_a_panel_on_new_ids_reloads_nothing(
-    panels: Callable[..., Panel],
+GUARD_REBUILD: Final = "now calls its circuits by new device ids"
+"""What the device-id guard logs, once a session, when it drops a snapshot and rebuilds the entry."""
+
+STRUCTURE_RELOAD: Final = "changed the devices it declares"
+"""What the coordinator logs when the panel's declared structure changes and it asks for a reload."""
+
+
+def logged(caplog: pytest.LogCaptureFixture, text: str) -> int:
+    """How many records carry `text`."""
+    return sum(text in record.getMessage() for record in caplog.records)
+
+
+async def test_a_circuit_leaving_a_panel_on_new_ids_is_not_migrated(
+    panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
     """On a panel whose ids are new already, a circuit that goes is just gone.
 
-    Fails when `migration_pending` drops its old-form test.
+    The guard asks for nothing, and the snapshot is read. The one rebuild asked
+    for is the declared structure's: a device left the tree. Fails when
+    `migration_pending` drops its old-form test.
     """
+    caplog.set_level(logging.INFO)
     panel = panels(capture(AFTER).tree())
     await panel.set_up(capture(AFTER).tree())
     rebuilds: list[str] = []
@@ -1097,19 +1112,22 @@ async def test_a_circuit_leaving_a_panel_on_new_ids_reloads_nothing(
     ):
         await panel.push(without_device(capture(AFTER).tree(), new_id_e(RANGE)))
 
-    assert rebuilds == []
+    assert rebuilds == [panel.entry.entry_id]
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert new_id_e(RANGE) not in panel.runtime.coordinator.data.circuits
 
 
 async def test_a_main32_update_that_drops_a_circuit_behaves_as_today(
-    panels: Callable[..., Panel],
+    panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """MAIN 32's ids do not change: its firmware moving and a circuit going reload nothing.
+    """MAIN 32's ids do not change: its firmware moving and a circuit going migrate nothing.
 
     The circuit's copied package is removed as it always was, with the notice.
-    Fails when `migration_pending` drops its old-form test or keys on the
-    firmware version.
+    The guard asks for nothing; the one rebuild asked for is the declared
+    structure's, a circuit having left the tree. Fails when `migration_pending`
+    drops its old-form test or keys on the firmware version.
     """
+    caplog.set_level(logging.INFO)
     tree = capture("main32_r202639").tree()
     panel = panels(tree)
     await panel.set_up(tree)
@@ -1136,7 +1154,8 @@ async def test_a_main32_update_that_drops_a_circuit_behaves_as_today(
     ):
         await panel.push(updated)
 
-    assert rebuilds == []
+    assert rebuilds == [panel.entry.entry_id]
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert circuit_id not in manager.diagnostics(panel.runtime.coordinator.data)["packages"]
     assert is_standing(panel.hass, panel.entry, _PACKAGE_NOTICE)
 
@@ -1315,8 +1334,9 @@ async def test_a_late_circuit_whose_rows_the_user_deleted_keeps_its_device(
         ),
     ],
 )
-async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothing(
+async def test_circuits_arriving_with_nothing_held_under_an_old_id_migrate_nothing(
     panels: Callable[..., Panel],
+    caplog: pytest.LogCaptureFixture,
     first: Callable[[], RetainedTree],
     then: Callable[[], RetainedTree],
 ) -> None:
@@ -1324,9 +1344,13 @@ async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothin
 
     A circuit commissioned after the update has an old-form counterpart that
     this entry holds nothing under; `main32_r202645`'s opaque ids and a
-    downgraded panel's old ones pair nothing. Each snapshot is read as it is today. Fails when the
-    guard rebuilds for a circuit whose old id the entry holds nothing under.
+    downgraded panel's old ones pair nothing. Each snapshot is read, and the
+    guard asks for nothing; the one rebuild is the declared structure's, the
+    tree's devices having changed, and the setup after it reads the circuits
+    the panel serves. Fails when the guard rebuilds for a circuit whose old id
+    the entry holds nothing under.
     """
+    caplog.set_level(logging.INFO)
     panel = panels(first())
     await panel.set_up(first())
 
@@ -1336,7 +1360,8 @@ async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothin
     ) as rebuilds:
         await panel.push(then())
 
-    rebuilds.assert_not_called()
+    assert rebuilds.call_count == 1
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert panel.snapshot.circuits.keys() == snapshot(then()).circuits.keys()
 
 
@@ -1347,8 +1372,11 @@ async def test_the_guard_judges_each_set_of_circuits_once(
 
     Pairing runs once for each new set of circuits a snapshot carries, and the
     registries are asked only about circuits whose new ids the session does
-    not know. Fails when the guard pairs every snapshot, or asks the
-    registries about pairs the session is keyed by.
+    not know. A circuit leaving changes the declared structure, so the entry
+    reloads and the setup after it is keyed by the circuits that stayed: when
+    the circuit returns, beside `circuit-12`, that session knows neither.
+    Fails when the guard pairs every snapshot, or asks the registries about
+    pairs the session is keyed by.
     """
     tree = without_late_circuit(capture(AFTER).tree())
     panel = panels(tree)
@@ -1371,7 +1399,10 @@ async def test_the_guard_judges_each_set_of_circuits_once(
             arriving = (pairings.call_count, registry_lookups.call_count)
 
     assert (settled, leaving, arriving) == ((0, 0), (1, 0), (2, 1))
-    assert registry_lookups.call_args.args[-1] == {LATE: new_id_e(LATE)}
+    assert registry_lookups.call_args.args[-1] == {
+        LATE: new_id_e(LATE),
+        RANGE: new_id_e(RANGE),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -2378,17 +2409,20 @@ def conflicts(caplog: pytest.LogCaptureFixture) -> list[str]:
 async def test_a_refused_pairing_is_warned_of_once_a_session(
     panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Two new ids claiming one trait instance migrate nothing, reload nothing, and warn once.
+    """Two new ids claiming one trait instance migrate nothing, ask the guard for no rebuild, and warn once.
 
     Once a session, not once a snapshot: a running session that keeps being
     told the same thing is warned once, whichever circuits the snapshots carry
     besides, and a new session -- the setup after a restart -- once more. SPAN
-    says the case cannot arise; the tree is derived.
+    says the case cannot arise; the tree is derived. Every rebuild the running
+    session asks for is the declared structure's: each set of circuits is a
+    change in the devices the panel declares.
 
     Fails when the guard warns at every snapshot or at every set of circuits
     it judges, or the pairing logs by itself.
     """
     caplog.set_level(logging.WARNING)
+    caplog.set_level(logging.INFO, logger="custom_components.span_panel.coordinator")
     after = capture(AFTER).tree()
     second = f"{panel_device_id(after)}-{DERIVED_HEX}-1-16-5"
     conflicting = renamed_devices(after, {new_id_e("circuit-6"): second})
@@ -2404,7 +2438,8 @@ async def test_a_refused_pairing_is_warned_of_once_a_session(
         for tree in (conflicting, without_device(conflicting, new_id_e(BATH)), conflicting):
             await panel.push(tree)
 
-    assert rebuilds == []
+    assert logged(caplog, GUARD_REBUILD) == 0
+    assert len(rebuilds) == logged(caplog, STRUCTURE_RELOAD) == 3
     assert len(conflicts(caplog)) == 1
     assert second in conflicts(caplog)[0]
 

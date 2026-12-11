@@ -108,6 +108,12 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         # and trigger a reload so the factory creates the appropriate sensors.
         self._known_capabilities: frozenset[str] | None = None
 
+        # The panel's declared structure, as `structure_fingerprint` digests it
+        # -- detect a device added or removed, or a declaration changed, and
+        # reload so setup builds what the tree now declares. None until the
+        # first snapshot that carries a fingerprint, which is the baseline.
+        self._known_structure: str | None = None
+
         # Per-circuit control settability — detect when the panel changes its
         # mind about whether a circuit may be operated, in either direction.
         # None until the first snapshot, which is the baseline.
@@ -490,6 +496,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         # may judge by one the rule has removed.
         self._reconcile_package_ratings(snapshot)
         self._check_capability_change(snapshot)
+        self._check_structure_change(snapshot)
         self._check_settability_change(snapshot)
         self.async_set_updated_data(snapshot)
         await self._run_post_update_tasks(snapshot)
@@ -674,6 +681,51 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
             self._known_capabilities = current
             self.request_reload()
 
+    # --- Declared structure ---
+
+    def _check_structure_change(self, snapshot: SpanPanelSnapshot) -> None:
+        """Request a reload when the panel's device tree changes, so setup builds what it now declares.
+
+        Setup builds devices and entities from the tree as it stood then, and
+        nothing adds them afterwards: a circuit commissioned, a second battery,
+        a connection that starts declaring a unit count all reach the user only
+        through a setup. `structure_fingerprint` is the library's digest of
+        which devices the tree holds and what each declares. It moves when a
+        device is added or removed or a declaration changes, and never with a
+        value, a description's `version` stamp or a device's `name`, so a panel
+        restart reloads nothing and a rename reloads only through its own name
+        sync.
+
+        Any change, not only an addition. A removed device reloads into a setup
+        that builds nothing for it; its registry rows stay, as they do for
+        every device the integration registered. The library digests only a
+        whole tree, so a tree still arriving after a reconnect is never
+        compared.
+
+        `None` says nothing about the structure -- a snapshot no adapter filled
+        in -- and is skipped: it is never the baseline and never moves it, so
+        the first fingerprint there is becomes the baseline, and reloads
+        nothing.
+
+        Beside `_check_capability_change`, not instead of it. That check sees
+        presence only values show, such as a battery beginning to report; this
+        one sees declarations. Both may ask on the same pass, and the pass
+        reloads once.
+        """
+        current = snapshot.structure_fingerprint
+        if current is None:
+            return
+        if self._known_structure is None:
+            self._known_structure = current
+            return
+        if current != self._known_structure:
+            _LOGGER.info(
+                "%s changed the devices it declares — requesting reload",
+                self.config_entry.title or "SPAN Panel",
+            )
+            self._known_structure = current
+            self.request_reload()
+
     # --- Per-circuit control settability ---
 
     @staticmethod
@@ -773,7 +825,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         if self.current_monitor is not None:
             self.current_monitor.process_snapshot(snapshot)
 
-        # Handle reload request if one was made (e.g., name sync, capability change)
+        # Handle reload request if one was made (e.g., name sync, capability or structure change)
         if self._reload_requested:
             self._reload_requested = False
             self._async_schedule_reload()
@@ -825,6 +877,10 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
 
             # Check for new hardware capabilities (BESS, PV, power-flows)
             self._check_capability_change(snapshot)
+
+            # Check whether the panel's device tree changed: a device added or
+            # removed, or a declaration changed.
+            self._check_structure_change(snapshot)
 
             # Check whether the panel changed which circuits it will let a user
             # operate. Both transports run it: the fallback poll is the only

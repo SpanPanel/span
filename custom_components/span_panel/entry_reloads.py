@@ -13,7 +13,8 @@ Two kinds of request, because a failed setup treats them differently:
   reconfigure completed while a retry attempt is in flight reaches the very next
   setup rather than waiting for Home Assistant's retry timer.
 - **A rebuild** (`async_request_rebuild`) is the running coordinator's: new
-  entities, a circuit renamed in the SPAN app, a new schema generation. It
+  entities, a circuit renamed in the SPAN app, a change in the devices the
+  panel declares, a new schema generation. It
   belongs to the setup that built that coordinator, and a failed setup
   withdraws it.
 

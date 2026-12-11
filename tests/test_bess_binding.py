@@ -127,6 +127,18 @@ def without_serial(tree: RetainedTree, device_id: str) -> RetainedTree:
     return result
 
 
+def with_serial_unpublished(tree: RetainedTree, device_id: str) -> RetainedTree:
+    """`tree` with this battery declaring its serial and publishing none yet, so its key is its device id until it does.
+
+    Publishing it later is a value, not a declaration: the panel's declared
+    structure stays the same, so nothing reloads, unlike a serial declared
+    late (`without_serial`).
+    """
+    result = {other: dict(topics) for other, topics in tree.items()}
+    result[device_id].pop("info/serial-number")
+    return result
+
+
 def legacy_card(hass: HomeAssistant, panel: Panel) -> dict[str, tuple[str, dict[str, object]]]:
     """`{unique_id: (state, attributes)}` of every live entity on the `{serial}_bess` card."""
     device = dr.async_get(hass).async_get_device_by_identifier(
@@ -309,10 +321,16 @@ async def test_bess_connected_follows_the_bound_battery(
     assert state_of(hass, connected) == "on"
 
 
-async def test_a_departed_bound_battery_reads_unknown(
+async def test_a_departed_bound_battery_reads_nothing(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """Every reading of the battery on its card goes unknown, never 0, and no device is removed."""
+    """Every reading of the battery on its card goes unknown or unavailable, never 0, and no device is removed.
+
+    The battery leaving changes the devices the panel declares, so the entry
+    reloads. The setup after it keeps the card bound to the battery, which it
+    reads as unknown, and does not build its Meter Power sensor again, created
+    only where the bound battery publishes telemetry: that one is unavailable.
+    """
     one = one_battery()
     two = two_batteries(one)
     panel = panels(one)
@@ -327,8 +345,11 @@ async def test_a_departed_bound_battery_reads_unknown(
     site = build_panel_unique_id(panel.serial, BATTERY_POWER)
     assert after.keys() == before.keys()
     assert after[site] == before[site], "the panel's own battery flow reads no battery"
+    meter_power = build_bess_unique_id(panel.serial, "meter_power")
     assert {unique_id: state for unique_id, (state, _) in after.items() if unique_id != site} == {
-        unique_id: "unknown" for unique_id in after if unique_id != site
+        unique_id: "unavailable" if unique_id == meter_power else "unknown"
+        for unique_id in after
+        if unique_id != site
     }
     assert devices(hass, panel) == device_ids
 
@@ -338,23 +359,28 @@ async def test_a_moved_key_keeps_the_card_on_its_battery(
 ) -> None:
     """A serial published late moves the bound battery's key from its device id to the serial.
 
-    The card keeps reading it in the running session, found by its device id,
-    and the next setup records the new key. Only the serial sensor changes, at
-    that setup: the session began with the serial undeclared, so it was
-    unavailable until then, and it reads the serial after.
+    The serial is declared from the start, so publishing it is a value and
+    reloads nothing. The card keeps reading the battery in the running session,
+    found by its device id, and the next setup records the new key. Only the
+    serial sensor changes: unknown until the serial is published, it reads the
+    serial from then on.
     """
     one = one_battery()
     legacy = legacy_device(one)
-    unserialled = without_serial(one, legacy)
+    unserialled = with_serial_unpublished(one, legacy)
     panel = panels(unserialled)
     await panel.set_up(unserialled)
     assert await stored(hass, panel) == {"battery_key": legacy, "device_id": legacy}
     await panel.push(two_batteries(unserialled))
     serial_sensor = build_bess_unique_id(panel.serial, "serial_number")
     before = legacy_card(hass, panel)
+    assert before[serial_sensor][0] == "unknown"
+    unchanged = {key: value for key, value in before.items() if key != serial_sensor}
 
     await panel.push(two_batteries(one))
-    assert legacy_card(hass, panel) == before
+    published = legacy_card(hass, panel)
+    assert published.pop(serial_sensor)[0] == legacy_serial(one)
+    assert published == unchanged
 
     await panel.restart_on(two_batteries(one))
     assert await stored(hass, panel) == {"battery_key": legacy_serial(one), "device_id": legacy}
