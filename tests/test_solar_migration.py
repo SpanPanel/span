@@ -140,9 +140,17 @@ def pending(
     With the panel, `{suffix: entity_id}` of the rows.
     """
     panel = make(tree, monitored=False, entry_id="entry-solar-migration")
+    return panel, latch(hass, panel)
+
+
+def latch(hass: HomeAssistant, panel: Panel) -> dict[str, str]:
+    """Latch the flag on the panel's entry and register its four v1 solar rows, as the v3 -> v4 migration leaves them.
+
+    Returns `{suffix: entity_id}` of the rows.
+    """
     hass.config_entries.async_update_entry(panel.entry, data={**panel.entry.data, PENDING: True})
     registry = er.async_get(hass)
-    rows = {
+    return {
         suffix: registry.async_get_or_create(
             "sensor",
             DOMAIN,
@@ -152,7 +160,6 @@ def pending(
         ).entity_id
         for suffix in V1_ROWS
     }
-    return panel, rows
 
 
 def bind(hass_storage: dict[str, object], panel: Panel, circuit_id: str | None) -> None:
@@ -327,3 +334,42 @@ async def test_one_pv_typed_circuit_still_takes_the_rows(
     await panel.set_up(panel.tree)
 
     assert_moved_onto(hass, panel, rows, typed)
+
+
+# ---------------------------------------------------------------------------
+# A circuit whose sensors an earlier setup already registered
+# ---------------------------------------------------------------------------
+
+
+async def test_a_circuit_that_already_has_its_sensors_keeps_the_notification(
+    hass: HomeAssistant, hass_storage: dict[str, object], panels: Callable[..., Panel]
+) -> None:
+    """An entry latched under an earlier release, whose fed circuit's sensors are registered, still loads.
+
+    The typing rule refused an inverter fed by two circuits, so the rows stayed
+    and the flag stayed latched while the platforms registered the circuits'
+    sensors and the binding recorded the circuit. The first setup after the
+    upgrade now chooses that circuit, whose sensors hold the unique ids the
+    rows would move to. Nothing moves, the setup loads, the flag stays latched
+    and the notification is raised. Fails while the migration moves the rows
+    regardless: the registry refuses the move and the setup fails.
+    """
+    tree = fed_twice(one_inverter())
+    panel = panels(tree, monitored=False, entry_id="entry-solar-migration")
+    await panel.set_up(tree)
+    await panel.unload()
+    assert _record(hass_storage, panel) == {"circuit_id": feeding_circuit(tree)}
+    taken = panel.power(feeding_circuit(tree))
+    rows = latch(hass, panel)
+
+    await panel.set_up(tree)
+
+    assert_untouched(hass, panel, rows)
+    assert panel.power(feeding_circuit(tree)) == taken
+    assert panel.entry.data.get(PENDING) is True
+    assert notified(hass, panel)
+
+
+def _record(hass_storage: dict[str, object], panel: Panel) -> object:
+    stored = hass_storage.get(f"{DOMAIN}.pv_binding.{panel.entry.entry_id}")
+    return stored.get("data") if isinstance(stored, dict) else None

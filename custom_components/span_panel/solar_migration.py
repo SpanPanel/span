@@ -22,6 +22,13 @@ Where no circuit is chosen:
   rows stay, the flag stays latched for the next setup, and a notification asks
   for the solar settings to be reconfigured.
 
+**A circuit whose sensors are already registered.** An entry latched under an
+earlier release, which refused it, has had its platforms register the fed
+circuits' sensors since, and its binding often names one of those circuits.
+The registry refuses to give a row a unique id another row holds, so nothing
+moves where any row's target is taken: the rows stay, the flag stays latched
+and the same notification is raised, as that release left the entry.
+
 **When.** In setup, after the binding is resolved and before the platforms are
 forwarded, so the platforms build the circuit's sensors on the moved rows. Run
 after them, the circuit's sensors would already hold the unique ids the rows
@@ -97,7 +104,18 @@ def async_migrate_v1_solar_entities(
         return
     circuit_id = v1_solar_circuit(snapshot, pv_binding)
     if circuit_id is not None:
-        _move_rows(hass, entry, snapshot.serial_number, circuit_id)
+        moves = _moves(hass, entry, snapshot.serial_number, circuit_id)
+        taken = _taken(hass, moves)
+        if taken:
+            _LOGGER.warning(
+                "Circuit %s already has the solar entities' unique IDs (%s) — cannot "
+                "auto-migrate solar entities. Please reconfigure solar manually.",
+                circuit_id,
+                ", ".join(taken),
+            )
+            _notify(hass, entry)
+            return
+        _move_rows(hass, moves, circuit_id)
         _clear_flag(hass, entry)
         return
     fed = _fed_inverter_circuits(snapshot)
@@ -111,6 +129,11 @@ def async_migrate_v1_solar_entities(
         "entities. Please reconfigure solar manually.",
         len(fed),
     )
+    _notify(hass, entry)
+
+
+def _notify(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Ask for the solar settings to be reconfigured, leaving the rows and the flag as they are."""
     async_create(
         hass,
         "Multiple PV circuits detected on your SPAN Panel. "
@@ -132,13 +155,33 @@ def _v1_rows(hass: HomeAssistant, entry: ConfigEntry) -> list[tuple[er.RegistryE
     return rows
 
 
-def _move_rows(hass: HomeAssistant, entry: ConfigEntry, serial: str, circuit_id: str) -> None:
+def _moves(
+    hass: HomeAssistant, entry: ConfigEntry, serial: str, circuit_id: str
+) -> list[tuple[er.RegistryEntry, str]]:
+    """Return each row with the unique id of the circuit sensor it becomes."""
+    return [
+        (row, build_circuit_unique_id(serial, circuit_id, description_key))
+        for row, description_key in _v1_rows(hass, entry)
+    ]
+
+
+def _taken(hass: HomeAssistant, moves: list[tuple[er.RegistryEntry, str]]) -> list[str]:
+    """Return the target unique ids another row already holds, in any entry."""
+    registry = er.async_get(hass)
+    return [
+        new_unique_id
+        for row, new_unique_id in moves
+        if registry.async_get_entity_id(row.domain, row.platform, new_unique_id) is not None
+    ]
+
+
+def _move_rows(
+    hass: HomeAssistant, moves: list[tuple[er.RegistryEntry, str]], circuit_id: str
+) -> None:
     """Rewrite each row's unique id in place to its circuit sensor's, keeping its entity id."""
     _LOGGER.info("Migrating solar entity unique IDs onto circuit %s", circuit_id)
     registry = er.async_get(hass)
-    rows = _v1_rows(hass, entry)
-    for row, description_key in rows:
-        new_unique_id = build_circuit_unique_id(serial, circuit_id, description_key)
+    for row, new_unique_id in moves:
         _LOGGER.info(
             "Migrating solar entity: %s → %s (entity_id=%s)",
             row.unique_id,
@@ -146,7 +189,7 @@ def _move_rows(hass: HomeAssistant, entry: ConfigEntry, serial: str, circuit_id:
             row.entity_id,
         )
         registry.async_update_entity(row.entity_id, new_unique_id=new_unique_id)
-    _LOGGER.info("Solar migration complete: %d entities migrated", len(rows))
+    _LOGGER.info("Solar migration complete: %d entities migrated", len(moves))
 
 
 def _remove_rows(hass: HomeAssistant, entry: ConfigEntry) -> None:
