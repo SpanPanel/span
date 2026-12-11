@@ -71,6 +71,7 @@ __all__ = [
     "PANEL_SUFFIX_MAPPING",
     "CircuitFacts",
     "adopted_capability_tokens",
+    "declares_unit_count",
     "build_bess_unique_id",
     "build_bess_unit_unique_id",
     "build_mid_unique_id",
@@ -123,6 +124,7 @@ __all__ = [
     "has_shed_forecast",
     "has_solar_source",
     "identity_digest",
+    "per_device_capability_tokens",
     "pv_inverter_capability_tokens",
     "match_circuit_id",
     "outside_meter_label",
@@ -779,9 +781,12 @@ def has_bess_telemetry(snapshot: SpanPanelSnapshot) -> bool:
     `detect_capabilities`, the coordinator reloads, and the sensors appear.
 
     Asked of every battery, not of `battery`: with several, `battery` describes
-    them together and carries neither field, so a battery gaining these nodes
-    would reload nothing. Where `batteries` is empty -- the flat schema, an
-    adapter that predates it -- `battery` is the one there is.
+    them together and carries neither field, so a panel whose first battery
+    gains these nodes would reload nothing. Where `batteries` is empty -- the
+    flat schema, an adapter that predates it -- `battery` is the one there is.
+    Whether *this* battery reports is a token of its own
+    (`per_device_capability_tokens`), so a second battery that starts to,
+    beside one that already does, reloads too.
     """
     batteries = list(snapshot.batteries.values()) or [snapshot.battery]
     return any(battery_has_telemetry(battery) for battery in batteries)
@@ -790,11 +795,26 @@ def has_bess_telemetry(snapshot: SpanPanelSnapshot) -> bool:
 def battery_has_telemetry(battery: SpanBatterySnapshot) -> bool:
     """Whether this battery publishes its own `meter` or `status` node, by the fields they fill.
 
-    `has_bess_telemetry` asks it of the panel's batteries; the battery card
-    asks it of the battery it reads, so its two telemetry sensors exist where
-    that battery publishes them.
+    `has_bess_telemetry` asks it of the panel's batteries and
+    `per_device_capability_tokens` of each; the battery card and each
+    battery's own card ask it of the battery they read, so their two telemetry
+    sensors exist where that battery publishes them.
     """
     return battery.power_w is not None or battery.communication_state is not None
+
+
+def declares_unit_count(device: SpanBatterySnapshot | SpanPVSnapshot) -> bool:
+    """Whether the one connection naming this battery or inverter declares how many units stand behind it.
+
+    The gate of every Units sensor, on the battery card, a battery's own card,
+    the Solar card and an inverter's card, and of the token that reloads when
+    it opens. The declaration decides, never the value: a count declared and
+    not yet published is `True`, and its sensor reads unknown. `False` (no
+    count, or several connections naming the device) and `None` (no
+    connection naming it, or a record describing several devices together)
+    create nothing.
+    """
+    return device.unit_count_declared is True
 
 
 def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
@@ -872,8 +892,10 @@ def identity_digest(identity: str) -> str:
     `diagnostics.AdoptedDeviceRow` states and applies to `parent`: a device id can
     embed a serial, because producers derive a DER's id preferring a serial over a
     default slug, which is why this repository holds PV's `info/serial-number`
-    unvalued. The tokens below are the only capability names that carry wire
-    identity, and the capability set is *logged at INFO* by
+    unvalued. The tokens that name a device -- `adopted_capability_tokens`,
+    `pv_inverter_capability_tokens`, `per_device_capability_tokens` -- are the
+    only capability names that carry wire identity, and the capability set is
+    *logged at INFO* by
     `_check_capability_change` whenever it expands. A serial does not belong in
     a line that ends up pasted into an issue.
 
@@ -932,6 +954,42 @@ def pv_inverter_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]
     return frozenset(f"pv_inverter:{identity_digest(key)}" for key in solar_sources(snapshot))
 
 
+def per_device_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]:
+    """One token per battery that publishes telemetry, and one per battery or inverter whose connection declares a count.
+
+    The sensors these open are created from values at setup: a battery's
+    telemetry where it reads `meter` or `status` (`battery_has_telemetry`),
+    and a Units sensor where the connection naming the device declares a
+    count (`declares_unit_count`), which needs the connection to name it, a
+    value too. Values move no structure fingerprint, so a battery whose
+    readings arrive after the setup that built its card, or a connection that
+    starts naming a device, would otherwise reach the user only at a restart.
+
+    Per device, not one flag for the panel: with one battery already
+    reporting, a second that starts to would leave `bess_telemetry` as it was.
+    Keyed by the device id, the identity the battery card and its own cards
+    follow a battery by, and digested because a device id can embed a serial;
+    see `identity_digest`. A record without one -- the flat schema, or a
+    record describing several devices together -- has no token, and its
+    telemetry is `bess_telemetry`'s. A device id that changes is a new token,
+    so a renumbered device costs one reload.
+    """
+    tokens: set[str] = set()
+    for battery in snapshot.batteries.values():
+        if battery.device_id is None:
+            continue
+        if battery_has_telemetry(battery):
+            tokens.add(f"bess_telemetry:{identity_digest(battery.device_id)}")
+        if declares_unit_count(battery):
+            tokens.add(f"unit_count:{identity_digest(battery.device_id)}")
+    tokens.update(
+        f"unit_count:{identity_digest(inverter.device_id)}"
+        for inverter in snapshot.pv_inverters.values()
+        if inverter.device_id is not None and declares_unit_count(inverter)
+    )
+    return frozenset(tokens)
+
+
 def detect_capabilities(snapshot: SpanPanelSnapshot) -> frozenset[str]:
     """Derive the set of optional capabilities present in the snapshot.
 
@@ -965,6 +1023,7 @@ def detect_capabilities(snapshot: SpanPanelSnapshot) -> frozenset[str]:
         caps.add("shed_forecast")
     if has_bess_telemetry(snapshot):
         caps.add("bess_telemetry")
+    caps.update(per_device_capability_tokens(snapshot))
     if has_pcs(snapshot):
         caps.add("pcs")
     if has_der_link_health(snapshot):

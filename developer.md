@@ -607,14 +607,18 @@ vendor device, an extension property or any other device that appears an hour af
 
 - **The declared structure.** `_check_structure_change` compares the snapshot's `structure_fingerprint`, the library's digest of which devices the tree holds
   and what each declares, with the one the session started from. Any change reloads: a device added or removed, a declaration gained or dropped. A value, a
-  description's `version` stamp and a device's `name` do not move it, so a panel restart reloads nothing and a rename reloads only through its own name sync.
-  A snapshot without a fingerprint is skipped, and the first fingerprint a session sees is its baseline. A removed device reloads into a setup that builds
-  nothing for it; its registry rows stay. A device that clears its `$state` and returns costs one reload each way, as a removal and then an addition; a
-  device whose `$state` only changes, to `lost` say, moves nothing.
+  description's `version` stamp and a device's `name` do not move it, so a panel restart reloads nothing and a rename reloads only through its own name sync. A
+  snapshot without a fingerprint is skipped, and the first fingerprint a session sees is its baseline. A removed device reloads into a setup that builds nothing
+  for it; its registry rows stay. A device that clears its `$state` and returns costs one reload each way, as a removal and then an addition; a device whose
+  `$state` only changes, to `lost` say, moves nothing.
 - **Capabilities.** `detect_capabilities` carries one token per adopted device id and one per extension subject/path alongside the named flags, and
   `_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. It sees presence that only values show, which no declaration
   changes. One token each rather than one hash of the set, so the check can tell a growing set from a shrinking one: a hash of a shrinking set is as "new" as a
-  hash of a growing one.
+  hash of a growing one. The same holds per device for what a battery or an inverter reports (`per_device_capability_tokens`): one token per battery that
+  publishes telemetry and one per battery or inverter whose connection declares a count, keyed by the digested device id. A second battery's readings that
+  arrive after the reload which built its card, a battery the battery card reads that starts reporting beside another that already does, and a connection that
+  starts naming a device it declares a count for are values, and each reloads once through its device's token. Every token is a setup's own baseline, so a
+  device that already reported at setup reloads nothing; a device whose id changes is a new token and one reload.
 
 Both can ask on the same pass, and the pass reloads once. A circuit entity new to the registry asks for a reload of its own on its first update
 (`developer_entity_id_and_name_handling.md` §5.2), so a circuit commissioned after setup costs two reloads: the structure's, whose setup builds the circuit's

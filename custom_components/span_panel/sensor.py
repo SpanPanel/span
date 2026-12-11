@@ -24,6 +24,7 @@ from .energy_orientation import EnergyRole
 from .extension import create_extension_sensors
 from .helpers import (
     battery_has_telemetry,
+    declares_unit_count,
     has_bess,
     has_evse,
     has_mid,
@@ -470,9 +471,10 @@ def create_battery_sensors(
 
     # What the BESS reports about itself, gated per description because it comes
     # from capability nodes a BESS may not have. `battery_has_telemetry` answers
-    # whether the battery the card reads publishes either node at all, and
-    # `has_bess_telemetry` is the reason a reload creates these when a BESS
-    # gains them mid-life. The per-description check then asks whether *this*
+    # whether the battery the card reads publishes either node at all, and that
+    # battery's own capability token (`per_device_capability_tokens`) is the
+    # reason a reload creates these when it gains them mid-life, beside another
+    # battery that already reports or not. The per-description check then asks whether *this*
     # reading is among what it publishes: a BESS with a `meter` node and no
     # `status` node is legal, and the half it omits must produce no entity
     # rather than one permanently unknown.
@@ -487,8 +489,10 @@ def create_battery_sensors(
         )
 
     # How many units stand behind the battery, where the connection naming it
-    # declares a count: the declaration decides, never the value.
-    if battery.unit_count_declared is True:
+    # declares a count: the declaration decides, never the value. A connection
+    # that declares one later, or starts naming the battery, reloads through
+    # the battery's own capability token.
+    if declares_unit_count(battery):
         entities.append(
             SpanBessMetadataSensor(
                 coordinator, BESS_UNIT_COUNT_SENSOR, snapshot, bess_info, identity
@@ -521,7 +525,7 @@ def create_battery_unit_sensors(
             descriptions.extend(
                 desc for desc in BESS_TELEMETRY_SENSORS if desc.value_fn(card.battery) is not None
             )
-        if card.battery.unit_count_declared is True:
+        if declares_unit_count(card.battery):
             descriptions.append(BESS_UNIT_COUNT_SENSOR)
         entities.extend(
             SpanBessUnitSensor(coordinator, description, snapshot, card)
@@ -572,7 +576,7 @@ def create_pv_inverter_sensors(
             panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
         )
         descriptions = [*PV_METADATA_SENSORS]
-        if inverter.unit_count_declared is True:
+        if declares_unit_count(inverter):
             descriptions.append(PV_UNIT_COUNT_SENSOR)
         entities.extend(
             SpanPVInverterSensor(coordinator, description, snapshot, key, info)
@@ -625,7 +629,7 @@ def create_power_flow_sensors(
             SpanPVMetadataSensor(coordinator, desc, snapshot, pv_info, identity)
             for desc in PV_METADATA_SENSORS
         )
-        if identity.source(snapshot).unit_count_declared is True:
+        if declares_unit_count(identity.source(snapshot)):
             entities.append(
                 SpanPVMetadataSensor(coordinator, PV_UNIT_COUNT_SENSOR, snapshot, pv_info, identity)
             )

@@ -33,7 +33,10 @@ import pytest
 from span_panel_api import SpanPanelSnapshot
 
 from custom_components.span_panel.const import DOMAIN
-from custom_components.span_panel.helpers import detect_capabilities
+from custom_components.span_panel.helpers import (
+    detect_capabilities,
+    per_device_capability_tokens,
+)
 from custom_components.span_panel.id_builder import build_bess_unique_id
 from custom_components.span_panel.util import bess_device_identifier
 
@@ -47,6 +50,7 @@ from .captures_replay import (
     replay,
     snapshot as snapshot_of,
     without_device,
+    without_topics,
 )
 from .replayed_panel import Panel, replayed_panels
 from .test_bess_binding import (
@@ -64,6 +68,9 @@ TREE: Final = "main32_r202639"
 
 TELEMETRY_NODES: Final = ("meter", "status")
 """The battery's own nodes, beyond its state of charge, that `has_bess_telemetry` reads."""
+
+TELEMETRY: Final = ("meter/active-power", "status/communication-state")
+"""The readings those nodes publish, which a battery may declare before it publishes."""
 
 
 @pytest.fixture(autouse=True)
@@ -102,6 +109,19 @@ def plain_circuit(tree: RetainedTree) -> str:
 
 def fingerprint(tree: RetainedTree) -> str | None:
     return snapshot_of(tree).structure_fingerprint
+
+
+def device_tokens(tree: RetainedTree) -> frozenset[str]:
+    """Return the capability tokens of each battery's telemetry and each device's units, as `tree` publishes them."""
+    return per_device_capability_tokens(snapshot_of(tree))
+
+
+def two_quiet_batteries(tree: RetainedTree) -> RetainedTree:
+    """`tree` with a second battery that declares its telemetry and publishes none, so no capability moves for it."""
+    two = two_batteries(tree)
+    quiet = without_topics(two, second_device(tree), *TELEMETRY)
+    assert detect_capabilities(snapshot_of(quiet)) == detect_capabilities(snapshot_of(tree))
+    return quiet
 
 
 def republished(tree: RetainedTree) -> RetainedTree:
@@ -300,10 +320,10 @@ async def test_a_missing_fingerprint_is_skipped(
 
     Read by the fallback poll from a tree whose devices did change: without a
     fingerprint the snapshot says nothing about that, and no capability moves
-    for a second battery.
+    for a second battery that reports nothing yet.
     """
     tree = full()
-    two = two_batteries(tree)
+    two = two_quiet_batteries(tree)
     panel = await installed(panels, tree)
     baseline = coordinator_structure(panel)
     panel.tree = two
@@ -340,14 +360,16 @@ async def test_a_capability_and_structure_change_in_one_pass_reload_once(
 
     A battery gaining its `meter` and `status` nodes declares them, and the
     first battery commissioned is a device added: each moves the fingerprint
-    and the capability set together.
+    and the capability set together: the panel-wide names `gained`, and the
+    battery's own tokens for what it now reports.
     """
     tree = full()
     earlier = before(tree)
     assert fingerprint(earlier) != fingerprint(tree)
-    assert (
-        detect_capabilities(snapshot_of(tree)) - detect_capabilities(snapshot_of(earlier)) == gained
-    )
+    assert detect_capabilities(snapshot_of(tree)) - detect_capabilities(
+        snapshot_of(earlier)
+    ) == gained | (device_tokens(tree) - device_tokens(earlier))
+    assert device_tokens(tree) - device_tokens(earlier)
     panel = await installed(panels, earlier)
 
     await panel.push(tree)
@@ -360,10 +382,14 @@ async def test_a_capability_and_structure_change_in_one_pass_reload_once(
 async def test_the_fallback_poll_reloads_on_a_changed_structure_too(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """A panel with no live stream is read by the poll, which checks the structure as a push does."""
+    """A panel with no live stream is read by the poll, which checks the structure as a push does.
+
+    The second battery reports nothing yet, so no capability moves for it and
+    the structure is what reloads.
+    """
     tree = full()
     panel = await installed(panels, tree)
-    two = two_batteries(tree)
+    two = two_quiet_batteries(tree)
     # What the panel serves from now on, the reload's client included.
     panel.tree = two
     panel.clients[-1].serve(replay(two))
@@ -420,10 +446,13 @@ async def test_a_renamed_circuit_reloads_once(
 async def test_a_second_battery_added_after_setup_gets_its_own_device(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """No capability moves for a second battery; the fingerprint does, and the card stays as it was."""
+    """The fingerprint moves for a second battery, and its own telemetry token: one reload, and the card stays as it was."""
     tree = full()
     two = two_batteries(tree)
-    assert detect_capabilities(snapshot_of(two)) == detect_capabilities(snapshot_of(tree))
+    assert detect_capabilities(snapshot_of(two)) - detect_capabilities(snapshot_of(tree)) == (
+        device_tokens(two) - device_tokens(tree)
+    )
+    assert fingerprint(two) != fingerprint(tree)
     panel = await installed(panels, tree)
     card = legacy_card(hass, panel)
 
@@ -437,10 +466,17 @@ async def test_a_second_battery_added_after_setup_gets_its_own_device(
 async def test_a_unit_count_declared_after_setup_gets_its_units_sensor(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """A connection that starts declaring `count` changes a declaration, and nothing else sees it."""
+    """A connection that starts declaring `count` changes a declaration and the named devices' own tokens; one reload.
+
+    The battery's and the inverter's: each connection naming one declares a count.
+    """
     tree = full()
     undeclared = without_count_declarations(tree)
-    assert detect_capabilities(snapshot_of(undeclared)) == detect_capabilities(snapshot_of(tree))
+    gained = detect_capabilities(snapshot_of(tree)) - detect_capabilities(snapshot_of(undeclared))
+    assert gained == device_tokens(tree) - device_tokens(undeclared)
+    assert {token.partition(":")[0] for token in gained} == {"unit_count"}
+    assert len(gained) == 2
+    assert fingerprint(undeclared) != fingerprint(tree)
     panel = await installed(panels, undeclared)
     units = build_bess_unique_id(panel.serial, "unit_count")
     assert registered_sensor(hass, units) is None
