@@ -518,3 +518,33 @@ async def test_a_renumbering_leaves_the_battery_card_on_its_battery(
     assert after[serial_sensor][0] == legacy_serial(one)
     assert state_of(hass, soc) == reading
     assert own_card_id(hass, panel, NEWCOMER_SERIAL)
+
+
+async def test_the_card_s_record_follows_a_renumbered_battery_so_a_newcomer_never_takes_the_card(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Renumbered, the bound battery keeps the card; the record then names its new device id.
+
+    So when it later departs, the newcomer under its old device id is not
+    what the card reads, and has a card of its own.
+    """
+    one = one_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    serial_sensor = build_bess_unique_id(panel.serial, "serial_number")
+    soc = card_entity(panel, "sensor", build_panel_unique_id(panel.serial, STATE_OF_CHARGE))
+    old_device = legacy_device(one)
+    moved_to = f"{old_device}-renumbered"
+    after = renumbered(one, old_device, NEWCOMER_SERIAL)
+
+    await panel.restart_on(after)
+    assert legacy_card(hass, panel)[serial_sensor][0] == legacy_serial(one)
+
+    await panel.restart_on(after)
+    assert await stored(hass, panel) == {"battery_key": legacy_serial(one), "device_id": moved_to}
+
+    await panel.restart_on(without_device(after, moved_to))
+
+    assert legacy_card(hass, panel)[serial_sensor][0] != NEWCOMER_SERIAL
+    assert state_of(hass, soc) != "20.0"
+    assert own_card_id(hass, panel, NEWCOMER_SERIAL)

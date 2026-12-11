@@ -235,14 +235,18 @@ def test_a_key_another_battery_took_is_not_the_bound_battery() -> None:
 
 
 def test_a_renumbered_device_keeps_its_battery_by_key() -> None:
-    """The serial survives a change of device id; with no battery under the old id, the key decides."""
+    """The serial survives a change of device id; with no battery under the old id, the key decides.
+
+    The record follows the battery to its new device id, so a battery the
+    panel later gives the old id is never taken for it.
+    """
     renumbered = replace(FIRST, device_id="sp3-000000-001-renumbered")
     snapshot = _snapshot(renumbered)
 
     identity, kept = resolve(snapshot, _bound(FIRST_SERIAL, FIRST_DEVICE), legacy_card_held=True)
 
     assert identity.source(snapshot) is renumbered
-    assert kept == _bound(FIRST_SERIAL, FIRST_DEVICE), "the key did not move, so nothing is rewritten"
+    assert kept == _bound(FIRST_SERIAL, "sp3-000000-001-renumbered")
 
 
 def test_a_bound_battery_with_no_recorded_device_id_is_read_by_key_alone() -> None:

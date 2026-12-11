@@ -23,7 +23,9 @@ key, and with it `legacy_battery_key`; a serial another battery already holds
 moves a battery off it. A serial is a value, so no setup follows. The device id
 recorded beside the key finds the battery in the running session
 (`battery_for`), and the next setup rewrites the record to the battery's new
-key.
+key. A device id can change too, where the panel renumbers its batteries; the
+key finds the battery then, and the next setup rewrites the record to its new
+device id, so a battery later given the old one never takes the card.
 
 **Every other battery's own card follows its battery the same way.** The
 card is built under the battery's key, so a key that moves -- a serial
@@ -353,14 +355,18 @@ def _record_of(battery: SpanBatterySnapshot) -> StoredBessBinding:
 def _followed(
     snapshot: SpanPanelSnapshot, record: StoredBessBinding, key: str
 ) -> StoredBessBinding:
-    """Return the record moved to the bound battery's key where its key moved and its device id still matches."""
-    device_id = record["device_id"]
-    battery = battery_for(snapshot, key, device_id)
-    if (
-        device_id is not None
-        and battery.device_id == device_id
-        and battery.node_id is not None
-        and battery.node_id != key
+    """Return the record moved to the bound battery's current key and device id, where either changed.
+
+    The battery is the one `battery_for` finds, so the record follows a key
+    that moved under its device id and a device id the panel renumbered
+    under its key, as `own_cards_after` follows each own card. A stale
+    device id would otherwise let another battery, given that id later, take
+    the card once the bound one departed. A departed battery, which the
+    lookup finds as none, keeps its record.
+    """
+    battery = battery_for(snapshot, key, record["device_id"])
+    if battery.node_id is not None and (
+        battery.node_id != key or battery.device_id != record["device_id"]
     ):
         return _record_of(battery)
     return record
