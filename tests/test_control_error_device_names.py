@@ -80,13 +80,11 @@ def _panel() -> SpanPanelSnapshot:
         SpanCircuitSnapshotFactory.create(
             circuit_id=KITCHEN, name="Kitchen Outlets", tabs=[2], is_user_controllable=True
         ),
-        # At a breaker slot, which is what gives a solar circuit a breaker switch.
         SpanCircuitSnapshotFactory.create(
             circuit_id=ROOF,
             name="",
             tabs=[30, 32],
             device_type="pv",
-            relative_position="DOWNSTREAM",
             is_user_controllable=True,
         ),
         SpanCircuitSnapshotFactory.create(

@@ -854,15 +854,10 @@ def _identifier_panel() -> SpanPanelSnapshot:
     return _panel(
         KITCHEN_OUTLETS,
         _circuit(UNNAMED, "", [3]),
-        # Solar and charger circuits have a breaker switch only at a breaker of their own.
-        replace(
-            _circuit(UNNAMED_SOLAR, "", [5, 7]), device_type="pv", relative_position="DOWNSTREAM"
-        ),
+        replace(_circuit(UNNAMED_SOLAR, "", [5, 7]), device_type="pv"),
         # A charger circuit no charger device takes its sensors from, as the
         # second circuit of a charger fed by two is.
-        replace(
-            _circuit(UNNAMED_CHARGER, "", [9]), device_type="evse", relative_position="DOWNSTREAM"
-        ),
+        replace(_circuit(UNNAMED_CHARGER, "", [9]), device_type="evse"),
     )
 
 

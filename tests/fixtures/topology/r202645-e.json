@@ -1519,7 +1519,7 @@
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-60": {
       "always_on": false,
       "breaker_rating_a": 60.0,
-      "device_id": null,
+      "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-60",
       "device_type": "evse",
       "entities": {
         "breaker_rating": "sensor.span_panel_ev_charger_span_drive_breaker_rating",
@@ -1527,7 +1527,9 @@
         "current": "sensor.span_panel_ev_charger_span_drive_current",
         "net_energy": "sensor.span_panel_ev_charger_span_drive_net_energy",
         "power": "sensor.span_panel_ev_charger_span_drive_power",
-        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy"
+        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy",
+        "select": "select.span_panel_span_drive_circuit_priority",
+        "switch": "switch.span_panel_span_drive_breaker"
       },
       "is_generation": false,
       "is_never_backup": false,

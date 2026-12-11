@@ -25,6 +25,10 @@
       "name": "Kitchen / Outlets",
       "parent_device": "xg-3940-9ooto"
     },
+    "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-16-5": {
+      "name": "SPAN Drive",
+      "parent_device": "xg-3940-9ooto"
+    },
     "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-42-3": {
       "name": "Remote CT 3",
       "parent_device": "xg-3940-9ooto"
@@ -572,6 +576,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_xg-3940-9ooto_relay_xg-3940-9ooto-aaf398cca6c6167a-1-16-5": {
+      "device": "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-16-5",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_span_drive_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_xg-3940-9ooto_select_xg-3940-9ooto-aaf398cca6c6167a-1-16-1": {
       "device": "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-16-1",
       "device_class": null,
@@ -624,6 +642,20 @@
       "original_name": "Circuit Priority",
       "platform": "select",
       "state": "never",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
+    "span_xg-3940-9ooto_select_xg-3940-9ooto-aaf398cca6c6167a-1-16-5": {
+      "device": "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-16-5",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_span_drive_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
       "state_class": null,
       "translation_key": "circuit_priority",
       "unit_of_measurement": null

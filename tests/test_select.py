@@ -435,7 +435,12 @@ def test_handle_coordinator_update_skips_when_circuit_missing_from_snapshot(
 
 @pytest.mark.asyncio
 async def test_async_setup_entry_filters_supported_circuits(hass: HomeAssistant) -> None:
-    """Platform setup should only create selects for supported controllable circuits."""
+    """Platform setup creates a select for each circuit the panel declares controllable, and only those.
+
+    What a circuit feeds does not enter into it: a charger's feed circuit gets
+    its select where the panel declares it controllable, and an inverter's goes
+    without where the panel locks it, like any other circuit.
+    """
     controllable = SpanCircuitSnapshotFactory.create(
         circuit_id="main-1",
         name="Kitchen",
@@ -448,25 +453,19 @@ async def test_async_setup_entry_filters_supported_circuits(hass: HomeAssistant)
         is_user_controllable=False,
         tabs=[2],
     )
-    evse_upstream = replace(
-        SpanCircuitSnapshotFactory.create(
-            circuit_id="evse-1",
-            name="EV Upstream",
-            is_user_controllable=True,
-            tabs=[3, 4],
-        ),
+    charger_feed = SpanCircuitSnapshotFactory.create(
+        circuit_id="evse-1",
+        name="EV Charger",
+        is_user_controllable=True,
+        tabs=[3, 4],
         device_type="evse",
-        relative_position="UPSTREAM",
     )
-    pv_downstream = replace(
-        SpanCircuitSnapshotFactory.create(
-            circuit_id="pv-1",
-            name="Solar",
-            is_user_controllable=True,
-            tabs=[5, 6],
-        ),
+    locked_solar = SpanCircuitSnapshotFactory.create(
+        circuit_id="pv-1",
+        name="Solar",
+        is_user_controllable=False,
+        tabs=[5, 6],
         device_type="pv",
-        relative_position="DOWNSTREAM",
     )
 
     coordinator = MagicMock()
@@ -475,8 +474,8 @@ async def test_async_setup_entry_filters_supported_circuits(hass: HomeAssistant)
         circuits={
             "main-1": controllable,
             "main-2": not_controllable,
-            "evse-1": evse_upstream,
-            "pv-1": pv_downstream,
+            "evse-1": charger_feed,
+            "pv-1": locked_solar,
         }
     )
     config_entry = MagicMock()
@@ -491,7 +490,7 @@ async def test_async_setup_entry_filters_supported_circuits(hass: HomeAssistant)
 
     entities = async_add_entities.call_args.args[0]
     assert len(entities) == 2
-    assert {entity.id for entity in entities} == {"main-1", "pv-1"}
+    assert {entity.id for entity in entities} == {"main-1", "evse-1"}
 
 
 async def test_async_setup_entry_skips_circuits_whose_priority_is_not_settable(

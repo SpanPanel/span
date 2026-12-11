@@ -148,7 +148,7 @@
     "xg-3940-9ooto-aaf398cca6c6167a-1-16-5": {
       "always_on": false,
       "breaker_rating_a": 60.0,
-      "device_id": null,
+      "device_id": "xg-3940-9ooto_circuit_xg-3940-9ooto-aaf398cca6c6167a-1-16-5",
       "device_type": "evse",
       "entities": {
         "breaker_rating": "sensor.span_panel_ev_charger_span_drive_breaker_rating",
@@ -156,7 +156,9 @@
         "current": "sensor.span_panel_ev_charger_span_drive_current",
         "net_energy": "sensor.span_panel_ev_charger_span_drive_net_energy",
         "power": "sensor.span_panel_ev_charger_span_drive_power",
-        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy"
+        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy",
+        "select": "select.span_panel_span_drive_circuit_priority",
+        "switch": "switch.span_panel_span_drive_breaker"
       },
       "is_generation": false,
       "is_never_backup": false,

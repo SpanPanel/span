@@ -158,12 +158,13 @@ def circuit_has_a_breaker_switch(circuit: SpanCircuitSnapshot) -> bool:
     It lives here rather than in `switch.py` because the coordinator is the only
     reader that sees every circuit, and `switch.py` imports the coordinator --
     so the predicate has to sit below both of them.
+
+    The panel's declaration decides, for every circuit alike: a circuit that
+    feeds a charger or an inverter gets a switch exactly when the panel
+    declares its relay controllable, as any other circuit does. What a circuit
+    feeds is not a reason to withhold a control the panel offers on it.
     """
-    if not circuit.is_user_controllable:
-        return False
-    # PV/EVSE circuits only get switches if they have a physical breaker
-    # (relative_position == "DOWNSTREAM" means connected at a breaker slot).
-    return not (circuit.device_type in ("pv", "evse") and circuit.relative_position != "DOWNSTREAM")
+    return circuit.is_user_controllable
 
 
 def circuit_has_a_priority_select(circuit: SpanCircuitSnapshot) -> bool:
@@ -176,14 +177,11 @@ def circuit_has_a_priority_select(circuit: SpanCircuitSnapshot) -> bool:
     Priority settability is its own commissioning flag, not the relay's. v1.0
     expresses never-backup as the absence of `$settable` on
     `load-shed/priority`, which the adapter carries here.
+
+    Like the switch, decided by the panel's declaration alone, whatever the
+    circuit feeds.
     """
-    if not circuit.is_user_controllable:
-        return False
-    if circuit.is_never_backup:
-        return False
-    # PV/EVSE circuits only get selects if they have a physical breaker
-    # (relative_position == "DOWNSTREAM" means connected at a breaker slot).
-    return not (circuit.device_type in ("pv", "evse") and circuit.relative_position != "DOWNSTREAM")
+    return circuit.is_user_controllable and not circuit.is_never_backup
 
 
 def remove_withdrawn_controls(

@@ -300,7 +300,12 @@ def test_switch_relay_state_target_none_uses_actual_state(hass: HomeAssistant) -
 async def test_switch_async_setup_entry_filters_supported_circuits(
     hass: HomeAssistant,
 ) -> None:
-    """Setup should only create switches for supported controllable circuits."""
+    """Setup creates a switch for each circuit the panel declares controllable, and only those.
+
+    What a circuit feeds does not enter into it: a charger's feed circuit gets
+    its switch where the panel declares its relay controllable, and an
+    inverter's goes without where the panel locks it, like any other circuit.
+    """
     controllable = SpanCircuitSnapshotFactory.create(
         circuit_id="1",
         is_user_controllable=True,
@@ -309,25 +314,19 @@ async def test_switch_async_setup_entry_filters_supported_circuits(
         circuit_id="2",
         is_user_controllable=False,
     )
-    evse_upstream = replace(
-        SpanCircuitSnapshotFactory.create(
-            circuit_id="3",
-            name="EV Upstream",
-            is_user_controllable=True,
-            tabs=[3, 4],
-        ),
+    charger_feed = SpanCircuitSnapshotFactory.create(
+        circuit_id="3",
+        name="EV Charger",
+        is_user_controllable=True,
+        tabs=[3, 4],
         device_type="evse",
-        relative_position="UPSTREAM",
     )
-    pv_downstream = replace(
-        SpanCircuitSnapshotFactory.create(
-            circuit_id="4",
-            name="Solar",
-            is_user_controllable=True,
-            tabs=[5, 6],
-        ),
+    locked_solar = SpanCircuitSnapshotFactory.create(
+        circuit_id="4",
+        name="Solar",
+        is_user_controllable=False,
+        tabs=[5, 6],
         device_type="pv",
-        relative_position="DOWNSTREAM",
     )
 
     coordinator = _make_coordinator(
@@ -335,8 +334,8 @@ async def test_switch_async_setup_entry_filters_supported_circuits(
         {
             "1": controllable,
             "2": locked,
-            "3": evse_upstream,
-            "4": pv_downstream,
+            "3": charger_feed,
+            "4": locked_solar,
         }
     )
 
@@ -351,7 +350,7 @@ async def test_switch_async_setup_entry_filters_supported_circuits(
     await async_setup_entry(hass, mock_entry, lambda e, **kw: entities.extend(e))
 
     assert len(entities) == 2
-    assert {entity._circuit_id for entity in entities} == {"1", "4"}
+    assert {entity._circuit_id for entity in entities} == {"1", "3"}
 
 
 def test_switch_existing_entity_uses_solar_fallback_name(hass: HomeAssistant) -> None:

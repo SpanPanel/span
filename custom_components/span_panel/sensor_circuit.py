@@ -301,8 +301,8 @@ class SpanCircuitPowerSensor(SpanCircuitSensorBase):
         # `circuit_has_a_priority_select` both withhold their control where it
         # is false, so no switch or select is ever offered on a circuit whose
         # policies are omitted here. The converse does not hold: the select is
-        # also withheld from a never-backup circuit and from a PV or EVSE
-        # circuit not wired at a breaker, which keep these attributes.
+        # also withheld from a never-backup circuit, which keeps these
+        # attributes.
         # `always_on` is narrower -- a relay that exists and is locked -- and is
         # false for a circuit declaring no relay, where both policies are as
         # meaningless.

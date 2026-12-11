@@ -26,6 +26,10 @@
       "name": "outlet",
       "parent_device": "xg-4932-86brs"
     },
+    "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "name": "SPAN Drive",
+      "parent_device": "xg-4932-86brs"
+    },
     "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
       "name": "Bedroom, Primary bedroom, Primary bathro",
       "parent_device": "xg-4932-86brs"
@@ -815,6 +819,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "device": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_span_drive_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
       "device": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
       "device_class": null,
@@ -923,6 +941,20 @@
       "original_name": "Circuit Priority",
       "platform": "select",
       "state": "never",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "device": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_span_drive_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
       "state_class": null,
       "translation_key": "circuit_priority",
       "unit_of_measurement": null

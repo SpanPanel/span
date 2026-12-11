@@ -1250,9 +1250,11 @@ class TestOfferedControls:
             ({"is_user_controllable": True}, True, True),
             ({"is_user_controllable": True, "is_never_backup": True}, True, False),
             ({"is_user_controllable": False, "is_never_backup": True, "priority": "NEVER"}, False, False),
-            ({"is_user_controllable": True, "device_type": "pv"}, False, False),
+            ({"is_user_controllable": True, "device_type": "pv"}, True, True),
+            ({"is_user_controllable": True, "device_type": "evse"}, True, True),
+            ({"is_user_controllable": False, "device_type": "evse"}, False, False),
         ],
-        ids=["controllable", "never-backup", "locked", "pv"],
+        ids=["controllable", "never-backup", "locked", "pv", "evse", "locked-evse"],
     )
     def test_offered_roles(self, mode: ControlMode, circuit_kwargs: dict[str, object], switch: bool, select: bool) -> None:
         circuit = SpanCircuitSnapshotFactory.create(**circuit_kwargs)

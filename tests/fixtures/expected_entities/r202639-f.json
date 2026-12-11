@@ -54,6 +54,10 @@
       "name": "Circuit 17",
       "parent_device": "MASKED-PANEL"
     },
+    "MASKED-PANEL_circuit_masked-circuit-18": {
+      "name": "Circuit 18",
+      "parent_device": "MASKED-PANEL"
+    },
     "MASKED-PANEL_circuit_masked-circuit-19": {
       "name": "Circuit 19",
       "parent_device": "MASKED-PANEL"
@@ -601,6 +605,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_MASKED-PANEL_relay_masked-circuit-18": {
+      "device": "MASKED-PANEL_circuit_masked-circuit-18",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_circuit_18_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_MASKED-PANEL_relay_masked-circuit-19": {
       "device": "MASKED-PANEL_circuit_masked-circuit-19",
       "device_class": null,
@@ -905,6 +923,20 @@
       "original_name": "Circuit Priority",
       "platform": "select",
       "state": "never",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
+    "span_MASKED-PANEL_select_masked-circuit-18": {
+      "device": "MASKED-PANEL_circuit_masked-circuit-18",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_circuit_18_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
       "state_class": null,
       "translation_key": "circuit_priority",
       "unit_of_measurement": null
