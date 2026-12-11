@@ -14,12 +14,12 @@ it is their attributes.
 **The capture is a disabled PCS, and every test here is written around that.**
 It is not enabled or active, its effective limit is `0.0` and every boolean is
 `false`. Only the off-grid limit is commissioned, and the requested limit reads
-`200.0`; the other families are `0.0` and `UNCONFIGURED`. Data this uniform
-makes an assertion cheap to satisfy for the wrong reason — an entity wired to
-the neighbouring property reports the identical value, and an entity hardcoding
-a zero agrees with the wire by accident. So no state or attribute here is
-asserted against the captured values. Presence is
-checked against the capture; every *reading* is proved by republishing a value
+`200.0`; the other families are `0.0` and `UNCONFIGURED`. Values shared this
+widely make an assertion cheap to satisfy for the wrong reason — an entity
+wired to the neighbouring property reports the identical value, and an entity
+hardcoding a zero agrees with the wire by accident. So no state or attribute
+here is asserted against the captured values. Presence is checked against the
+capture; every *reading* is proved by republishing a value
 that differs from the captured one and from every sibling's, and the sensor's
 whole attribute dictionary is compared at once, so a wrong wiring shows up as a
 value under the wrong name rather than as a value that happens to match.
@@ -351,10 +351,16 @@ def test_the_republished_values_are_all_different_from_each_other() -> None:
     # As distinct as the enum allows. Each family has to move off the member it
     # publishes, so the bound is the most distinct members any such assignment
     # reaches. It is counted from the declared enum and the capture rather than
-    # written down, so a retaken capture moves the bound with it.
-    declared = json.loads(schema_one_tree()[SCHEMA_ONE_PANEL]["$description"])["nodes"][NODE][
+    # written down, so a retaken capture moves the bound with it. The bound is
+    # one enum for all four families, so they must all declare the same one.
+    properties = json.loads(schema_one_tree()[SCHEMA_ONE_PANEL]["$description"])["nodes"][NODE][
         "properties"
-    ]["feed-import-limit-enablement"]["format"]
+    ]
+    formats = {
+        source: properties[f"{source}-import-limit-enablement"]["format"] for source in _SOURCES
+    }
+    assert len(set(formats.values())) == 1, f"the families declare different enums: {formats}"
+    declared = formats["feed"]
     published = [_published(f"{source}-import-limit-enablement") for source in _SOURCES]
     configured = [_CONFIGURED[f"{source}-import-limit-enablement"] for source in _SOURCES]
     most_distinct = max(
@@ -462,15 +468,16 @@ def test_each_constraint_family_publishes_its_own_three_attributes(
 def test_republishing_any_property_moves_only_what_reads_it(
     hass: HomeAssistant, property_id: str
 ) -> None:
-    """The strongest statement this module makes, and the one the uniform
-    capture demands.
+    """The strongest statement this module makes, and the one the capture's
+    shared values demand.
 
     One property is republished on top of the fully-configured PCS, and the
     entity states plus the whole attribute dictionary are compared against the
     unmodified configured baseline. Exactly one thing may move. An attribute
-    wired to a neighbouring property moves when it should not, which no
-    assertion against the captured zeros could ever detect — every sibling
-    already holds the value a wrong wiring would report.
+    wired to a neighbouring property moves when it should not, which an
+    assertion against the capture would mostly miss — two limits share `0.0`,
+    three enablements `UNCONFIGURED` and every flag `false`, so a wrong wiring
+    among them reports the value the right one would.
     """
     tree = schema_one_tree()
     for name, value in _CONFIGURED.items():

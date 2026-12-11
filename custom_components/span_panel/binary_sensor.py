@@ -789,8 +789,9 @@ async def async_setup_entry(
         )
 
     # Add the PCS activity sensor where the panel runs a Power Control System.
-    # Gated on the node, not on a value: every property this capability publishes
-    # is legally zero or false, so a value gate would delete the entity of every
+    # Gated on the node, not on a value: every limit this capability publishes is
+    # legally `0.0`, every flag `false`, every enablement `UNCONFIGURED` and the
+    # binding constraint `NONE`, so a value gate would delete the entity of every
     # panel whose PCS is merely switched off — see `has_pcs`.
     if has_pcs(snapshot):
         entities.append(SpanPanelBinarySensor(coordinator, PCS_ACTIVE_SENSOR))
