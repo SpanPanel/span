@@ -605,16 +605,18 @@ def _feeding_circuit_suffix(
 
 
 def _distinct_suffixes(
-    suffixes: Mapping[str, str | None], fallbacks: Mapping[str, str | None]
+    suffixes: Mapping[str, str | None],
+    fallbacks: Mapping[str, str | None],
+    order: Mapping[str, str] | None = None,
 ) -> dict[str, str]:
     """Make every device's suffix distinct: missing or shared ones take their fallback, then an ordinal.
 
     Keyed like `suffixes`. A suffix that is missing or that another device
     shares is replaced by its fallback; whatever is still missing or shared
-    then takes an ordinal, assigned in key order and never one another device
-    already holds. `resolve_pv_display_suffixes` and
-    `resolve_battery_display_suffixes` both resolve collisions here, so two
-    kinds of device never come to number theirs differently.
+    then takes an ordinal, never one another device already holds, assigned
+    in the order of `order`'s values, ties and an absent `order` in key
+    order. `resolve_pv_display_suffixes` and
+    `resolve_battery_display_suffixes` both resolve collisions here.
     """
     counts = Counter(suffixes.values())
     resolved = {
@@ -625,7 +627,7 @@ def _distinct_suffixes(
     taken = {suffix for suffix, count in counts.items() if suffix is not None and count == 1}
     distinct: dict[str, str] = {}
     ordinal = 0
-    for key in sorted(resolved):
+    for key in sorted(resolved, key=lambda key: (key if order is None else order[key], key)):
         suffix = resolved[key]
         if suffix is not None and suffix in taken:
             distinct[key] = suffix
@@ -696,8 +698,14 @@ def resolve_battery_display_suffixes(
     over every inverter. Each starts from `resolve_battery_display_suffix`;
     where that is missing or shared, a circuit-fed battery falls back to its
     breaker positions, and whatever is still missing or shared then takes an
-    ordinal in key order. So two batteries of one model and no circuit are
-    numbered, and discovery order never decides a name.
+    ordinal. So two batteries of one model and no circuit are numbered, and
+    discovery order never decides a name.
+
+    The ordinals follow the batteries' device ids, as each battery's own card
+    does (`bess_binding.own_card_moves`), not their keys: a serial published
+    late or a battery replaced under the same device id moves its key, and
+    numbering by key would swap two cards' numbers when it did. A battery with
+    no device id is ordered by its key.
 
     Unlike an inverter's, a battery's suffix is never missing: its card's name
     always carries one, because `{panel name} Battery` alone is the battery
@@ -711,6 +719,10 @@ def resolve_battery_display_suffixes(
         },
         {
             key: resolve_battery_display_suffix(battery, snapshot, use_circuit_numbers=True)
+            for key, battery in batteries.items()
+        },
+        {
+            key: key if battery.device_id is None else battery.device_id
             for key, battery in batteries.items()
         },
     )

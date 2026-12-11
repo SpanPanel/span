@@ -132,7 +132,7 @@ The naming flag no longer decides a circuit's name. It still chooses the suffix 
   name (`helpers.resolve_pv_display_suffix`, which names it by `helpers._feeding_circuit_suffix`, with `helpers.resolve_pv_display_suffixes` keeping several
   inverters' names apart).
 - **An additional battery's device**: its feed circuit, named as an inverter's is, else the battery's model (`helpers.resolve_battery_display_suffix`, with
-  `helpers.resolve_battery_display_suffixes` keeping several batteries' names apart and numbering them where neither tells them apart).
+  `helpers.resolve_battery_display_suffixes` keeping several batteries' names apart and numbering them, by device id, where neither tells them apart).
   `bess_binding.own_battery_cards` builds each such device's name from it.
 
 The suffix is part of the device's name, so the displayed names of the entities on those devices, and the IDs Core composes for them, differ by mode.
@@ -527,8 +527,8 @@ id at the setup that builds it, and the next setup, before the platforms are for
 (`bess_binding.own_card_moves`, `device_id_rekey.async_rekey_battery_cards`): the registry id, every `entity_id`, history and customisations stay. No name is
 written. Where a target unique id or identifier is already held, nothing of that device moves, a warning names what holds it, and setup goes on.
 
-The device's name is rebuilt from the suffix at every setup (§4.2), so it follows the new key. Two batteries told apart only by number are numbered in key
-order, so a moved key can swap their numbers in the devices' names; their entity IDs do not move.
+The device's name is rebuilt from the suffix at every setup (§4.2). Two batteries told apart only by number are numbered in the order of their device ids, not
+their keys, so a moved key leaves each device its number and its name.
 
 ## 7. Offers that are legitimate — and the ones that are not fully avoidable
 

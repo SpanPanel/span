@@ -427,6 +427,78 @@ def test_battery_suffixes_that_collide_fall_back_until_distinct() -> None:
     }
 
 
+def test_same_model_batteries_are_numbered_by_device_id_not_by_key() -> None:
+    """A battery keeps its number when its key moves; without a device id, the key orders it."""
+    base = snapshot_of(one_battery())
+    model = "Synthetic One"
+    before = _with_batteries(
+        base,
+        a=SpanBatterySnapshot(model=model, device_id="sp3-000000-001-b"),
+        b=SpanBatterySnapshot(model=model, device_id="sp3-000000-001-a"),
+    )
+    assert resolve_battery_display_suffixes(before, use_circuit_numbers=False) == {
+        "a": "2",
+        "b": "1",
+    }
+    moved = _with_batteries(
+        base,
+        z=SpanBatterySnapshot(model=model, device_id="sp3-000000-001-b"),
+        b=SpanBatterySnapshot(model=model, device_id="sp3-000000-001-a"),
+    )
+    assert resolve_battery_display_suffixes(moved, use_circuit_numbers=False) == {
+        "z": "2",
+        "b": "1",
+    }
+
+
+LATE_SERIAL: Final = "zz000000000002yy"
+"""A second battery's serial that sorts after the first's, so a key order would renumber both."""
+
+
+def _late_serial(one: RetainedTree) -> tuple[RetainedTree, RetainedTree]:
+    """Return the second battery keyed by its device id, then by a serial it publishes late."""
+    after = with_second_battery(one, device_id=second_device(one), serial=LATE_SERIAL)
+    return with_serial_unpublished(after, second_device(one)), after
+
+
+def _replaced(one: RetainedTree) -> tuple[RetainedTree, RetainedTree]:
+    """Return a second battery of the first's model, then another unit under its device id whose serial sorts after the first's."""
+    two = with_second_battery(one, device_id=second_device(one), serial=SECOND_SERIAL)
+    return two, replaced(two, second_device(one), LATE_SERIAL)
+
+
+@pytest.mark.parametrize("trees", [_late_serial, _replaced], ids=["late-serial", "replaced"])
+async def test_same_model_batteries_keep_their_numbers_when_a_key_moves(
+    hass: HomeAssistant,
+    panels: Callable[..., Panel],
+    trees: Callable[[RetainedTree], tuple[RetainedTree, RetainedTree]],
+) -> None:
+    """Two batteries of one model, each with a card of its own: each card keeps its `(1)` or `(2)`.
+
+    The second battery's key moves past the first's, which a numbering in key
+    order would answer by swapping the two names.
+    """
+    one = one_battery()
+    before, after = trees(one)
+    panel = panels(before)
+    await panel.set_up(before)
+    cards = [own_card(hass, panel, key) for key in own_cards(hass, panel.entry.entry_id)]
+    names = {card.id: card.name for card in cards}
+    assert sorted(name[-3:] for name in names.values() if name is not None) == ["(1)", "(2)"]
+
+    await panel.restart_on(after)
+
+    assert own_cards(hass, panel.entry.entry_id) == {legacy_serial(one), LATE_SERIAL}
+    registry = dr.async_get(hass)
+    assert {card_id: _name(registry, card_id) for card_id in names} == names
+
+
+def _name(registry: dr.DeviceRegistry, device_id: str) -> str | None:
+    device = registry.async_get(device_id)
+    assert device is not None
+    return device.name
+
+
 async def test_unbound_setups_give_every_battery_its_own_card_and_the_card_the_aggregate(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
