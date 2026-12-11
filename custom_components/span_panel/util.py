@@ -149,13 +149,12 @@ class PvDeviceRef:
 def pv_device_ref(identifier: str, panel_identifier: str) -> PvDeviceRef | None:
     """Read a PV identifier back, the reading end of `pv_device_info` and `pv_inverter_device_info`.
 
-    Anchored on this panel's own prefix rather than tested as an infix, as
-    `classify_sub_device_identifier` must be for kinds it cannot anchor: here
-    the panel is known, so a charger whose node id contains `_pv_`, an adopted
-    device, or another panel's card cannot be mistaken for one of these. Each
-    card is read back through the module's one builder of its identifier: the
-    Solar card's by `is_pv_device_identifier`, an inverter's by
-    `inverter_key_of_device_identifier`.
+    Anchored on this panel's own prefix, as `classify_sub_device_identifier`
+    is for every kind, and which asks here for PV: a charger whose key contains
+    `_pv_`, an adopted device, or another panel's card cannot be mistaken for
+    one of these. Each card is read back through the module's one builder of
+    its identifier: the Solar card's by `is_pv_device_identifier`, an
+    inverter's by `inverter_key_of_device_identifier`.
     """
     if is_pv_device_identifier(panel_identifier, identifier):
         return PvDeviceRef(None)
@@ -205,8 +204,8 @@ def bess_device_identifier(panel_identifier: str) -> str:
 
     The one builder of it: the card's `DeviceInfo` (`bess_device_info`) and an
     extension that joins the card (`extension.extension_device_identifier`)
-    ask here. `classify_sub_device_identifier` reads its kind back by the
-    `SUB_DEVICE_BESS` token it ends in.
+    ask here. `classify_sub_device_identifier` reads its kind back by
+    comparing an identifier with what this builds for the panel.
     """
     return f"{panel_identifier}_{SUB_DEVICE_BESS}"
 
@@ -216,8 +215,8 @@ def mid_device_identifier(panel_identifier: str) -> str:
 
     The one builder of it, for `mid_device_info` and for an extension that joins
     the card (`extension.extension_device_identifier`).
-    `classify_sub_device_identifier` reads its kind back by the
-    `SUB_DEVICE_MID` token it ends in.
+    `classify_sub_device_identifier` reads its kind back by comparing an
+    identifier with what this builds for the panel.
     """
     return f"{panel_identifier}_{SUB_DEVICE_MID}"
 
@@ -534,10 +533,7 @@ def inverter_key_of_device_identifier(panel_identifier: str, identifier: str) ->
     It answers only for an identifier of exactly that form, with this panel's
     identifier as given and a non-empty key, and returns the key whole.
     """
-    prefix = _pv_inverter_identifier_prefix(panel_identifier)
-    if not identifier.startswith(prefix):
-        return None
-    return identifier[len(prefix) :] or None
+    return _key_after(_pv_inverter_identifier_prefix(panel_identifier), identifier)
 
 
 def pv_inverter_device_info(
