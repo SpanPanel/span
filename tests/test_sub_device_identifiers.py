@@ -56,7 +56,7 @@ def test_the_battery_card_has_one_builder() -> None:
     identifier = bess_device_identifier(panel)
     assert identifier == f"{panel}_bess"
     info = bess_device_info(panel, replayed.battery, "Span Panel", panel_device_id=PANEL_DEVICE)
-    assert info.get("identifiers") == {(DOMAIN, identifier)}
+    assert info.identifiers == {(DOMAIN, identifier)}
     assert extension_device_identifier(panel, ExtensionSubject(kind="battery")) == identifier
     assert classify_sub_device_identifier(identifier, panel) == SUB_DEVICE_BESS
 
@@ -68,7 +68,7 @@ def test_the_microgrid_interconnect_card_has_one_builder() -> None:
     identifier = mid_device_identifier(panel)
     assert identifier == f"{panel}_mid"
     info = mid_device_info(panel, replayed.mid, "Span Panel", panel_device_id=PANEL_DEVICE)
-    assert info.get("identifiers") == {(DOMAIN, identifier)}
+    assert info.identifiers == {(DOMAIN, identifier)}
     assert extension_device_identifier(panel, ExtensionSubject(kind="mid")) == identifier
     assert classify_sub_device_identifier(identifier, panel) == SUB_DEVICE_MID
 
@@ -80,7 +80,7 @@ def test_a_chargers_card_has_one_builder() -> None:
     identifier = evse_device_identifier(panel, charger.node_id)
     assert identifier == f"{panel}_evse_{charger.node_id}"
     info = evse_device_info(panel, charger, "Span Panel", panel_device_id=PANEL_DEVICE)
-    assert info.get("identifiers") == {(DOMAIN, identifier)}
+    assert info.identifiers == {(DOMAIN, identifier)}
     subject = ExtensionSubject(kind="evse", instance_key=charger.node_id)
     assert extension_device_identifier(panel, subject) == identifier
     assert classify_sub_device_identifier(identifier, panel) == SUB_DEVICE_EVSE

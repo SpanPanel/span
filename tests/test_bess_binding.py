@@ -184,15 +184,12 @@ def card_descriptions(hass: HomeAssistant, panel: Panel) -> set[tuple[object, ..
     for platform in async_get_platforms(hass, DOMAIN):
         for entity in platform.entities.values():
             info = entity.device_info
-            if info is not None and identifier in info.get("identifiers", set()):
-                described.add(
-                    (
-                        info.get("manufacturer"),
-                        info.get("model"),
-                        info.get("serial_number"),
-                        info.get("sw_version"),
-                    )
-                )
+            if (
+                isinstance(info, dr.DeviceInfo)
+                and isinstance(info.identifiers, set)
+                and identifier in info.identifiers
+            ):
+                described.add((info.manufacturer, info.model, info.serial_number, info.sw_version))
     return described
 
 
