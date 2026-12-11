@@ -32,7 +32,9 @@ same panel-assigned device id -- would otherwise build a second card under the
 new key, with new entity ids, and leave the old one with nothing behind it.
 The store records each own card by its battery's device id (`own_cards`), at
 the setup that builds it. The next setup finds each recorded battery as the
-battery card finds its own (`battery_for`), and where its key moved, re-keys
+battery card finds its own (`battery_for`: by its key while a battery still
+publishes it, so a panel that renumbers its batteries moves no card onto
+another), and where its key moved, re-keys
 the card in place before the platforms build it (`own_card_moves`, carried out
 by `device_id_rekey.async_rekey_battery_cards`): its device, entity ids,
 history and settings stay. A device id that changes under an unchanged key
@@ -153,21 +155,36 @@ def battery_for(
 ) -> SpanBatterySnapshot:
     """Return the battery a card reads, by the key and device id recorded for it; the empty snapshot if it is gone.
 
-    The one lookup for every card that reads one battery. The key decides
-    while it still names that battery's device. Where the key now names
-    another device -- the lower device id takes a serial two batteries share
-    -- or no battery at all -- a serial arrived and moved it -- the battery
-    whose device id matches is the one. Where none matches, the battery under
-    the key is read: a serial outlives a change of device id.
+    The one lookup for every card that reads one battery, the battery card's
+    and each own card's, in this order:
+
+    1. The battery under the recorded device id, where it is still keyed by
+       the recorded key or still publishes it as its serial: an unchanged
+       key, or a serial two batteries share, which the lower device id took.
+    2. Else the battery the recorded key names: a serial outlives a change of
+       device id, so a panel that renumbers its batteries, and gives the old
+       device id to another, leaves the card on its battery.
+    3. Else the battery under the recorded device id: the key named no
+       battery any more, because a serial arrived late and moved it, or
+       another unit was put in under the same device id.
+    4. Else none: the battery left.
     """
+    at_device = (
+        None
+        if device_id is None
+        else next(
+            (battery for battery in snapshot.batteries.values() if battery.device_id == device_id),
+            None,
+        )
+    )
+    if at_device is not None and (
+        at_device.node_id == key or (at_device.serial_number or "").strip() == key
+    ):
+        return at_device
     keyed = snapshot.batteries.get(key)
-    if keyed is not None and (device_id is None or keyed.device_id == device_id):
+    if keyed is not None:
         return keyed
-    if device_id is not None:
-        for battery in snapshot.batteries.values():
-            if battery.device_id == device_id:
-                return battery
-    return keyed if keyed is not None else EMPTY_BATTERY
+    return at_device if at_device is not None else EMPTY_BATTERY
 
 
 @dataclass(frozen=True, slots=True)
@@ -251,11 +268,14 @@ def own_card_moves(
 
     Each record is the key a card was built under, by its battery's device id.
     The battery it names is found by `battery_for`, the lookup the battery card
-    follows its own battery by: the battery whose device id matches, where the
-    key now names another battery or none, else the battery under the key. A
-    card moves where that battery's key is another one and the battery still
-    has a card of its own at this setup. A departed battery, an unchanged key
-    and a battery the battery card now reads move nothing.
+    follows its own battery by: the battery under the device id while it still
+    holds or publishes the key, else the battery the key names, else the
+    battery under the device id. A card moves only where that battery's key
+    is another one and the battery still has a card of its own at this setup:
+    a serial published late, or another unit under the same device id. A key
+    still published moves nothing, though the panel renumbered its batteries
+    and gave the device id to another; nor does a departed battery, an
+    unchanged key or a battery the battery card now reads.
     """
     moves: dict[str, str] = {}
     for device_id, key in own_cards.items():

@@ -46,6 +46,8 @@ from .captures_replay import (
     description,
     devices_of_type,
     panel_device_id,
+    renamed_devices,
+    with_battery_like,
     with_second_battery,
     without_device,
 )
@@ -468,3 +470,51 @@ async def test_removing_the_entry_forgets_the_record(
     await async_remove_entry(hass, entry)
 
     assert key not in hass_storage
+
+
+NEWCOMER_SERIAL: Final = "kk000000000003yy"
+"""A battery the panel adds under a device id another battery had."""
+
+
+def renumbered(tree: RetainedTree, device_id: str, newcomer_serial: str) -> RetainedTree:
+    """Return `tree` with battery `device_id` under another device id, and a new battery under the one it had.
+
+    What a panel that renumbers its batteries, as adding one can, publishes:
+    the battery keeps its serial and readings, and the newcomer, a copy of it
+    with another serial, reads differently.
+    """
+    moved_to = f"{device_id}-renumbered"
+    result = with_battery_like(
+        renamed_devices(tree, {device_id: moved_to}),
+        moved_to,
+        device_id=device_id,
+        serial=newcomer_serial,
+    )
+    result[device_id].update({"soc/soc": "20.0", "soc/soe": "4.0"})
+    return result
+
+
+async def test_a_renumbering_leaves_the_battery_card_on_its_battery(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """The bound battery moves to another device id and a newcomer takes its old one: the card reads on its battery.
+
+    Its serial still names it, so the key decides; the newcomer, under the
+    device id the record holds, is another battery and gets a card of its own.
+    """
+    one = one_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    before = legacy_card(hass, panel)
+    soc = card_entity(panel, "sensor", build_panel_unique_id(panel.serial, STATE_OF_CHARGE))
+    reading = state_of(hass, soc)
+    assert reading != "20.0"
+    serial_sensor = build_bess_unique_id(panel.serial, "serial_number")
+
+    await panel.restart_on(renumbered(one, legacy_device(one), NEWCOMER_SERIAL))
+
+    after = legacy_card(hass, panel)
+    assert after.keys() == before.keys()
+    assert after[serial_sensor][0] == legacy_serial(one)
+    assert state_of(hass, soc) == reading
+    assert own_card_id(hass, panel, NEWCOMER_SERIAL)

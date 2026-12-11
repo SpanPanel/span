@@ -352,9 +352,10 @@ device uses manufacturer, model, serial number, and software version from batter
 - **More than one battery:** each additional battery gets a **Battery** device of its own, named after the circuit that feeds it where one does, else its model,
   else a number. It carries that battery's Battery Level, the BESS metadata sensors, Meter Power and Communication State where the battery reports them, Units
   where the panel declares a count, and BESS Connected. Battery Power, the panel's own battery flow, stays on the first Battery device. That device's other
-  sensors describe the first battery the integration found, or all batteries together when it found several at once. Each of these devices follows its battery
-  by the panel-assigned device identity: a battery that publishes its serial number late, or a replacement unit the panel reports under the same identity, keeps
-  its device, entity IDs and history, and the device shows the new serial number after the next restart.
+  sensors describe the first battery the integration found, or all batteries together when it found several at once. Each of these devices follows its battery:
+  a battery that publishes its serial number late, or a replacement unit the panel reports under the same panel-assigned identity, keeps its device, entity IDs
+  and history, and the device shows the new serial number after the next restart. A battery the panel moves to another identity keeps its device by its serial
+  number.
 
 #### BESS Sensors
 

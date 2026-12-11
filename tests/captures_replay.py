@@ -300,19 +300,30 @@ def with_second_battery(tree: RetainedTree, *, device_id: str, serial: str) -> R
     """
     batteries = devices_of_type(tree, BESS_TYPE)
     assert len(batteries) == 1, f"the capture publishes {len(batteries)} batteries, not one"
-    assert device_id not in tree, f"{device_id!r} is already a device of the capture"
-    first = batteries[0]
+    return with_battery_like(tree, batteries[0], device_id=device_id, serial=serial)
+
+
+def with_battery_like(
+    tree: RetainedTree, source: str, *, device_id: str, serial: str
+) -> RetainedTree:
+    """Return the tree with one more battery: battery `source` copied under `device_id`, publishing `serial`.
+
+    Every other value is as `source` publishes it. It is listed last among
+    their parent's children, has no children of its own, and no connection
+    names it. `with_second_battery` is this over a capture's one battery.
+    """
+    assert device_id not in tree, f"{device_id!r} is already a device of the tree"
     result = {other: dict(topics) for other, topics in tree.items()}
-    copied = dict(description(tree, first))
+    copied = dict(description(tree, source))
     copied["children"] = []
     copied["name"] = device_id
     result[device_id] = {
-        **tree[first],
+        **tree[source],
         "$description": json.dumps(copied),
         "info/serial-number": serial,
     }
     parent = copied.get("parent")
-    assert isinstance(parent, str), f"{first} names no parent"
+    assert isinstance(parent, str), f"{source} names no parent"
     listed = dict(description(result, parent))
     children = listed.get("children")
     assert isinstance(children, list), f"{parent} lists no children"

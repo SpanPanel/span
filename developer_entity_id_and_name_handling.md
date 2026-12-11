@@ -523,9 +523,12 @@ the circuit's name, such as "Fridge Power", is left alone and displays with the 
 
 An additional battery's device and its entities are keyed by the battery's key, which is its serial, else the circuit feeding it, else its device id. A serial
 published late, or another unit the panel reports under the same device id, moves that key. The battery store records each such device by its battery's device
-id at the setup that builds it, and the next setup, before the platforms are forwarded, re-keys the device's identifier and every unique id in place
-(`bess_binding.own_card_moves`, `device_id_rekey.async_rekey_battery_cards`): the registry id, every `entity_id`, history and customisations stay. No name is
-written. Where a target unique id or identifier is already held, nothing of that device moves, a warning names what holds it, and setup goes on.
+id at the setup that builds it. The next setup finds each recorded battery by `bess_binding.battery_for`: the battery under the device id while it still holds
+or publishes the recorded key, else the battery the key names, else the battery under the device id. So a panel that renumbers its batteries and gives the
+device id to another moves no device onto it. Where the battery's key moved, the next setup, before the platforms are forwarded, re-keys the device's identifier
+and every unique id in place (`bess_binding.own_card_moves`, `device_id_rekey.async_rekey_battery_cards`): the registry id, every `entity_id`, history and
+customisations stay. No name is written. Where a target unique id or identifier is already held, nothing of that device moves, a warning names what holds it,
+and setup goes on.
 
 The device's name is rebuilt from the suffix at every setup (§4.2). Two batteries told apart only by number are numbered in the order of their device ids, not
 their keys, so a moved key leaves each device its number and its name.

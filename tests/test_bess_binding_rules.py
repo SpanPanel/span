@@ -217,11 +217,14 @@ def test_a_moved_key_is_found_by_device_id_and_the_record_follows_it() -> None:
 def test_a_key_another_battery_took_is_not_the_bound_battery() -> None:
     """The lower device id takes a serial two batteries share; the other is keyed by its device id.
 
-    The bound battery is still published, under its device id, so that is what the card reads.
+    The bound battery is still published, under its device id and still
+    publishing the serial, so that is what the card reads.
     """
     shared = "tg000000000009xx"
     lower = _battery(shared, "sp3-000000-001-a", 40.0)
-    bound_now = _battery("sp3-000000-001-b", "sp3-000000-001-b", 90.0)
+    bound_now = replace(
+        _battery("sp3-000000-001-b", "sp3-000000-001-b", 90.0), serial_number=shared
+    )
     snapshot = _snapshot(bound_now, lower)
 
     assert battery_for(snapshot, shared, "sp3-000000-001-b") is bound_now
@@ -303,7 +306,9 @@ def test_a_key_another_battery_took_moves_the_card_to_its_battery_s_device_id() 
     """The lower device id takes a serial two batteries share, and the card follows its own battery, as `battery_for` does."""
     shared = "tg000000000009xx"
     lower = _battery(shared, "sp3-000000-001-a", 40.0)
-    carded = _battery("sp3-000000-001-b", "sp3-000000-001-b", 90.0)
+    carded = replace(
+        _battery("sp3-000000-001-b", "sp3-000000-001-b", 90.0), serial_number=shared
+    )
     snapshot = _snapshot(FIRST, carded, lower)
 
     assert own_card_moves(snapshot, BOUND_FIRST, {"sp3-000000-001-b": shared}) == {
@@ -330,6 +335,48 @@ def test_the_record_holds_each_card_this_setup_builds() -> None:
     }
     assert own_cards_after(snapshot, BOUND_FIRST, {}) == {SECOND_DEVICE: SECOND_SERIAL}
     assert own_cards_after(snapshot, UNDECIDED_BESS_BINDING, {}) == {}
+
+
+# --- a renumbering ----------------------------------------------------------------------
+
+NEWCOMER_SERIAL: Final = "kk000000000003yy"
+
+
+def _renumbered() -> tuple[SpanBatterySnapshot, SpanBatterySnapshot, SpanPanelSnapshot]:
+    """SECOND moved to another device id, and a new battery under the device id it had."""
+    moved = replace(SECOND, device_id="sp3-000000-001-renumbered")
+    newcomer = _battery(NEWCOMER_SERIAL, SECOND_DEVICE, 20.0)
+    return moved, newcomer, _snapshot(FIRST, moved, newcomer)
+
+
+def test_a_battery_whose_key_is_still_published_is_found_by_it_after_a_renumbering() -> None:
+    """The key decides when it still names a battery; the battery now under the old device id is another."""
+    moved, _newcomer, snapshot = _renumbered()
+
+    assert battery_for(snapshot, SECOND_SERIAL, SECOND_DEVICE) is moved
+
+
+def test_a_renumbering_moves_no_own_card() -> None:
+    """The card stays with the battery its key names; the newcomer gets one of its own."""
+    moved, _newcomer, snapshot = _renumbered()
+    recorded = {SECOND_DEVICE: SECOND_SERIAL}
+
+    assert own_card_moves(snapshot, BOUND_FIRST, recorded) == {}
+    assert own_cards_after(snapshot, BOUND_FIRST, recorded) == {
+        "sp3-000000-001-renumbered": SECOND_SERIAL,
+        SECOND_DEVICE: NEWCOMER_SERIAL,
+    }
+
+
+def test_a_renumbering_leaves_the_battery_card_on_its_battery() -> None:
+    _moved, newcomer, snapshot = _renumbered()
+
+    identity, _kept = resolve(
+        snapshot, _bound(SECOND_SERIAL, SECOND_DEVICE), legacy_card_held=True
+    )
+
+    assert identity.source(snapshot) is snapshot.batteries[SECOND_SERIAL]
+    assert identity.source(snapshot) is not newcomer
 
 
 # --- the stored file -------------------------------------------------------------------
