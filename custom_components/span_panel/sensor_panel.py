@@ -135,17 +135,28 @@ class SpanPanelPanelStatus(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """The shed policy, on the sensor that says whether shedding is in force.
+        """The shed policy on `dsm_state`, and the forming device's name on `grid_forming_entity`.
 
         `dsm_state` is the entity a user already looks at to know whether the
         panel is on grid or off it, and the policy is what says what happens
-        next. Attached to that one description rather than to every sensor this
-        class renders, the same way `SpanPanelStatus` attaches the grid-forming
-        device name to `grid_forming_entity` alone.
+        next. `grid_forming_entity` states which class of source forms the
+        grid, and the name says which device of that class it is. Each is
+        attached to its one description rather than to every sensor this class
+        renders.
+
+        The name is omitted, never empty, when the helper has none: the grid
+        itself is forming, or the panel declares no MID.
         """
-        if self.entity_description.key != "dsm_state":
-            return None
-        return _shed_policy_attributes(self.coordinator.data) or None
+        key = self.entity_description.key
+        snapshot = self.coordinator.data
+        if key == "dsm_state":
+            return _shed_policy_attributes(snapshot) or None
+        if key == "grid_forming_entity":
+            forming = _grid_forming_device_name(snapshot)
+            if forming is None:
+                return None
+            return {"grid_forming_device": forming}
+        return None
 
 
 class SpanShedForecastSensor(
@@ -353,16 +364,17 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
         `test_the_ssid_moved_off_the_software_version_sensor` pins the absence.
 
         `panel_size` is untouched and stays here.
+
+        No `grid_forming_device` either. It names the device forming the grid,
+        so it belongs on the Grid Forming Entity sensor, and
+        `SpanPanelPanelStatus` is the class that renders that sensor and
+        attaches it. This class never rendered it, so the attribute never
+        reached a user from here.
         """
         snapshot = self.coordinator.data
         attributes: dict[str, Any] = {}
 
         attributes["panel_size"] = snapshot.panel_size
-
-        if self.entity_description.key == "grid_forming_entity":
-            forming = _grid_forming_device_name(snapshot)
-            if forming is not None:
-                attributes["grid_forming_device"] = forming
 
         return attributes or None
 
