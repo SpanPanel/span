@@ -11,9 +11,10 @@ values are synthetic.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 import json
 from typing import Final
+from unittest.mock import patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
@@ -28,6 +29,7 @@ from custom_components.span_panel.bess_binding import (
     store_for,
 )
 from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.entry_reloads import async_request_rebuild
 from custom_components.span_panel.id_builder import (
     build_bess_unique_id,
     build_binary_sensor_unique_id,
@@ -45,7 +47,7 @@ from .captures_replay import (
     with_second_battery,
     without_device,
 )
-from .replayed_panel import Panel, replayed_panels
+from .replayed_panel import Panel, replayed_panels, states_written
 
 TREE: Final = "main32_r202639"
 """A capture with one battery, fed through the upstream lugs, publishing telemetry."""
@@ -153,6 +155,15 @@ def legacy_card(hass: HomeAssistant, panel: Panel) -> dict[str, tuple[str, dict[
     return card
 
 
+def legacy_card_device_id(hass: HomeAssistant, panel: Panel) -> str:
+    """Return the registry id of the `{serial}_bess` card."""
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, bess_device_identifier(panel.serial)), panel.entry.entry_id
+    )
+    assert device is not None, "no battery card"
+    return device.id
+
+
 def card_device(hass: HomeAssistant, panel: Panel) -> tuple[str | None, ...]:
     """Return what the `{serial}_bess` device says of the battery it describes."""
     device = dr.async_get(hass).async_get_device_by_identifier(
@@ -189,6 +200,36 @@ def state_of(hass: HomeAssistant, entity_id: str) -> str:
     state = hass.states.get(entity_id)
     assert state is not None, f"{entity_id} has no state"
     return state.state
+
+
+async def assert_departure_reads_nothing(
+    hass: HomeAssistant, panel: Panel, tree: RetainedTree, entity_ids: Sequence[str]
+) -> None:
+    """Publish a battery's departure and assert its readings are written as nothing, never as a value such as 0.
+
+    In two steps, so the running session is observed on its own. The update
+    carrying the departure leaves every reading `unknown` and asks for one
+    reload: the battery leaving changes the devices the panel declares. Then
+    that reload runs, as `entry_reloads` runs it, and every state written
+    across both steps is `unknown` or `unavailable`.
+    """
+    asked: list[str] = []
+    clients = len(panel.clients)
+
+    with states_written(hass, entity_ids) as written:
+        with patch(
+            "custom_components.span_panel.coordinator.async_request_rebuild",
+            side_effect=lambda _hass, entry_id: asked.append(entry_id),
+        ):
+            await panel.push(tree)
+        in_session = {entity_id: state_of(hass, entity_id) for entity_id in entity_ids}
+        async_request_rebuild(hass, panel.entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert asked == [panel.entry.entry_id]
+    assert in_session == dict.fromkeys(entity_ids, "unknown")
+    assert len(panel.clients) == clients + 1
+    assert {state for _, state in written} <= {"unknown", "unavailable"}, written
 
 
 async def stored(hass: HomeAssistant, panel: Panel) -> StoredBessBinding | None:
@@ -326,8 +367,9 @@ async def test_a_departed_bound_battery_reads_nothing(
 ) -> None:
     """Every reading of the battery on its card goes unknown or unavailable, never 0, and no device is removed.
 
-    The battery leaving changes the devices the panel declares, so the entry
-    reloads. The setup after it keeps the card bound to the battery, which it
+    The update carrying the departure writes every reading as unknown, and then
+    the entry reloads, the battery leaving having changed the devices the panel
+    declares. The setup after it keeps the card bound to the battery, which it
     reads as unknown, and does not build its Meter Power sensor again, created
     only where the bound battery publishes telemetry: that one is unavailable.
     """
@@ -338,11 +380,21 @@ async def test_a_departed_bound_battery_reads_nothing(
     await panel.push(two)
     before = legacy_card(hass, panel)
     device_ids = devices(hass, panel)
+    site = build_panel_unique_id(panel.serial, BATTERY_POWER)
+    watched = [
+        entity.entity_id
+        for entity in er.async_entries_for_device(
+            er.async_get(hass), legacy_card_device_id(hass, panel)
+        )
+        if entity.unique_id in before and entity.unique_id != site
+    ]
+    assert len(watched) == len(before) - 1
 
-    await panel.push(without_device(two, legacy_device(one)))
+    await assert_departure_reads_nothing(
+        hass, panel, without_device(two, legacy_device(one)), watched
+    )
 
     after = legacy_card(hass, panel)
-    site = build_panel_unique_id(panel.serial, BATTERY_POWER)
     assert after.keys() == before.keys()
     assert after[site] == before[site], "the panel's own battery flow reads no battery"
     meter_power = build_bess_unique_id(panel.serial, "meter_power")
@@ -377,7 +429,9 @@ async def test_a_moved_key_keeps_the_card_on_its_battery(
     assert before[serial_sensor][0] == "unknown"
     unchanged = {key: value for key, value in before.items() if key != serial_sensor}
 
+    clients = len(panel.clients)
     await panel.push(two_batteries(one))
+    assert len(panel.clients) == clients, "a serial published late is a value, and reloads nothing"
     published = legacy_card(hass, panel)
     assert published.pop(serial_sensor)[0] == legacy_serial(one)
     assert published == unchanged

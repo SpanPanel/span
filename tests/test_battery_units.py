@@ -77,6 +77,7 @@ from .captures_replay import (
 from .replayed_panel import Panel, install_replay, replayed_panels
 from .test_bess_binding import (
     SECOND_SERIAL,
+    assert_departure_reads_nothing,
     legacy_device,
     legacy_serial,
     one_battery,
@@ -458,9 +459,10 @@ async def test_unbound_setups_give_every_battery_its_own_card_and_the_card_the_a
 async def test_a_departed_battery_leaves_its_own_card_unavailable(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """Every reading goes unavailable, never 0; the other cards are untouched and no device is removed.
+    """Every reading goes unknown and then unavailable, never 0; the other cards are untouched and no device is removed.
 
-    The battery leaving changes the devices the panel declares, so the entry
+    The update carrying the departure writes every reading as unknown. The
+    battery leaving changes the devices the panel declares, so the entry then
     reloads, and the setup after it builds nothing for the battery: its card
     and entities stay registered, with nothing to provide them.
     """
@@ -479,8 +481,11 @@ async def test_a_departed_battery_leaves_its_own_card_unavailable(
     devices_before = {
         d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), panel.entry.entry_id)
     }
+    watched = [
+        entity.entity_id for entity in entities_on(hass, card).values() if not entity.disabled_by
+    ]
 
-    await panel.push(one)
+    await assert_departure_reads_nothing(hass, panel, one, watched)
 
     readings = {
         uid: state_of(hass, entity.entity_id)

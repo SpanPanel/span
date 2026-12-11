@@ -609,7 +609,8 @@ vendor device, an extension property or any other device that appears an hour af
   and what each declares, with the one the session started from. Any change reloads: a device added or removed, a declaration gained or dropped. A value, a
   description's `version` stamp and a device's `name` do not move it, so a panel restart reloads nothing and a rename reloads only through its own name sync.
   A snapshot without a fingerprint is skipped, and the first fingerprint a session sees is its baseline. A removed device reloads into a setup that builds
-  nothing for it; its registry rows stay.
+  nothing for it; its registry rows stay. A device that clears its `$state` and returns costs one reload each way, as a removal and then an addition; a
+  device whose `$state` only changes, to `lost` say, moves nothing.
 - **Capabilities.** `detect_capabilities` carries one token per adopted device id and one per extension subject/path alongside the named flags, and
   `_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. It sees presence that only values show, which no declaration
   changes. One token each rather than one hash of the set, so the check can tell a growing set from a shrinking one: a hash of a shrinking set is as "new" as a

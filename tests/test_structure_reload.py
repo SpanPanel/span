@@ -157,6 +157,15 @@ def without_battery_telemetry(tree: RetainedTree) -> RetainedTree:
 # ---------------------------------------------------------------------------
 
 
+READ_SNAPSHOT: Final = ReplayClient.get_snapshot
+"""The replay client's own read, which `without_fingerprint` wraps."""
+
+
+async def without_fingerprint(client: ReplayClient) -> SpanPanelSnapshot:
+    """Stand in for `ReplayClient.get_snapshot`, answering a snapshot no adapter filled a fingerprint in."""
+    return replace(await READ_SNAPSHOT(client), structure_fingerprint=None)
+
+
 async def installed(panels: Callable[..., Panel], tree: RetainedTree) -> Panel:
     """Install `tree` fresh and let it settle.
 
@@ -217,13 +226,8 @@ async def test_a_first_snapshot_with_no_fingerprint_leaves_the_baseline_to_the_n
     """`None` is "unknown", not a structure: the first fingerprint after it is the baseline, and reloads nothing."""
     tree = full()
     panel = await installed(panels, tree)
-    read = ReplayClient.get_snapshot
-
-    async def unknown_structure(client: ReplayClient) -> SpanPanelSnapshot:
-        return replace(await read(client), structure_fingerprint=None)
-
     # The restart's setup reads no fingerprint; its first push carries one.
-    with patch.object(ReplayClient, "get_snapshot", unknown_structure):
+    with patch.object(ReplayClient, "get_snapshot", without_fingerprint):
         await panel.unload()
         assert await hass.config_entries.async_setup(panel.entry.entry_id) is True
         await hass.async_block_till_done()
@@ -292,19 +296,28 @@ async def test_a_changed_fingerprint_reloads_once(
 async def test_a_missing_fingerprint_is_skipped(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """A snapshot with no fingerprint neither reloads nor moves the baseline, so the next change still reloads."""
+    """A snapshot with no fingerprint neither reloads nor moves the baseline, so the next change still reloads.
+
+    Read by the fallback poll from a tree whose devices did change: without a
+    fingerprint the snapshot says nothing about that, and no capability moves
+    for a second battery.
+    """
     tree = full()
+    two = two_batteries(tree)
     panel = await installed(panels, tree)
-    coordinator = panel.runtime.coordinator
     baseline = coordinator_structure(panel)
+    panel.tree = two
+    panel.clients[-1].serve(replay(two))
 
-    await coordinator._on_snapshot_push(replace(panel.snapshot, structure_fingerprint=None))
-    await hass.async_block_till_done()
+    with patch.object(ReplayClient, "get_snapshot", without_fingerprint):
+        await panel.runtime.coordinator.async_refresh()
+        await hass.async_block_till_done()
 
+    assert len(panel.snapshot.batteries) == 2
     assert len(panel.clients) == 2
     assert coordinator_structure(panel) == baseline
 
-    await panel.push(two_batteries(tree))
+    await panel.push(two)
 
     assert len(panel.clients) == 3
 

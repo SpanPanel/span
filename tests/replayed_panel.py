@@ -13,7 +13,7 @@ included, and `FRESH_INSTALL_OPTIONS` is what both forms set an entry up with.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Final
@@ -21,8 +21,9 @@ from unittest.mock import patch
 
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, EventStateChangedData, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import SpanPanelSnapshot
 from span_panel_api.protocol import SchemaAdapter
@@ -196,6 +197,31 @@ class Panel:
         )
         assert device is not None, f"{circuit_id} has no device"
         return device
+
+
+@contextmanager
+def states_written(
+    hass: HomeAssistant, entity_ids: Iterable[str]
+) -> Iterator[list[tuple[str, str]]]:
+    """Record every state written for these entities while the block runs, in order, as `(entity_id, state)`.
+
+    Every write, not the state left at the end: a reload replaces what an
+    update wrote before it, and only the record shows it. An entity removed
+    writes no state, so a removal is not recorded.
+    """
+    written: list[tuple[str, str]] = []
+
+    @callback
+    def _record(event: Event[EventStateChangedData]) -> None:
+        new_state = event.data["new_state"]
+        if new_state is not None:
+            written.append((event.data["entity_id"], new_state.state))
+
+    unsubscribe = async_track_state_change_event(hass, list(entity_ids), _record)
+    try:
+        yield written
+    finally:
+        unsubscribe()
 
 
 @contextmanager
