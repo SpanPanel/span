@@ -1954,20 +1954,6 @@
       "translation_key": "circuit_priority",
       "unit_of_measurement": null
     },
-    "span_xg-6159-74dlx_service_rating": {
-      "device": "xg-6159-74dlx",
-      "device_class": null,
-      "disabled_by": "integration",
-      "entity_category": "diagnostic",
-      "entity_id": "sensor.span_panel_service_rating",
-      "hidden_by": null,
-      "original_name": "Service Rating",
-      "platform": "sensor",
-      "state": null,
-      "state_class": null,
-      "translation_key": "service_rating",
-      "unit_of_measurement": "A"
-    },
     "span_xg-6159-74dlx_site_power": {
       "device": "xg-6159-74dlx",
       "device_class": "power",

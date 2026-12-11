@@ -5,28 +5,28 @@ and the class of the device feeding them (`connection/fed-by-device-type`); the
 downstream lugs declare what the feedthrough feeds (`connection/feeds-role`);
 the enclosure declares its data model version (`info/data-model-version`).
 
-The service rating is a disabled diagnostic sensor, created exactly where the
-upstream lugs declare the property, whether or not a value has arrived. The
-other three are attributes of sensors that already exist, each omitted where
-the panel has not published it: `feeds_role` on the feedthrough power sensor,
-`fed_by_device_type` on the grid power sensor beside `at_service_entrance`, and
-`data_model_version` on the software version sensor beside `panel_size`.
+Each is an attribute of a sensor that already exists, omitted where the panel
+has not published it: `service_rating` and `fed_by_device_type` on the grid
+power sensor (Current Power) beside `at_service_entrance`, `feeds_role` on the
+feedthrough power sensor, and `data_model_version` on the software version
+sensor beside `panel_size`. There is no Service Rating sensor. The service
+rating is a value, so the attribute follows it in place with no reload, and an
+unknown rating is omitted rather than shown as 0.
 
 Two ratings must stay apart. The mains limit current monitoring judges the
 mains against, `package_ratings.mains_limit_a`, is the main breaker, else the
 protection ahead of the upstream lugs. The utility service rating,
 `snapshot.service_rating_a`, is a fact about the installation and never stands
-in for either, so the monitor's limit is the same on every capture as before
-the sensor existed.
+in for either, so the monitor's limit is the same on every capture whether or
+not the panel publishes a service rating.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from typing import Final
 
-from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
@@ -49,10 +49,11 @@ from .captures_replay import (
 )
 from .factories import SpanPanelSnapshotFactory
 from .helpers import coordinator_stand_in
-from .replayed_panel import install_replay
+from .replayed_panel import Panel, install_replay, replayed_panels
 
 LUGS_TYPE: Final = "energy.ebus.device.lugs"
 SERVICE_RATING: Final = "service_rating"
+"""The attribute's name on Current Power, and the key and translation key the removed sensor had."""
 GRID_POWER: Final = "instantGridPowerW"
 FEEDTHROUGH_POWER: Final = "feedthroughPowerW"
 SOFTWARE_VERSION: Final = "software_version"
@@ -85,6 +86,13 @@ move the expectation with it.
 def expected_lingering_timers() -> bool:
     """Allow the switch platform's relock and debounce timers to outlive a test."""
     return True
+
+
+@pytest.fixture
+def panels(hass: HomeAssistant) -> Iterator[Callable[..., Panel]]:
+    """Make panels whose setups connect to the trees they serve."""
+    with replayed_panels(hass) as make:
+        yield make
 
 
 def _lugs(tree: RetainedTree, direction: str) -> str | None:
@@ -146,7 +154,7 @@ def test_the_captures_hold_each_fact_both_published_and_unpublished() -> None:
     assert DECLARING
     assert NOT_DECLARING
     replayed = [snapshot(captured.tree()) for captured in CAPTURES]
-    for field in ("feedthrough_feeds_role", "lugs_fed_by_device_type"):
+    for field in ("feedthrough_feeds_role", "lugs_fed_by_device_type", "service_rating_a"):
         values = [getattr(panel, field) for panel in replayed]
         assert any(value is not None for value in values), field
         assert any(value is None for value in values), field
@@ -155,46 +163,24 @@ def test_the_captures_hold_each_fact_both_published_and_unpublished() -> None:
     assert any(panel.feedthrough_feeds_role == "UNUSED" for panel in replayed)
 
 
-@pytest.mark.parametrize("captured", DECLARING, ids=[c.name for c in DECLARING])
-async def test_a_panel_declaring_a_service_rating_has_the_disabled_sensor(
+@pytest.mark.parametrize("captured", CAPTURES, ids=[c.name for c in CAPTURES])
+async def test_the_grid_power_sensor_carries_the_service_rating_where_published(
     hass: HomeAssistant, captured: Capture
 ) -> None:
-    entry = await install_replay(hass, captured.tree(), captured.name)
-    entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
+    rating = snapshot(captured.tree()).service_rating_a
 
-    assert entity_id is not None
-    registered = er.async_get(hass).async_get(entity_id)
-    assert registered is not None
-    assert registered.disabled_by is er.RegistryEntryDisabler.INTEGRATION
-    assert registered.entity_category is EntityCategory.DIAGNOSTIC
-    assert registered.translation_key == SERVICE_RATING
-    assert registered.unit_of_measurement == "A"
-    assert hass.states.get(entity_id) is None
+    attributes = await _attributes(hass, captured, GRID_POWER)
+
+    if rating is None:
+        assert SERVICE_RATING not in attributes
+    else:
+        assert attributes[SERVICE_RATING] == rating
 
 
-@pytest.mark.usefixtures("entity_registry_enabled_by_default")
-@pytest.mark.parametrize("captured", DECLARING, ids=[c.name for c in DECLARING])
-async def test_the_enabled_sensor_reads_the_utility_service_rating(
-    hass: HomeAssistant, captured: Capture
-) -> None:
-    tree = captured.tree()
-    rating = snapshot(tree).service_rating_a
-    assert rating is not None
-    entry = await install_replay(hass, tree, captured.name)
-    entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
-    assert entity_id is not None
-
-    state = hass.states.get(entity_id)
-
-    assert state is not None and float(state.state) == rating
-    assert state.name == "Span Panel Service Rating"
-
-
-@pytest.mark.usefixtures("entity_registry_enabled_by_default")
-async def test_a_declared_service_rating_not_yet_published_still_has_its_sensor(
+async def test_a_declared_service_rating_not_yet_published_is_omitted(
     hass: HomeAssistant,
 ) -> None:
-    """The declaration creates the sensor; a value that has not arrived reads unknown, not zero."""
+    """A declared rating whose value has not arrived is unknown, so the attribute is absent, never 0."""
     captured = DECLARING[0]
     tree = captured.tree()
     upstream = _lugs(tree, "UPSTREAM")
@@ -202,19 +188,72 @@ async def test_a_declared_service_rating_not_yet_published_still_has_its_sensor(
     unpublished = without_topics(tree, upstream, "connection/service-rating")
     assert snapshot(unpublished).service_rating_a is None
     entry = await install_replay(hass, unpublished, captured.name)
-    entity_id = _entity_id(hass, str(entry.unique_id), SERVICE_RATING)
+    entity_id = _entity_id(hass, str(entry.unique_id), GRID_POWER)
     assert entity_id is not None
 
     state = hass.states.get(entity_id)
 
-    assert state is not None and state.state == "unknown"
+    assert state is not None
+    assert SERVICE_RATING not in state.attributes
 
 
-@pytest.mark.parametrize("captured", NOT_DECLARING, ids=[c.name for c in NOT_DECLARING])
-async def test_a_panel_not_declaring_it_has_none(hass: HomeAssistant, captured: Capture) -> None:
+def _rating(tree: RetainedTree, published: str | None) -> RetainedTree:
+    """`tree` with its upstream lugs publishing `published` as their service rating, or none where it is `None`.
+
+    A value only: the lugs already declare `connection/service-rating`, so the
+    structure is unchanged.
+    """
+    upstream = _lugs(tree, "UPSTREAM")
+    assert upstream is not None
+    if published is None:
+        return without_topics(tree, upstream, "connection/service-rating")
+    result = {device_id: dict(topics) for device_id, topics in tree.items()}
+    result[upstream]["connection/service-rating"] = published
+    return result
+
+
+async def test_the_service_rating_follows_the_panel_in_place(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Changed, withdrawn and published again: the attribute follows each push, and nothing reloads."""
+    tree = DECLARING[0].tree()
+    published = snapshot(tree).service_rating_a
+    assert published is not None and published != 150
+    panel = panels(tree)
+    await panel.set_up(tree)
+    clients = len(panel.clients)
+    entity_id = panel.entity_id("sensor", build_panel_unique_id(panel.serial, GRID_POWER))
+
+    def shown() -> object:
+        state = hass.states.get(entity_id)
+        assert state is not None, entity_id
+        return state.attributes.get(SERVICE_RATING, "omitted")
+
+    assert shown() == published
+
+    await panel.push(_rating(tree, "150"))
+    assert shown() == 150
+
+    await panel.push(_rating(tree, None))
+    assert shown() == "omitted"
+
+    await panel.push(_rating(tree, "150"))
+    assert shown() == 150
+
+    assert len(panel.clients) == clients, "a rating is a value: no push reloads"
+
+
+@pytest.mark.parametrize("captured", CAPTURES, ids=[c.name for c in CAPTURES])
+async def test_no_panel_has_a_service_rating_sensor(hass: HomeAssistant, captured: Capture) -> None:
+    """Declared or not, published or not, the rating is an attribute and never an entity of its own."""
     entry = await install_replay(hass, captured.tree(), captured.name)
 
     assert _entity_id(hass, str(entry.unique_id), SERVICE_RATING) is None
+    assert not [
+        registered.entity_id
+        for registered in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if registered.translation_key == SERVICE_RATING
+    ]
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")

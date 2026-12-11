@@ -44,8 +44,9 @@ READINGS: Final = {
     "panel.busbar_current_a": "busbar_current",
     "panel.frequency_hz": "frequency",
     "panel.upstream_protection_rating_a": "upstream_protection_rating",
-    "panel.service_rating_a": "service_rating",
 }
+SERVICE_RATING: Final = "panel.service_rating_a"
+"""Declared like the readings above, and an attribute of Current Power rather than a sensor."""
 ADVERTISED: Final = "evse.advertised_current_a"
 POWER: Final = next(d for d in CIRCUIT_SENSORS if d.key == "circuit_power")
 
@@ -88,6 +89,13 @@ def test_each_reading_is_created_only_where_declared(hass: HomeAssistant) -> Non
     assert set(READINGS.values()) <= _panel_keys(hass, declared)
     assert not set(READINGS.values()) & _panel_keys(hass, {})
     assert not set(READINGS.values()) & _panel_keys(hass, None)
+
+
+def test_a_declared_service_rating_creates_no_sensor(hass: HomeAssistant) -> None:
+    """The utility service rating is Current Power's `service_rating` attribute, never a sensor of its own."""
+    declared = {SERVICE_RATING: FieldMetadata(unit="A", datatype="integer")}
+
+    assert "service_rating" not in _panel_keys(hass, declared)
 
 
 def test_a_declared_gap_creates_no_reading(hass: HomeAssistant) -> None:

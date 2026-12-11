@@ -6,8 +6,8 @@ recorder keeps. The circuit's tags, locations, dedication, poles, connection
 point, tabs, voltage and protection functions change only when the circuit is
 recommissioned or the panel rewired, so they are excluded from that row and
 stay on the entity for the UI. The panel's own fixed facts -- `fed_by_device_type`
-on Current Power, `feeds_role` on Feed Through Power, `data_model_version` on
-Software Version -- are excluded the same way.
+and `service_rating` on Current Power, `feeds_role` on Feed Through Power,
+`data_model_version` on Software Version -- are excluded the same way.
 
 Read through Core's own mechanism, on an installation of a replayed panel: the
 exclusion set an entity hands the state machine (`State.state_info`), and the
@@ -73,7 +73,7 @@ CIRCUIT_POWER_FIXED: Final = frozenset(
         "protection_functions",
     }
 )
-CURRENT_POWER_FIXED: Final = frozenset({"fed_by_device_type"})
+CURRENT_POWER_FIXED: Final = frozenset({"fed_by_device_type", "service_rating"})
 FEEDTHROUGH_POWER_FIXED: Final = frozenset({"feeds_role"})
 SOFTWARE_VERSION_FIXED: Final = frozenset({"data_model_version"})
 

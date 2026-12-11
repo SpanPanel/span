@@ -187,6 +187,7 @@ def test_each_feed_attribute_is_on_the_one_sensor_it_qualifies(hass: HomeAssista
         ),
         lugs_fed_by_device_type="bess",
         feedthrough_feeds_role="LOADS",
+        service_rating_a=200,
     )
     coordinator = _make_coordinator(hass, snapshot)
 
@@ -196,11 +197,13 @@ def test_each_feed_attribute_is_on_the_one_sensor_it_qualifies(hass: HomeAssista
 
     assert current.extra_state_attributes["at_service_entrance"] is False
     assert current.extra_state_attributes["fed_by_device_type"] == "bess"
+    assert current.extra_state_attributes["service_rating"] == 200
     assert "feeds_role" not in current.extra_state_attributes
     assert feedthrough.extra_state_attributes["feeds_role"] == "LOADS"
     for sensor in (feedthrough, battery):
         assert "at_service_entrance" not in sensor.extra_state_attributes
         assert "fed_by_device_type" not in sensor.extra_state_attributes
+        assert "service_rating" not in sensor.extra_state_attributes
     assert "feeds_role" not in battery.extra_state_attributes
 
 

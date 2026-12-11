@@ -351,9 +351,6 @@
       "upstream_protection_rating": {
         "name": "Calibre de la Protection Amont"
       },
-      "service_rating": {
-        "name": "Calibre du Branchement"
-      },
       "busbar_current": {
         "name": "Courant du Jeu de Barres"
       },

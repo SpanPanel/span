@@ -2,11 +2,11 @@
 
 Current monitoring judges the mains, and checks ratings copied from the SPAN
 app, against the panel's main breaker, else the protection ahead of its
-upstream lugs. The panel also publishes the utility service rating, which the
-Service Rating sensor shows and nothing judges against. Every message about the
-first names it the mains rating, explained once in the same message, in each
-language's own words, so no message reads as being about the Service Rating
-sensor's value.
+upstream lugs. The panel also publishes the utility service rating, which
+Current Power shows as its `service_rating` attribute and nothing judges
+against. Every message about the first names it the mains rating, explained
+once in the same message, in each language's own words, so no message reads as
+being about the utility service rating.
 
 Keys, placeholders and the stored change reasons keep their names; only the
 words a user reads change.
@@ -104,19 +104,3 @@ def test_the_placeholders_keep_their_names(language: str) -> None:
     for key, placeholders in _PLACEHOLDERS.items():
         for placeholder in placeholders:
             assert placeholder in messages[key], (key, placeholder)
-
-
-@pytest.mark.parametrize("language", _TERMS)
-def test_the_service_rating_sensor_keeps_its_name(language: str) -> None:
-    strings = _json(
-        _COMPONENT / ("strings.json" if language == "en" else f"translations/{language}.json")
-    )
-    names = {
-        "en": "Service Rating",
-        "es": "Capacidad del Servicio",
-        "fr": "Calibre du Branchement",
-        "ja": "引込定格",
-        "pt": "Classificação do Serviço",
-    }
-
-    assert _text(strings, "entity", "sensor", "service_rating", "name") == names[language]

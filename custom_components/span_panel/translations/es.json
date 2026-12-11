@@ -351,9 +351,6 @@
       "upstream_protection_rating": {
         "name": "Capacidad de la Protección Aguas Arriba"
       },
-      "service_rating": {
-        "name": "Capacidad del Servicio"
-      },
       "busbar_current": {
         "name": "Corriente de la Barra"
       },

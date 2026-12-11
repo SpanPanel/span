@@ -305,11 +305,14 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # Panel readings created only where the panel declares them, each read by
         # a `NO_SOURCE_FIELD` description: the adapter's reference payload
         # declares none of them. The upstream protection rating is also the
-        # current monitor's mains limit where the panel has no main breaker; the
-        # utility service rating never is.
+        # current monitor's mains limit where the panel has no main breaker.
         "panel.busbar_current_a": Producibility.UNMAPPED,
         "panel.frequency_hz": Producibility.UNMAPPED,
         "panel.upstream_protection_rating_a": Producibility.UNMAPPED,
+        # The utility service rating, shown as the grid power sensor's
+        # `service_rating` attribute (`SpanPanelCurrentPowerSensor`). The adapter
+        # maps a row where the upstream lugs declare `connection/service-rating`,
+        # and its reference payload declares none. Never the mains limit.
         "panel.service_rating_a": Producibility.UNMAPPED,
         # Whether the upstream lugs are the utility connection point, shown as
         # the grid power sensor's `at_service_entrance` attribute

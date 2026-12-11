@@ -56,9 +56,8 @@ _EVERY_REPLAY: Final = _Recorded(unread=frozenset({"circuit.is_240v"}))
 3.10.0 added is read: `circuit.poles` by the `voltage` and `poles` attributes,
 the circuit's `info/dedicated`, `info/locations`, `info/tags` and r202645's
 `connection/connection-point` as attributes of its power sensor, the upstream
-lugs' `connection/service-rating` by the Service Rating sensor and their
-`connection/fed-by-device-type` as the Current Power sensor's
-`fed_by_device_type`, the downstream lugs' `connection/feeds-role` as the Feed
+lugs' `connection/service-rating` and `connection/fed-by-device-type` as the
+Current Power sensor's `service_rating` and `fed_by_device_type`, the downstream lugs' `connection/feeds-role` as the Feed
 Through Power sensor's `feeds_role`, and the enclosure's
 `info/data-model-version` as the software version sensor's `data_model_version`.
 """

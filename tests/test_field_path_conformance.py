@@ -305,7 +305,8 @@ _EXPECTED_EXEMPT_COUNTS: dict[Producibility, int] = {
     #   2  a circuit's meter and relay peers
     #   2  a circuit's nominal voltage and protection functions
     #   4  a circuit's tags, locations, dedication and connection point
-    #   4  the panel readings created only where declared
+    #   3  the panel readings created only where declared
+    #   1  `panel.service_rating_a`, the grid power sensor's `service_rating`
     #   1  `panel.lugs_at_service_entrance`, the grid power sensor's `at_service_entrance`
     #   1  `panel.feedthrough_feeds_role`, the feedthrough power sensor's `feeds_role`
     #   1  `circuit.feeds_role`

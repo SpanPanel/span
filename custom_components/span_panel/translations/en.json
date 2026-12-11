@@ -351,9 +351,6 @@
       "upstream_protection_rating": {
         "name": "Upstream Protection Rating"
       },
-      "service_rating": {
-        "name": "Service Rating"
-      },
       "busbar_current": {
         "name": "Busbar Current"
       },

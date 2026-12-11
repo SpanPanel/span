@@ -170,11 +170,11 @@ def mains_limit_a(snapshot: SpanPanelSnapshot) -> float | None:
     main breaker of its own. None where the panel reports neither.
 
     Users read it as the panel's mains rating. It is not the utility service
-    rating, `snapshot.service_rating_a`, which the Service Rating sensor shows:
-    that describes the service, not the protection limiting this panel, and
-    nothing judges against it. The stored change reasons and message keys that
-    say "service rating" (`above_service_rating`, `service_rating_undeclared`)
-    predate that sensor and name this limit.
+    rating, `snapshot.service_rating_a`, which Current Power shows as its
+    `service_rating` attribute: that describes the service, not the protection
+    limiting this panel, and nothing judges against it. The stored change
+    reasons and message keys that say "service rating" (`above_service_rating`,
+    `service_rating_undeclared`) predate that attribute and name this limit.
     """
     if snapshot.main_breaker_rating_a:
         return float(snapshot.main_breaker_rating_a)

@@ -45,13 +45,15 @@ if TYPE_CHECKING:
 
 # Keys from the panel sensors' extra_state_attributes that we omit from the
 # recorder, one set per class that publishes them. Each changes only when the panel
-# is rewired or its firmware is updated. On Current Power and Feed Through Power,
-# `amperage` beside them changes with every reading, and each such change would
-# otherwise copy them into a new attribute row; the software version sensor's
-# `data_model_version` is kept out with them. They stay on the live entity for the
-# UI and automations. `grid_forming_device` is not one of them: it names whichever device
-# forms the grid now, which is history worth keeping.
-_CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"fed_by_device_type"})
+# is rewired, its service re-rated or its firmware updated. On Current Power and
+# Feed Through Power, `amperage` beside them changes with every reading, and each
+# such change would otherwise copy them into a new attribute row; the software
+# version sensor's `data_model_version` is kept out with them. They stay on the
+# live entity for the UI and automations. `grid_forming_device` is not one of them:
+# it names whichever device forms the grid now, which is history worth keeping.
+_CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
+    {"fed_by_device_type", "service_rating"}
+)
 _FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"feeds_role"})
 _SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"data_model_version"})
 
@@ -572,12 +574,21 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
     connection, this says what they are connected to instead. Omitted where the
     lugs have not published it.
 
+    **And `service_rating`**: the utility service's rating in amperes, as the
+    upstream lugs' `connection/service-rating` states it. It describes the
+    service feeding the site, not the protection limiting this panel, so current
+    monitoring never judges against it; the mains are judged against
+    `package_ratings.mains_limit_a`. Omitted where the lugs do not declare it or
+    have not published it, never shown as 0. Read from each update's snapshot,
+    so a changed rating shows in place with no reload.
+
     Attributes rather than entities, deliberately. Topology is static -- a
-    panel's position in a chain does not change without an electrician -- so a
-    sensor would be a permanent row recording one unchanging value into the
-    database forever. They are also additive on an entity that already exists,
-    so they reach an upgraded install without touching the registry: no
-    `entity_id`, no `unique_id`, no `state_class`, no statistics.
+    panel's position in a chain does not change without an electrician, nor its
+    service's rating without the utility -- so a sensor would be a permanent row
+    recording one unchanging value into the database forever. They are also
+    additive on an entity that already exists, so they reach an upgraded install
+    without touching the registry: no `entity_id`, no `unique_id`, no
+    `state_class`, no statistics.
 
     Not a Repair, for the reason the Repairs list means something: nothing is
     broken and there is nothing to act on. The panel is wired the way it is wired.
@@ -601,7 +612,10 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
     A plain residual and not an exemption: the adapter maps the upstream lugs'
     `connection/fed-by-device-type`, so the producible gate covers it.
     `panel.lugs_at_service_entrance` is not declared: the adapter maps no row
-    for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead. So is
+    `panel.service_rating_a`: the adapter's reference payload declares no
+    service rating, so it has no row there and the producible gate would reject
+    it as a residual.
     """
 
     @property
@@ -614,6 +628,8 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
             attributes["at_service_entrance"] = snapshot.lugs_at_service_entrance
         if snapshot.lugs_fed_by_device_type is not None:
             attributes["fed_by_device_type"] = snapshot.lugs_fed_by_device_type
+        if snapshot.service_rating_a is not None:
+            attributes["service_rating"] = snapshot.service_rating_a
 
         return attributes
 
