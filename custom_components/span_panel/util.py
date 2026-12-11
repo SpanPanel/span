@@ -255,6 +255,13 @@ def bess_device_info(
     )
 
 
+EMPTY_BATTERY: Final = SpanBatterySnapshot()
+"""Stand-in for a battery that has left the snapshot, as `EMPTY_PV` is for an inverter.
+
+Every field `None`, so each entity reading it shows unknown, never 0.
+"""
+
+
 def mid_device_info(
     panel_identifier: str,
     mid: SpanMidSnapshot,

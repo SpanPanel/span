@@ -30,6 +30,7 @@ from custom_components.span_panel import (
     async_remove_config_entry_device,
     ensure_device_registered,
 )
+from custom_components.span_panel.bess_binding import async_resolve_bess_binding
 from custom_components.span_panel.binary_sensor import (
     async_setup_entry as binary_sensor_setup_entry,
 )
@@ -76,11 +77,13 @@ async def _setup(
 ) -> list[MockEntityPlatform]:
     """Run both platforms' setup through real `EntityPlatform`s, as a (re)load does.
 
-    In `async_setup_entry`'s order: the PV identity, then the curation overlay, then the platforms.
+    In `async_setup_entry`'s order: the PV identity and the battery binding, then the curation overlay,
+    then the platforms.
     `published` is what the coordinator holds by the time the platforms run, where
     the panel published more after setup took `snapshot`.
     """
     identity = await async_resolve_pv_binding(hass, entry, snapshot)
+    bess_binding = await async_resolve_bess_binding(hass, entry, snapshot)
     coordinator = _coordinator(hass, entry, published if published is not None else snapshot)
     panel_device_id = await ensure_device_registered(hass, entry, snapshot, PANEL_NAME)
     entry.runtime_data = SpanPanelRuntimeData(
@@ -88,6 +91,7 @@ async def _setup(
         panel_device_id=panel_device_id,
         curation=await async_load_curation(hass, entry),
         pv_binding=identity,
+        bess_binding=bess_binding,
         setup_snapshot=snapshot,
     )
     platforms: list[MockEntityPlatform] = []

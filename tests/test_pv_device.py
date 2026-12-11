@@ -82,7 +82,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
 
 from .adapter_fixtures import schema_one_snapshot, schema_one_tree
-from .factories import pv_binding_for
+from .factories import bess_binding_for, pv_binding_for
 from .helpers import PANEL_NAME, add_panel_entry
 from .test_declared_but_unread import REFERENCE
 
@@ -249,6 +249,7 @@ async def _install(
         panel_device_id=panel_device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     await _register(hass, entry, "sensor", sensor_setup_entry)

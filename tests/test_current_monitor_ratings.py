@@ -40,7 +40,7 @@ from custom_components.span_panel.services import (
     _async_register_package_rating_services,
 )
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import count_panel_describes_breakers, register_panel_device
 
 SERVICE_A: Final = 100
@@ -461,6 +461,7 @@ class TestACopySurvivesTheMonitorsOwnReset:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         entry.mock_state(hass, ConfigEntryState.LOADED)

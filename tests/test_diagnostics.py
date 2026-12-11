@@ -19,7 +19,14 @@ from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
-from span_panel_api import FieldMetadata, MaskedTree, SpanPanelSnapshot, SpanPVSnapshot, TreeExportingAdapter
+from span_panel_api import (
+    FieldMetadata,
+    MaskedTree,
+    SpanBatterySnapshot,
+    SpanPanelSnapshot,
+    SpanPVSnapshot,
+    TreeExportingAdapter,
+)
 
 from custom_components.span_panel import SpanPanelRuntimeData
 from custom_components.span_panel.const import (
@@ -32,6 +39,7 @@ from custom_components.span_panel.const import (
     CONF_HTTP_PORT,
     DOMAIN,
 )
+from custom_components.span_panel.bess_binding import UNDECIDED_BESS_BINDING, BessBinding
 from custom_components.span_panel.curation import (
     CurationOverlay,
     CurationRecord,
@@ -59,6 +67,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import register_panel_device
@@ -126,6 +135,7 @@ async def test_config_entry_diagnostics_includes_redacted_runtime_data(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -167,10 +177,17 @@ async def test_config_entry_diagnostics_includes_redacted_runtime_data(
         "lock_state": "LOCKED",
         "advertised_current_a": 32.0,
     }
+    # A snapshot with no `batteries` map, as the flat schema gives: nothing is
+    # decided, and the card reads `battery`.
     assert result["battery"] == {
         "connected": True,
         "soe_percentage": 84.0,
         "soe_kwh": 11.2,
+        "mode": "undecided",
+        "bound_key": None,
+        "legacy_battery_key": None,
+        "card_reads": None,
+        "batteries": {},
     }
     assert result["coordinator"] == {
         "panel_offline": False,
@@ -210,7 +227,10 @@ async def test_config_entry_diagnostics_omits_optional_sections_when_unavailable
         pv_inverters={},
         publishes_solar_roles=False,
         power_flow_pv=None,
-        battery=None,
+        # What v1.0 publishes for a panel that declares no battery.
+        battery=SpanBatterySnapshot(present=False),
+        batteries={},
+        legacy_battery_key=None,
         adopted_devices=(),
         lugs_at_service_entrance=True,
         instant_grid_power_w=0.0,
@@ -230,6 +250,8 @@ async def test_config_entry_diagnostics_omits_optional_sections_when_unavailable
         panel_device_id=register_panel_device(hass, entry, "sp3-diag-002"),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        # What a panel declaring no battery resolves to.
+        bess_binding=UNDECIDED_BESS_BINDING,
         setup_snapshot=snapshot,
     )
 
@@ -257,11 +279,113 @@ async def test_config_entry_diagnostics_omits_optional_sections_when_unavailable
         "tabs": [],
     }
     assert result["evse"] == {}
-    assert result["battery"] == {}
+    assert result["battery"] == {
+        "connected": None,
+        "soe_percentage": None,
+        "soe_kwh": None,
+        "mode": "undecided",
+        "bound_key": None,
+        "legacy_battery_key": None,
+        "card_reads": None,
+        "batteries": {},
+    }
     assert result["coordinator"] == {
         "panel_offline": True,
         "last_update_success": False,
     }
+
+
+BATTERY_SERIAL = "tg000000000001zz"
+"""A synthetic battery serial, the key of a battery fed through the lugs."""
+
+BATTERY_CIRCUIT = "0123456789abcdef0123456789abcdef"
+"""The circuit feeding a battery that publishes no serial, which is then its key."""
+
+
+def _batteries_snapshot() -> SpanPanelSnapshot:
+    """Two batteries: one keyed by its serial, one by the circuit feeding it."""
+    by_serial = SpanBatterySnapshot(
+        soe_percentage=100.0,
+        soe_kwh=13.5,
+        serial_number=BATTERY_SERIAL,
+        connected=True,
+        present=True,
+        device_id=f"sp3-diag-004-{BATTERY_SERIAL}",
+        node_id=BATTERY_SERIAL,
+    )
+    by_circuit = SpanBatterySnapshot(
+        soe_percentage=50.0,
+        soe_kwh=6.75,
+        connected=False,
+        present=True,
+        feed_circuit_id=BATTERY_CIRCUIT,
+        device_id="sp3-diag-004-bess-2",
+        node_id=BATTERY_CIRCUIT,
+    )
+    return replace(
+        SpanPanelSnapshotFactory.create(serial_number="sp3-diag-004"),
+        battery=SpanBatterySnapshot(soe_percentage=75.0, soe_kwh=20.25, connected=False, present=True),
+        batteries={BATTERY_SERIAL: by_serial, BATTERY_CIRCUIT: by_circuit},
+        legacy_battery_key=BATTERY_SERIAL,
+    )
+
+
+async def _battery_block(hass: HomeAssistant, binding: BessBinding) -> Mapping[str, object]:
+    snapshot = _batteries_snapshot()
+    coordinator = MagicMock()
+    coordinator.data = snapshot
+    coordinator.panel_offline = False
+    coordinator.last_update_success = True
+    coordinator.schema_findings = None
+    coordinator.client.masked_tree.return_value = None
+    entry = MockConfigEntry(domain=DOMAIN, data={}, title="SPAN Panel", unique_id="sp3-diag-004")
+    entry.add_to_hass(hass)
+    entry.runtime_data = SpanPanelRuntimeData(
+        coordinator=coordinator,
+        panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
+        curation=CurationOverlay.empty(),
+        pv_binding=pv_binding_for(snapshot),
+        bess_binding=binding,
+        setup_snapshot=snapshot,
+    )
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    block: Mapping[str, object] = result["battery"]
+    assert BATTERY_SERIAL not in json.dumps(block), "a battery serial reached the payload"
+    return block
+
+
+async def test_diagnostics_names_the_battery_the_card_reads_by_a_masked_key(hass: HomeAssistant) -> None:
+    """A serial key is digested wherever it is named; a feeding circuit's id is shown as `circuits` shows it."""
+    block = await _battery_block(
+        hass, BessBinding("battery", BATTERY_SERIAL, f"sp3-diag-004-{BATTERY_SERIAL}")
+    )
+
+    masked = identity_digest(BATTERY_SERIAL)
+    assert block == {
+        "connected": True,
+        "soe_percentage": 100.0,
+        "soe_kwh": 13.5,
+        "mode": "battery",
+        "bound_key": masked,
+        "legacy_battery_key": masked,
+        "card_reads": masked,
+        "batteries": {
+            masked: {"feed_circuit_id": None, "connected": True, "own_card": False},
+            BATTERY_CIRCUIT: {"feed_circuit_id": BATTERY_CIRCUIT, "connected": False, "own_card": True},
+        },
+    }
+
+
+async def test_diagnostics_reports_an_unbound_card_reading_the_batteries_together(
+    hass: HomeAssistant,
+) -> None:
+    block = await _battery_block(hass, BessBinding("unbound", None, None))
+
+    assert block["mode"] == "unbound"
+    assert block["card_reads"] == "together"
+    assert block["soe_percentage"] == 75.0
+    assert block["bound_key"] is None
+    assert block["legacy_battery_key"] == identity_digest(BATTERY_SERIAL)
 
 
 async def test_diagnostics_reports_the_entity_registry(hass: HomeAssistant) -> None:
@@ -305,6 +429,7 @@ async def test_diagnostics_reports_the_entity_registry(hass: HomeAssistant) -> N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -351,6 +476,7 @@ async def test_diagnostics_reports_the_stored_curation(hass: HomeAssistant) -> N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=await async_load_curation(hass, entry),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -388,6 +514,7 @@ async def test_diagnostics_reports_which_inverter_the_solar_card_reads(hass: Hom
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=identity,
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -436,6 +563,7 @@ async def test_diagnostics_says_an_unbound_card_reads_several_inverters_together
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -464,6 +592,7 @@ async def _pv_block(hass: HomeAssistant, entry_id: str, snapshot: SpanPanelSnaps
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=binding,
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     result = await async_get_config_entry_diagnostics(hass, entry)
@@ -577,6 +706,7 @@ def _reference_entry(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return entry
@@ -743,6 +873,7 @@ async def test_diagnostics_report_the_stored_package_ratings_and_the_removals_no
         panel_device_id=register_panel_device(hass, entry, now.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(now),
+        bess_binding=bess_binding_for(now),
         setup_snapshot=now,
     )
 

@@ -62,7 +62,12 @@ from custom_components.span_panel.util import (
     classify_sub_device_identifier,
 )
 
-from .factories import SpanEvseSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanEvseSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import add_through_platform, register_panel_device
 
 if TYPE_CHECKING:
@@ -1346,6 +1351,7 @@ async def test_a_vendor_format_nothing_can_read_leaves_the_curated_control_stand
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     coordinator.config_entry = entry

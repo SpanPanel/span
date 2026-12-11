@@ -68,7 +68,7 @@ from custom_components.span_panel.sensor_definitions import (
 from custom_components.span_panel.sensor_panel import SpanPcsSensor
 
 from .adapter_fixtures import SCHEMA_ONE_PANEL, schema_one_snapshot, schema_one_tree
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 NODE = "pcs"
@@ -174,6 +174,7 @@ def _coordinator(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> MagicMock:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator

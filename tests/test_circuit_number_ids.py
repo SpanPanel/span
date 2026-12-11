@@ -68,7 +68,12 @@ from custom_components.span_panel.select import async_setup_entry as select_setu
 from custom_components.span_panel.sensor import async_setup_entry as sensor_setup
 from custom_components.span_panel.switch import async_setup_entry as switch_setup
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import PANEL_NAME, add_panel_entry, register_panel_device
 from .test_pv_device import _coordinator
 
@@ -513,6 +518,7 @@ async def _set_up(
         panel_device_id=await ensure_device_registered(hass, entry, snapshot, PANEL_NAME),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     platforms: list[MockEntityPlatform] = []

@@ -59,7 +59,7 @@ from .adapter_fixtures import (
     schema_one_metadata_raw,
     schema_one_tree,
 )
-from .factories import pv_binding_for
+from .factories import bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 from .test_declared_but_unread import SOURCES
 
@@ -196,6 +196,7 @@ def _entry(hass: HomeAssistant, findings: SchemaFindings | None) -> MockConfigEn
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return entry

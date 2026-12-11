@@ -48,6 +48,7 @@ from .additions import (
     async_forget_announcements,
 )
 from .adoption import async_register_adopted_devices
+from .bess_binding import async_forget_bess_binding, async_resolve_bess_binding
 from .ca_repairs import (
     async_clear_ca_changed,
     async_clear_ca_unusable,
@@ -965,6 +966,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         # Before the platforms: which inverter the Solar card's PV entities read,
         # recorded once. Nothing is re-keyed. See `pv_binding`.
         pv_binding = await async_resolve_pv_binding(hass, entry, snapshot)
+        # And which battery the battery card's entities read, recorded once and
+        # followed only where its key moved. Before the platforms too, so a
+        # battery card the registry holds is one an earlier setup registered.
+        # See `bess_binding`.
+        bess_binding = await async_resolve_bess_binding(hass, entry, snapshot)
 
         # Populated here rather than earlier because the panel's registry id is
         # part of it, and that only exists once the device is registered. Nothing
@@ -979,6 +985,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             ),
             curation=await async_load_curation(hass, entry),
             pv_binding=pv_binding,
+            bess_binding=bess_binding,
             setup_snapshot=snapshot,
         )
 
@@ -1168,6 +1175,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
     await async_forget_announcements(hass, entry)
     await async_forget_curation(hass, entry)
     await async_forget_pv_binding(hass, entry)
+    await async_forget_bess_binding(hass, entry)
     await async_forget_package_ratings(hass, entry)
     await async_forget_monitoring(hass, entry)
     await async_forget_graph_horizons(hass, entry)

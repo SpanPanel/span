@@ -84,6 +84,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import PANEL_NAME, register_panel_device
@@ -529,6 +530,7 @@ async def test_a_feed_circuits_controls_go_on_its_own_device(hass: HomeAssistant
         panel_device_id=register_panel_device(hass, entry, SERIAL),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     assert circuit_has_a_breaker_switch(circuit)

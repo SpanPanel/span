@@ -28,7 +28,12 @@ from custom_components.span_panel.sensor import create_native_sensors
 from custom_components.span_panel.sensor_base import SpanEnergySensorBase
 from custom_components.span_panel.sensor_circuit import SpanCircuitEnergySensor
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import register_panel_device
 
 PV: Final = "pv-circuit"
@@ -117,6 +122,7 @@ async def _set_up(
         panel_device_id=register_panel_device(hass, entry, SERIAL),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(BEFORE),
+        bess_binding=bess_binding_for(BEFORE),
         setup_snapshot=BEFORE,
     )
     entities = create_native_sensors(coordinator, BEFORE, entry)

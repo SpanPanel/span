@@ -15,6 +15,7 @@ from span_panel_api import (
     SpanPVSnapshot,
 )
 
+from custom_components.span_panel.bess_binding import BessBinding, resolve as resolve_bess
 from custom_components.span_panel.const import (
     DSM_OFF_GRID,
     DSM_ON_GRID,
@@ -380,3 +381,11 @@ class SpanPanelSnapshotFactory:
 def pv_binding_for(snapshot: SpanPanelSnapshot) -> PvBinding:
     """The identity a first setup over `snapshot` resolves, for harnesses that build runtime data by hand."""
     return resolve(snapshot, None, frozenset(), link_held=False, inverter_links_held=frozenset())[0]
+
+
+def bess_binding_for(snapshot: SpanPanelSnapshot) -> BessBinding:
+    """Return the binding a first setup over `snapshot` resolves, with no battery card registered yet.
+
+    For harnesses that build runtime data by hand, as `pv_binding_for` is.
+    """
+    return resolve_bess(snapshot, None, legacy_card_held=False)[0]

@@ -57,6 +57,7 @@ from .util import (
 )
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding
     from .pv_binding import PvBinding
 
 # pylint: disable=invalid-overridden-method
@@ -182,6 +183,12 @@ BESS_CONNECTED_SENSOR = SpanPanelBinarySensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
     value_fn=lambda s: s.battery.connected,
 )
+"""Can the enclosure talk to the battery?
+
+`value_fn` reads `snapshot.battery`. The battery card's entity,
+`SpanBessConnectedBinarySensor`, keeps this description's key, translation and
+source field and reads the battery `bess_binding` binds the card to instead.
+"""
 
 PV_PANEL_LINK_SENSOR = SpanPanelBinarySensorEntityDescription(
     key=PV_PANEL_LINK_KEY,
@@ -692,6 +699,22 @@ class SpanPVSolarLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEnt
         self._value_fn = lambda snapshot: identity.source(snapshot).connected
 
 
+class SpanBessConnectedBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
+    """`BESS_CONNECTED_SENSOR` on the battery card, reading what `bess_binding` binds the card to.
+
+    Unique id, device and description are the panel sensor's, unchanged; only
+    the reading follows the binding, so the entity keeps describing the battery
+    it always did when another is published beside it.
+    """
+
+    def __init__(
+        self, coordinator: SpanPanelCoordinator, identity: BessBinding, device_info: DeviceInfo
+    ) -> None:
+        """Initialize the battery card's link sensor."""
+        super().__init__(coordinator, BESS_CONNECTED_SENSOR, device_info_override=device_info)
+        self._value_fn = lambda snapshot: identity.source(snapshot).connected
+
+
 def _create_pv_link_sensors(
     config_entry: SpanPanelConfigEntry,
     snapshot: SpanPanelSnapshot,
@@ -769,24 +792,22 @@ async def async_setup_entry(
     # none.
     entities.append(SpanPanelBinarySensor(coordinator, GRID_ISLANDABLE_SENSOR))
 
-    # Add BESS connected sensor on the BESS sub-device when battery is commissioned
+    # Add BESS connected sensor on the BESS sub-device when battery is commissioned,
+    # reading the battery the card is bound to (`bess_binding`).
     if has_bess(snapshot):
         panel_name = (
             coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
             or "Span Panel"
         )
+        identity = config_entry.runtime_data.bess_binding
 
         bess_info = bess_device_info(
             snapshot.serial_number,
-            snapshot.battery,
+            identity.source(snapshot),
             panel_name,
             panel_device_id=config_entry.runtime_data.panel_device_id,
         )
-        entities.append(
-            SpanPanelBinarySensor(
-                coordinator, BESS_CONNECTED_SENSOR, device_info_override=bess_info
-            )
-        )
+        entities.append(SpanBessConnectedBinarySensor(coordinator, identity, bess_info))
 
     # Add the PCS activity sensor where the panel runs a Power Control System.
     # Gated on the node, not on a value: every limit this capability publishes is

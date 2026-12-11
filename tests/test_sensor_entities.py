@@ -81,6 +81,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import register_panel_device
@@ -109,6 +110,7 @@ def _make_coordinator(hass: HomeAssistant, snapshot, *, options: dict | None = N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     coordinator.request_reload = MagicMock()
@@ -344,6 +346,7 @@ def test_panel_metadata_sensors_return_expected_data_sources(hass: HomeAssistant
         BESS_METADATA_SENSORS[0],
         snapshot,
         {"identifiers": {("span_panel", "bess")}},
+        bess_binding_for(snapshot),
     )
     pv_sensor = SpanPVMetadataSensor(
         coordinator,
@@ -386,7 +389,7 @@ def test_panel_battery_sensor_uses_battery_snapshot(hass: HomeAssistant) -> None
     snapshot = SpanPanelSnapshotFactory.create(battery=battery)
     coordinator = _make_coordinator(hass, snapshot)
 
-    sensor = SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot)
+    sensor = SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot, bess_binding_for(snapshot))
 
     assert sensor.get_data_source(snapshot) is battery
 
@@ -399,7 +402,9 @@ def test_bess_metadata_sensor_uses_device_override(hass: HomeAssistant) -> None:
     coordinator = _make_coordinator(hass, snapshot)
     device_info = {"identifiers": {("span_panel", "sp3-242424-001_bess")}}
 
-    sensor = SpanBessMetadataSensor(coordinator, BESS_METADATA_SENSORS[0], snapshot, device_info)
+    sensor = SpanBessMetadataSensor(
+        coordinator, BESS_METADATA_SENSORS[0], snapshot, device_info, bess_binding_for(snapshot)
+    )
 
     assert sensor.device_info == device_info
 
@@ -1164,6 +1169,7 @@ def test_evse_sensor_uses_evse_subdevice_info_and_name(hass: HomeAssistant) -> N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     description = next(desc for desc in EVSE_SENSORS if desc.key == "evse_status")

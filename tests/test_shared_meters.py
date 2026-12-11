@@ -37,7 +37,7 @@ from custom_components.span_panel.sensor_circuit import SpanCircuitPowerSensor
 from custom_components.span_panel.sensor_definitions import CIRCUIT_SENSORS
 from custom_components.span_panel.switch import SpanPanelCircuitsSwitch
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 from .test_current_monitor import _make_hass, _make_monitor, _make_options
 from .test_websocket import (
@@ -287,6 +287,7 @@ async def test_topology_carries_both_group_keys(hass: HomeAssistant) -> None:
         panel_device_id=device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(SNAPSHOT),
+        bess_binding=bess_binding_for(SNAPSHOT),
         setup_snapshot=SNAPSHOT,
     )
     connection = _make_mock_connection()
@@ -317,6 +318,7 @@ async def _topology_of(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> dict
         panel_device_id=device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     connection = _make_mock_connection()
@@ -387,6 +389,7 @@ async def test_diagnostics_list_one_row_per_group(hass: HomeAssistant) -> None:
         panel_device_id=register_panel_device(hass, entry, SERIAL),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(SNAPSHOT),
+        bess_binding=bess_binding_for(SNAPSHOT),
         setup_snapshot=SNAPSHOT,
     )
 

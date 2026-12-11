@@ -32,7 +32,7 @@ from custom_components.span_panel.sensor_panel import SpanPanelEnergySensor
 from custom_components.span_panel.switch import SpanPanelCircuitsSwitch
 from custom_components.span_panel.util import circuit_device_info
 
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 
 type WebSocketHandler = Callable[[HomeAssistant, MagicMock, dict[str, Any]], Awaitable[None]]
 """A websocket command's own coroutine, as a test awaits it with a mock connection."""
@@ -303,6 +303,7 @@ def coordinator_stand_in(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator, entry

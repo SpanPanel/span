@@ -37,6 +37,7 @@ from .sensor_definitions import (
 from .util import EMPTY_PV
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding
     from .pv_binding import PvBinding
 
 
@@ -398,16 +399,19 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
 class SpanPanelBattery(
     SpanSensorBase[SpanPanelBatterySensorEntityDescription, SpanBatterySnapshot]
 ):
-    """Span Panel battery sensor entity."""
+    """The battery card's state of charge, reading the battery `bess_binding` binds the card to."""
 
     def __init__(
         self,
         data_coordinator: SpanPanelCoordinator,
         description: SpanPanelBatterySensorEntityDescription,
         snapshot: SpanPanelSnapshot,
+        identity: BessBinding,
         device_info_override: DeviceInfo | None = None,
     ) -> None:
         """Initialize the Span Panel battery sensor."""
+        # Set before the base initializer, so nothing it runs finds the entity without its source.
+        self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
 
         if device_info_override is not None:
@@ -424,8 +428,8 @@ class SpanPanelBattery(
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
-        """Get the data source for the battery sensor."""
-        return snapshot.battery
+        """Get the data source for the battery sensor: the bound battery, or the batteries together."""
+        return self._identity.source(snapshot)
 
 
 def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
@@ -660,7 +664,11 @@ class SpanPanelEnergySensor(
 class SpanBessMetadataSensor(
     SpanSensorBase[SpanBessMetadataSensorEntityDescription, SpanBatterySnapshot]
 ):
-    """BESS metadata sensor entity on the BESS sub-device."""
+    """BESS metadata or telemetry sensor on the battery card.
+
+    It reads the battery `bess_binding` binds the card to, or the batteries
+    together, so a second battery published beside it changes nothing it shows.
+    """
 
     def __init__(
         self,
@@ -668,8 +676,11 @@ class SpanBessMetadataSensor(
         description: SpanBessMetadataSensorEntityDescription,
         snapshot: SpanPanelSnapshot,
         device_info_override: DeviceInfo,
+        identity: BessBinding,
     ) -> None:
         """Initialize the BESS metadata sensor."""
+        # Set before the base initializer, so nothing it runs finds the entity without its source.
+        self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
 
@@ -684,8 +695,8 @@ class SpanBessMetadataSensor(
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
-        """Get the data source for the BESS metadata sensor."""
-        return snapshot.battery
+        """Get the data source for the BESS metadata sensor: the bound battery, or the batteries together."""
+        return self._identity.source(snapshot)
 
 
 class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapshot]):

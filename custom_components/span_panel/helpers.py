@@ -13,6 +13,7 @@ from typing import Final, TypedDict
 from homeassistant.helpers import entity_registry as er
 from span_panel_api import (
     ConnectionPoint,
+    SpanBatterySnapshot,
     SpanCircuitSnapshot,
     SpanPanelSnapshot,
     SpanPVSnapshot,
@@ -697,8 +698,24 @@ def has_bess_telemetry(snapshot: SpanPanelSnapshot) -> bool:
     Gated on what the snapshot carries rather than on a firmware version, so a
     BESS that gains these nodes on a firmware upgrade reaches
     `detect_capabilities`, the coordinator reloads, and the sensors appear.
+
+    Asked of every battery, not of `battery`: with several, `battery` describes
+    them together and carries neither field, so a battery gaining these nodes
+    would reload nothing. Where `batteries` is empty -- the flat schema, an
+    adapter that predates it -- `battery` is the one there is.
     """
-    return snapshot.battery.power_w is not None or snapshot.battery.communication_state is not None
+    batteries = list(snapshot.batteries.values()) or [snapshot.battery]
+    return any(battery_has_telemetry(battery) for battery in batteries)
+
+
+def battery_has_telemetry(battery: SpanBatterySnapshot) -> bool:
+    """Whether this battery publishes its own `meter` or `status` node, by the fields they fill.
+
+    `has_bess_telemetry` asks it of the panel's batteries; the battery card
+    asks it of the battery it reads, so its two telemetry sensors exist where
+    that battery publishes them.
+    """
+    return battery.power_w is not None or battery.communication_state is not None
 
 
 def has_pcs(snapshot: SpanPanelSnapshot) -> bool:

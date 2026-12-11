@@ -34,6 +34,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import (
@@ -135,6 +136,7 @@ async def _panel_holding(
         panel_device_id=panel_device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return panel_device_id
@@ -485,6 +487,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -574,6 +577,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -642,6 +646,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -775,6 +780,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -852,6 +858,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -906,6 +913,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1010,6 +1018,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         connection = _make_mock_connection()
@@ -1136,6 +1145,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1174,6 +1184,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1216,6 +1227,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1294,6 +1306,7 @@ class TestOfferedControls:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(setup_snapshot),
+            bess_binding=bess_binding_for(setup_snapshot),
             setup_snapshot=setup_snapshot,
             control_policy=replace(ControlPolicy.default(), mode=mode),
         )

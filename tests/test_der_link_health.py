@@ -84,7 +84,7 @@ from .adapter_fixtures import (
     schema_one_snapshot,
     schema_one_tree,
 )
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import PANEL_NAME, add_panel_entry, register_panel_device
 
 from pytest_homeassistant.common import MockConfigEntry, MockEntityPlatform
@@ -204,6 +204,7 @@ def _coordinator(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> MagicMock:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     coordinator.async_request_refresh = AsyncMock()
@@ -621,6 +622,7 @@ async def _validated(hass: HomeAssistant, unresolved: str) -> AsyncIterator[_Val
         panel_device_id=await ensure_device_registered(hass, entry, snapshot, PANEL_NAME),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 

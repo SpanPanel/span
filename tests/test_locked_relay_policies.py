@@ -36,7 +36,7 @@ from custom_components.span_panel.sensor import create_circuit_sensors
 from custom_components.span_panel.sensor_circuit import SpanCircuitPowerSensor
 
 from .adapter_fixtures import schema_one_snapshot, schema_one_tree
-from .factories import pv_binding_for
+from .factories import bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 #: The capture's one circuit whose relay is locked: `switch/relay-controllable`
@@ -76,6 +76,7 @@ def _coordinator(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> MagicMock:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator

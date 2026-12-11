@@ -22,8 +22,8 @@ from .coordinator import SpanPanelCoordinator
 from .energy_orientation import EnergyRole
 from .extension import create_extension_sensors
 from .helpers import (
+    battery_has_telemetry,
     has_bess,
-    has_bess_telemetry,
     has_evse,
     has_mid,
     has_pcs,
@@ -317,7 +317,7 @@ def create_circuit_sensors(
 def _build_bess_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
-    """Build BESS sub-device info, resolving the panel identifier."""
+    """DeviceInfo for the battery card, describing the battery its entities read; see `bess_binding`."""
     panel_name = (
         coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
         or "Span Panel"
@@ -325,7 +325,7 @@ def _build_bess_device_info(
 
     return bess_device_info(
         snapshot.serial_number,
-        snapshot.battery,
+        coordinator.config_entry.runtime_data.bess_binding.source(snapshot),
         panel_name,
         panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
     )
@@ -434,41 +434,49 @@ def create_battery_sensors(
     """Create battery sensors when BESS is commissioned.
 
     Detected by `has_bess`, where the battery's declaration decides. All BESS
-    sensors live on the BESS sub-device.
+    sensors live on the BESS sub-device. Every one of them but the panel's own
+    battery power flow reads the battery `bess_binding` binds the card to, or
+    the batteries together, so another battery published beside it changes
+    nothing on the card.
     """
     if not has_bess(snapshot):
         return []
 
     bess_info = _build_bess_device_info(coordinator, snapshot)
+    identity = coordinator.config_entry.runtime_data.bess_binding
+    battery = identity.source(snapshot)
 
     entities: list[SpanPanelBattery | SpanPanelPowerSensor | SpanBessMetadataSensor] = [
         SpanPanelPowerSensor(
             coordinator, BATTERY_POWER_SENSOR, snapshot, device_info_override=bess_info
         ),
-        SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot, device_info_override=bess_info),
+        SpanPanelBattery(
+            coordinator, BATTERY_SENSOR, snapshot, identity, device_info_override=bess_info
+        ),
     ]
 
     # Add BESS metadata sensors
     entities.extend(
-        SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info)
+        SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info, identity)
         for desc in BESS_METADATA_SENSORS
     )
 
     # What the BESS reports about itself, gated per description because it comes
-    # from capability nodes a BESS may not have. `has_bess_telemetry` answers
-    # whether it publishes either node at all, and is the reason a reload creates
-    # these when a BESS gains them mid-life. The per-description check then asks
-    # whether *this* reading is among what it publishes: a BESS with a `meter`
-    # node and no `status` node is legal, and the half it omits must produce no
-    # entity rather than one permanently unknown.
+    # from capability nodes a BESS may not have. `battery_has_telemetry` answers
+    # whether the battery the card reads publishes either node at all, and
+    # `has_bess_telemetry` is the reason a reload creates these when a BESS
+    # gains them mid-life. The per-description check then asks whether *this*
+    # reading is among what it publishes: a BESS with a `meter` node and no
+    # `status` node is legal, and the half it omits must produce no entity
+    # rather than one permanently unknown.
     #
     # The presence test is the description's own `value_fn`, so the gate cannot
     # drift away from the read it is gating.
-    if has_bess_telemetry(snapshot):
+    if battery_has_telemetry(battery):
         entities.extend(
-            SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info)
+            SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info, identity)
             for desc in BESS_TELEMETRY_SENSORS
-            if desc.value_fn(snapshot.battery) is not None
+            if desc.value_fn(battery) is not None
         )
 
     return entities

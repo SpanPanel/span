@@ -37,6 +37,7 @@ from .runtime import SpanPanelConfigEntry, loaded_runtime_data
 from .schema_validation import SchemaFindings
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding, BessBindingMode
     from .pv_binding import PvBinding, PvBindingMode
 
 TO_REDACT = {
@@ -375,6 +376,81 @@ def _pv(snapshot: SpanPanelSnapshot, identity: PvBinding) -> PvBlock:
     }
 
 
+class BatteryRow(TypedDict):
+    """One battery in the `battery` section: where it is fed from, its link, and whether it has a card of its own."""
+
+    feed_circuit_id: str | None
+    connected: bool | None
+    own_card: bool
+
+
+class BatteryBlock(TypedDict):
+    """The `battery` section. Typed so the shape is checked, not described.
+
+    `connected`, `soe_percentage` and `soe_kwh` are what the battery card
+    reads. Every key that names a battery goes through `_battery`'s `shown`, so
+    a serial cannot reach the payload undigested by a field added beside the
+    others.
+    """
+
+    connected: bool | None
+    soe_percentage: float | None
+    soe_kwh: float | None
+    mode: BessBindingMode
+    bound_key: str | None
+    legacy_battery_key: str | None
+    card_reads: str | None
+    batteries: dict[str, BatteryRow]
+
+
+def _battery(snapshot: SpanPanelSnapshot, identity: BessBinding) -> BatteryBlock:
+    """Which battery the battery card reads, what it reads, and each battery's place.
+
+    A battery's key is its serial, else the circuit feeding it, else its device
+    id, and a device id can embed a serial too, so every key is digested as
+    the capability tokens are -- except a feeding circuit's id, shown as the
+    `circuits` block already shows it. `card_reads` is the battery the card
+    reads, `together` where it reads several batteries together, or nothing
+    yet.
+    """
+
+    def shown(key: str) -> str:
+        battery = snapshot.batteries.get(key)
+        if battery is not None and battery.feed_circuit_id == key:
+            return key
+        return identity_digest(key)
+
+    source = identity.source(snapshot)
+    reads: str | None
+    if identity.bound_key is not None:
+        reads = shown(identity.bound_key)
+    elif len(snapshot.batteries) == 1:
+        reads = shown(next(iter(snapshot.batteries)))
+    elif snapshot.batteries:
+        reads = "together"
+    else:
+        reads = None
+    legacy = snapshot.legacy_battery_key
+
+    return {
+        "connected": source.connected,
+        "soe_percentage": source.soe_percentage,
+        "soe_kwh": source.soe_kwh,
+        "mode": identity.mode,
+        "bound_key": None if identity.bound_key is None else shown(identity.bound_key),
+        "legacy_battery_key": None if legacy is None else shown(legacy),
+        "card_reads": reads,
+        "batteries": {
+            shown(key): {
+                "feed_circuit_id": battery.feed_circuit_id,
+                "connected": battery.connected,
+                "own_card": identity.has_own_card(key),
+            }
+            for key, battery in snapshot.batteries.items()
+        },
+    }
+
+
 def _panel_ca(entry: SpanPanelConfigEntry) -> dict[str, Any]:
     """How this entry's broker connection is anchored, without the PEM itself.
 
@@ -472,14 +548,6 @@ async def async_get_config_entry_diagnostics(
                 "advertised_current_a": evse.advertised_current_a,
             }
 
-    battery_data: dict[str, Any] = {}
-    if snapshot.battery:
-        battery_data = {
-            "connected": snapshot.battery.connected,
-            "soe_percentage": snapshot.battery.soe_percentage,
-            "soe_kwh": snapshot.battery.soe_kwh,
-        }
-
     return {
         "config_entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "panel_ca": _panel_ca(entry),
@@ -503,7 +571,7 @@ async def async_get_config_entry_diagnostics(
         # the Solar device then has no inverter or solar circuit behind it.
         "pv_power_without_source_w": _pv_power_without_source(snapshot),
         "evse": evse_data,
-        "battery": battery_data,
+        "battery": _battery(snapshot, runtime_data.bess_binding),
         "pv": _pv(snapshot, runtime_data.pv_binding),
         "coordinator": {
             "panel_offline": coordinator.panel_offline,
