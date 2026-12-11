@@ -354,6 +354,9 @@
       "service_rating": {
         "name": "Calibre du Branchement"
       },
+      "unit_count": {
+        "name": "Unités"
+      },
       "busbar_current": {
         "name": "Courant du Jeu de Barres"
       },

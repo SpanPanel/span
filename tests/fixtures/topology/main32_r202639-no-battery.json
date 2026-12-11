@@ -726,6 +726,11 @@
           "domain": "sensor",
           "original_name": "PV Vendor",
           "unique_id": "span_nt-9874-s7rxt_pv_vendor"
+        },
+        "sensor.span_panel_solar_units": {
+          "domain": "sensor",
+          "original_name": "Units",
+          "unique_id": "span_nt-9874-s7rxt_pv_unit_count"
         }
       },
       "manufacturer": "Enphase Energy",

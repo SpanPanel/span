@@ -1,6 +1,5 @@
 {
   "circuit/connection/backed-up": "whether the circuit stays powered off-grid; no entity reads it, and the shed priority select already shows how the panel treats the circuit",
-  "circuit/connection/count": "no adapter maps it: it counts the physical units aggregated downstream (microinverters, packs), which nothing here models",
   "circuit/connection/fed-by-device-id": "declared and not published on this panel. The library reads it only to find the link status of a battery a circuit names as its feed (connection_status_for), no circuit names one here, and no entity models what feeds a circuit",
   "circuit/connection/fed-by-device-status": "declared and not published on this panel; read only as the link status of a battery a circuit names in fed-by-device-id, and no circuit names one here",
   "circuit/connection/fed-by-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",

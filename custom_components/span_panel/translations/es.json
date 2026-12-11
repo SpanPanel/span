@@ -354,6 +354,9 @@
       "service_rating": {
         "name": "Capacidad del Servicio"
       },
+      "unit_count": {
+        "name": "Unidades"
+      },
       "busbar_current": {
         "name": "Corriente de la Barra"
       },

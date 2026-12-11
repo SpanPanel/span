@@ -1054,6 +1054,20 @@
       "translation_key": "bess_soe_kwh",
       "unit_of_measurement": "kWh"
     },
+    "span_nt-9874-s7rxt_bess_unit_count": {
+      "device": "nt-9874-s7rxt_bess",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_battery_units",
+      "hidden_by": null,
+      "original_name": "Units",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "unit_count",
+      "unit_of_measurement": null
+    },
     "span_nt-9874-s7rxt_bess_vendor": {
       "device": "nt-9874-s7rxt_bess",
       "device_class": null,
@@ -2018,6 +2032,20 @@
       "state": "IQ7PLUS-72-x-US-&",
       "state_class": null,
       "translation_key": "pv_product",
+      "unit_of_measurement": null
+    },
+    "span_nt-9874-s7rxt_pv_unit_count": {
+      "device": "nt-9874-s7rxt_pv",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_units",
+      "hidden_by": null,
+      "original_name": "Units",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "unit_count",
       "unit_of_measurement": null
     },
     "span_nt-9874-s7rxt_pv_vendor": {

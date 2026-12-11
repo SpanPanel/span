@@ -393,12 +393,17 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
         """Return True if HA expects this sensor to have a numeric value.
 
         HA raises ValueError when a sensor with a numeric device_class,
-        state_class, or native_unit_of_measurement reports a string state
-        like STATE_UNKNOWN.  These sensors must use None instead.
+        state_class, native_unit_of_measurement or suggested_display_precision
+        reports a string state like STATE_UNKNOWN.  These sensors must use None
+        instead. The same four facts Core's own rule reads
+        (`sensor.entity._numeric_state_expected`); a count shown without
+        decimals, such as the Units sensors, has only the precision.
         """
         if getattr(self.entity_description, "state_class", None) is not None:
             return True
         if getattr(self.entity_description, "native_unit_of_measurement", None) is not None:
+            return True
+        if getattr(self.entity_description, "suggested_display_precision", None) is not None:
             return True
         dc = getattr(self.entity_description, "device_class", None)
         if dc is not None and dc != SensorDeviceClass.ENUM:

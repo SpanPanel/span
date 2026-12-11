@@ -286,7 +286,7 @@ def test_every_exempt_path_matches_its_annotation() -> None:
 
 
 _EXPECTED_EXEMPT_COUNTS: dict[Producibility, int] = {
-    # The 69, by group:
+    # The 71, by group:
     #   2  `$target` echoes: `circuit.relay_state_target`, `circuit.priority_target`
     #   2  assembled from topology: `circuit.device_type`, `circuit.relative_position`
     #   1  `panel.panel_size`, outside the typed field surface
@@ -313,7 +313,8 @@ _EXPECTED_EXEMPT_COUNTS: dict[Producibility, int] = {
     #   2  answers the library derives: `panel.dominant_power_source`, `panel.grid_islandable`
     #   5  the charger's device card and the circuit that feeds it
     #   1  `battery.connected`, the panel-side link record
-    Producibility.UNMAPPED: 69,
+    #   2  `battery.unit_count`, `pv.unit_count`, the units the naming connection counts
+    Producibility.UNMAPPED: 71,
     # The two reads the adapter maps and validation is kept from, each with its
     # reason beside it in `RESIDUAL_EXEMPT_PATHS`: the controllability gate and
     # the charge-limit ceiling.

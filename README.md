@@ -191,16 +191,19 @@ They read 0 W only when the panel reports 0 W, so an automation or template that
 
 A panel that reports solar gets a **Solar** device holding PV Power, the panel's total solar output, PV Panel Link, and the sensors below.
 
-| Sensor                | Device Class | Unit | Notes                                                                                |
-| --------------------- | ------------ | ---- | ------------------------------------------------------------------------------------ |
-| PV Vendor             | —            | —    | PV inverter vendor (e.g., "Enphase", "Other")                                        |
-| PV Product            | —            | —    | PV inverter product (e.g., "IQ8+")                                                   |
-| PV Nameplate Capacity | —            | W    | DC array size recorded at installation; informational, never a limit. Off by default |
+| Sensor                | Device Class | Unit | Notes                                                                                                    |
+| --------------------- | ------------ | ---- | -------------------------------------------------------------------------------------------------------- |
+| PV Vendor             | —            | —    | PV inverter vendor (e.g., "Enphase", "Other")                                                            |
+| PV Product            | —            | —    | PV inverter product (e.g., "IQ8+")                                                                       |
+| PV Nameplate Capacity | —            | W    | DC array size recorded at installation; informational, never a limit. Off by default                     |
+| Units                 | —            | —    | How many physical units the panel says stand behind the inverter, such as microinverters. Off by default |
 
 - **When it appears:** the panel reports a PV power reading (0 W counts), a solar inverter, or, on panels other than MAIN 32, a circuit marked as a solar feed.
 - **More than one inverter:** each additional inverter gets a **Solar Inverter** device, named after the circuit that feeds it where one does, with its own PV
-  Vendor, PV Product and PV Nameplate Capacity, and PV Panel Link where the panel reports one. The Solar device's sensors describe the first inverter the
-  integration found, or all inverters together when the panel cannot tell them apart, such as behind a Tesla Gateway.
+  Vendor, PV Product and PV Nameplate Capacity, PV Panel Link where the panel reports one, and Units where the panel declares a count. The Solar device's
+  sensors describe the first inverter the integration found, or all inverters together when the panel cannot tell them apart, such as behind a Tesla Gateway.
+- **Units:** created where the connection naming the inverter declares a count, and unknown until the panel publishes one. A Solar device describing several
+  inverters together has none.
 - **Inverter power:** each inverter's power is the power of the circuit that feeds it. An inverter upstream of the panel counts toward PV Power only.
 - **Solar circuits:** a circuit marked as a solar feed reports its Power and Net Energy as generation.
 - **Solar without an inverter**, such as solar DC-coupled into a battery: PV Power still reports it, and PV Vendor, PV Product and PV Nameplate Capacity are
@@ -347,25 +350,29 @@ When a Battery Energy Storage System (BESS) is commissioned, the integration cre
 device uses manufacturer, model, serial number, and software version from battery metadata as device info attributes.
 
 - **More than one battery:** each additional battery gets a **Battery** device of its own, named after the circuit that feeds it where one does, else its model,
-  else a number. It carries that battery's Battery Level, the BESS metadata sensors, Meter Power and Communication State where the battery reports them, and
-  BESS Connected. Battery Power, the panel's own battery flow, stays on the first Battery device. That device's other sensors describe the first battery the
-  integration found, or all batteries together when it found several at once.
+  else a number. It carries that battery's Battery Level, the BESS metadata sensors, Meter Power and Communication State where the battery reports them, Units
+  where the panel declares a count, and BESS Connected. Battery Power, the panel's own battery flow, stays on the first Battery device. That device's other
+  sensors describe the first battery the integration found, or all batteries together when it found several at once.
 
 #### BESS Sensors
 
-| Sensor              | Device Class   | Unit | Notes                                                                           |
-| ------------------- | -------------- | ---- | ------------------------------------------------------------------------------- |
-| Battery Level       | Battery        | %    | State of energy as percentage                                                   |
-| Battery Power       | Power          | W    | Same entity as Power Flow Battery Power, shown on BESS sub-device               |
-| Meter Power         | Power          | W    | The BESS's own meter (**+discharging, −charging**), agreeing with Battery Power |
-| Communication State | —              | —    | The BESS's report of its own link health (diagnostic, disabled by default)      |
-| BESS Vendor         | —              | —    | Battery system vendor (diagnostic)                                              |
-| BESS Model          | —              | —    | Battery system model (diagnostic)                                               |
-| BESS Part Number    | —              | —    | Battery system part number (diagnostic, **off by default**)                     |
-| BESS Serial Number  | —              | —    | Battery system serial number (diagnostic)                                       |
-| BESS Firmware       | —              | —    | Battery system firmware (diagnostic)                                            |
-| Nameplate Capacity  | Energy Storage | kWh  | Rated battery capacity (diagnostic, **off by default**)                         |
-| Stored Energy       | Energy Storage | kWh  | Current stored energy (diagnostic)                                              |
+| Sensor              | Device Class   | Unit | Notes                                                                                                                     |
+| ------------------- | -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
+| Battery Level       | Battery        | %    | State of energy as percentage                                                                                             |
+| Battery Power       | Power          | W    | Same entity as Power Flow Battery Power, shown on BESS sub-device                                                         |
+| Meter Power         | Power          | W    | The BESS's own meter (**+discharging, −charging**), agreeing with Battery Power                                           |
+| Communication State | —              | —    | The BESS's report of its own link health (diagnostic, disabled by default)                                                |
+| BESS Vendor         | —              | —    | Battery system vendor (diagnostic)                                                                                        |
+| BESS Model          | —              | —    | Battery system model (diagnostic)                                                                                         |
+| BESS Part Number    | —              | —    | Battery system part number (diagnostic, **off by default**)                                                               |
+| BESS Serial Number  | —              | —    | Battery system serial number (diagnostic)                                                                                 |
+| BESS Firmware       | —              | —    | Battery system firmware (diagnostic)                                                                                      |
+| Nameplate Capacity  | Energy Storage | kWh  | Rated battery capacity (diagnostic, **off by default**)                                                                   |
+| Units               | —              | —    | How many physical units the panel says stand behind the battery, such as battery modules (diagnostic, **off by default**) |
+| Stored Energy       | Energy Storage | kWh  | Current stored energy (diagnostic)                                                                                        |
+
+Units is created where the connection naming the battery declares a count, and reads unknown until the panel publishes one. A Battery device describing several
+batteries together has none.
 
 #### BESS Binary Sensors
 

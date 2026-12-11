@@ -47,7 +47,7 @@ from span_panel_api import SpanPVSnapshot
 from .const import DOMAIN, PV_PANEL_LINK_KEY
 from .entity_resolver import entity_id_in_entry
 from .id_builder import build_binary_sensor_unique_id, build_pv_inverter_unique_id
-from .sensor_definitions import PV_METADATA_SENSORS
+from .sensor_definitions import PV_METADATA_SENSORS, PV_UNIT_COUNT_SENSOR
 from .solar_sources import SolarSource, solar_sources
 
 if TYPE_CHECKING:
@@ -65,7 +65,22 @@ _CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
     *(("sensor", description.key) for description in PV_METADATA_SENSORS),
     ("binary_sensor", PV_PANEL_LINK_KEY),
 )
-"""`(domain, description key)` of the entities an inverter's own card carries."""
+"""`(domain, description key)` of the entities every inverter's own card carries, its link where reported.
+
+What decides that an inverter already holds a card (`keys_holding_cards`).
+"""
+
+_COUNTED_CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
+    *_CARD_ENTITIES,
+    ("sensor", PV_UNIT_COUNT_SENSOR.key),
+)
+"""`_CARD_ENTITIES` and the Units sensor, which a card carries only where its inverter's count is declared.
+
+Every entity an inverter's own card can carry, so the device-id migration
+re-keys them all (`inverter_card_unique_ids`). A Units sensor never exists
+without the card's metadata sensors beside it, so it adds nothing to what
+decides a held card, and stays out of it.
+"""
 
 
 type PvBindingMode = Literal["inverter", "unbound", "undecided"]
@@ -281,13 +296,19 @@ def inverter_card_unique_ids(serial: str, key: str) -> dict[tuple[str, str], str
 
     Built with `build_pv_inverter_unique_id`, as `SpanPVInverterSensor` and
     `SpanPVInverterBinarySensor` build theirs, over the closed set those two
-    are built from (`_CARD_ENTITIES`). Where `key` is the circuit that feeds
-    the inverter, the device-id migration asks this for the circuit's old id
-    and its new one and pairs the answers key by key.
+    are built from (`_COUNTED_CARD_ENTITIES`). Where `key` is the circuit that
+    feeds the inverter, the device-id migration asks this for the circuit's
+    old id and its new one and pairs the answers key by key.
     """
+    return _unique_ids(serial, key, _COUNTED_CARD_ENTITIES)
+
+
+def _unique_ids(
+    serial: str, key: str, entities: Iterable[tuple[str, str]]
+) -> dict[tuple[str, str], str]:
     return {
         (domain, description_key): build_pv_inverter_unique_id(serial, key, description_key)
-        for domain, description_key in _CARD_ENTITIES
+        for domain, description_key in entities
     }
 
 
@@ -296,15 +317,15 @@ def keys_holding_cards(
 ) -> frozenset[str]:
     """Return the inverter keys among `keys` that already have an entity on a card of their own, in this entry.
 
-    Read by `inverter_card_unique_ids`; scoped to `entry_id` like every
-    registry lookup here.
+    Read by the unique ids of `_CARD_ENTITIES`, which every such card
+    carries; scoped to `entry_id` like every registry lookup here.
     """
 
     def holds(key: str) -> bool:
         return any(
             _registered_in(registry, entry_id, domain, unique_id)
-            for (domain, _description_key), unique_id in inverter_card_unique_ids(
-                serial, key
+            for (domain, _description_key), unique_id in _unique_ids(
+                serial, key, _CARD_ENTITIES
             ).items()
         )
 

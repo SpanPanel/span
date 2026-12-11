@@ -55,6 +55,7 @@ from custom_components.span_panel.id_builder import (
 from custom_components.span_panel.sensor_definitions import (
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
+    BESS_UNIT_COUNT_SENSOR,
 )
 from custom_components.span_panel.util import (
     SUB_DEVICE_BESS,
@@ -582,7 +583,11 @@ def _battery_card_ids(serial: str) -> set[str]:
     return {
         *(
             build_bess_unique_id(serial, description.key)
-            for description in (*BESS_METADATA_SENSORS, *BESS_TELEMETRY_SENSORS)
+            for description in (
+                *BESS_METADATA_SENSORS,
+                *BESS_TELEMETRY_SENSORS,
+                BESS_UNIT_COUNT_SENSOR,
+            )
         ),
         build_binary_sensor_unique_id(serial, BESS_CONNECTED_KEY),
     }
@@ -622,9 +627,13 @@ async def test_no_own_card_id_can_be_a_battery_card_id(
 async def test_the_migration_builds_every_id_an_own_card_carries(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """`own_card_unique_ids` is the closed set the platforms build an own card from, telemetry included."""
+    """`own_card_unique_ids` is the closed set the platforms build an own card from, telemetry and units included.
+
+    The second battery is fed by a circuit, whose connection declares a count,
+    so its card carries the Units sensor as well.
+    """
     one = one_battery()
-    two = two_batteries(one)
+    two, _circuit_id = fed_by_a_circuit(two_batteries(one), second_device(one))
     panel = panels(one)
     await panel.set_up(one)
     await panel.restart_on(two)

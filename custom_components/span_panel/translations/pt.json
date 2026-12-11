@@ -354,6 +354,9 @@
       "service_rating": {
         "name": "Classificação do Serviço"
       },
+      "unit_count": {
+        "name": "Unidades"
+      },
       "busbar_current": {
         "name": "Corrente do Barramento"
       },
