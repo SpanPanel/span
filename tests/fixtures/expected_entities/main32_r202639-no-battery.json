@@ -1834,20 +1834,6 @@
       "translation_key": "pv_product",
       "unit_of_measurement": null
     },
-    "span_nt-9874-s7rxt_pv_unit_count": {
-      "device": "nt-9874-s7rxt_pv",
-      "device_class": null,
-      "disabled_by": "integration",
-      "entity_category": "diagnostic",
-      "entity_id": "sensor.span_panel_solar_units",
-      "hidden_by": null,
-      "original_name": "Units",
-      "platform": "sensor",
-      "state": null,
-      "state_class": null,
-      "translation_key": "unit_count",
-      "unit_of_measurement": null
-    },
     "span_nt-9874-s7rxt_pv_vendor": {
       "device": "nt-9874-s7rxt_pv",
       "device_class": null,

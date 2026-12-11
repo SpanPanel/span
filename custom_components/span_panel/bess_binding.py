@@ -70,7 +70,6 @@ from .sensor_definitions import (
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
-    BESS_UNIT_COUNT_SENSOR,
 )
 from .util import EMPTY_BATTERY, bess_device_identifier, bess_unit_device_info
 
@@ -88,10 +87,9 @@ _CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
     ("sensor", BESS_UNIT_BATTERY_SENSOR.key),
     *(("sensor", description.key) for description in BESS_METADATA_SENSORS),
     *(("sensor", description.key) for description in BESS_TELEMETRY_SENSORS),
-    ("sensor", BESS_UNIT_COUNT_SENSOR.key),
     ("binary_sensor", BESS_CONNECTED_KEY),
 )
-"""`(domain, description key)` of every entity a battery's own card can carry, its telemetry and units included."""
+"""`(domain, description key)` of every entity a battery's own card can carry, its telemetry included."""
 
 
 type BessBindingMode = Literal["battery", "unbound", "undecided"]

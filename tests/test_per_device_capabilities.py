@@ -1,14 +1,14 @@
-"""A battery's telemetry and a battery's or an inverter's units appear when that device reports them.
+"""A battery's telemetry appears when that battery reports it.
 
 The telemetry sensors of a battery card are created where the battery reads
-them at setup, and a Units sensor where the connection naming the battery or
-inverter declares a count. Both can change with values alone: a battery's
-`meter` and `status` readings arriving, or a connection that already declares
-`count` starting to name the device (`connection/fed-by-device-id` is a
-value). Values move no structure fingerprint, so the capability set carries
-one token per device for each, digested from its device id
-(`helpers.per_device_capability_tokens`). A token that is new asks for a
-reload, and the setup after it builds what the device now reports.
+them at setup, and that can change with values alone: a battery's `meter` and
+`status` readings arriving. Values move no structure fingerprint, so the
+capability set carries one token per battery that reports, digested from its
+device id (`helpers.per_device_capability_tokens`). A token that is new asks
+for a reload, and the setup after it builds what the battery now reports.
+
+A unit count is not one of them: it is an attribute of the nameplate sensors,
+which follows the count in place (`test_nameplate_unit_count`).
 
 The baseline is per setup, so a token a device already had at setup reloads
 nothing, on a fresh install, a restart or an upgrade.
@@ -27,11 +27,10 @@ from typing import Final
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
-from span_panel_api import SpanBatterySnapshot, SpanPVSnapshot
+from span_panel_api import SpanBatterySnapshot
 
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.helpers import (
-    declares_unit_count,
     detect_capabilities,
     identity_digest,
     per_device_capability_tokens,
@@ -50,17 +49,10 @@ from .replayed_panel import Panel, replayed_panels
 from .test_bess_binding import SECOND_SERIAL, second_device, two_batteries
 
 TREE: Final = "main32_r202639"
-"""A battery fed through the upstream lugs, whose connection declares a count, publishing telemetry."""
+"""A battery fed through the upstream lugs, publishing telemetry."""
 
 TELEMETRY: Final = ("meter/active-power", "status/communication-state")
 """The battery readings `battery_has_telemetry` reads, as the capture publishes them."""
-
-NAMING: Final = (
-    "connection/fed-by-device-id",
-    "connection/fed-by-device-status",
-    "connection/fed-by-device-type",
-)
-"""The values by which the upstream lugs name the battery they are fed by."""
 
 
 @pytest.fixture(autouse=True)
@@ -83,17 +75,6 @@ def full() -> RetainedTree:
 def battery(tree: RetainedTree) -> str:
     """Return the captured battery's device id."""
     return devices_of_type(tree, BESS_TYPE)[0]
-
-
-def naming_connection(tree: RetainedTree) -> str:
-    """Return the device whose connection names the captured battery: the upstream lugs."""
-    named_by = [
-        device_id
-        for device_id, topics in tree.items()
-        if topics.get("connection/fed-by-device-id") == battery(tree)
-    ]
-    assert len(named_by) == 1, named_by
-    return named_by[0]
 
 
 def silent(tree: RetainedTree, device_id: str) -> RetainedTree:
@@ -124,11 +105,13 @@ def state_of(hass: HomeAssistant, entity_id: str) -> str:
 # ---------------------------------------------------------------------------
 
 
-def test_each_device_reporting_telemetry_or_declaring_units_has_a_token_of_its_own() -> None:
-    """One token per battery with telemetry, one per battery or inverter whose connection declares a count.
+def test_each_battery_reporting_telemetry_has_a_token_of_its_own() -> None:
+    """One token per battery with telemetry, and none for a unit count.
 
     Digested from the device id, as every capability token naming a device
-    is, so the INFO line that lists new capabilities names no serial.
+    is, so the INFO line that lists new capabilities names no serial. The
+    first battery's connection declares a count, and the inverter's, and
+    neither has a token for it.
     """
     tree = full()
     replayed = snapshot_of(two_batteries(tree))
@@ -137,44 +120,28 @@ def test_each_device_reporting_telemetry_or_declaring_units_has_a_token_of_its_o
     (inverter,) = replayed.pv_inverters.values()
     assert first.device_id is not None and second.device_id is not None
     assert inverter.device_id is not None
-    assert declares_unit_count(first) and declares_unit_count(inverter)
-    assert not declares_unit_count(second), "no connection names the second battery"
+    assert first.unit_count_declared is True and inverter.unit_count_declared is True
 
     tokens = per_device_capability_tokens(replayed)
 
     assert tokens == {
         f"bess_telemetry:{identity_digest(first.device_id)}",
         f"bess_telemetry:{identity_digest(second.device_id)}",
-        f"unit_count:{identity_digest(first.device_id)}",
-        f"unit_count:{identity_digest(inverter.device_id)}",
     }
     assert tokens <= detect_capabilities(replayed)
     assert "bess_telemetry" in detect_capabilities(replayed), "the panel-wide token stays"
+    assert not any(token.startswith("unit_count") for token in detect_capabilities(replayed))
     for device_id in (first.device_id, second.device_id, inverter.device_id):
         assert not any(device_id in token for token in detect_capabilities(replayed))
 
 
-def test_a_device_with_no_device_id_has_no_token() -> None:
-    """The flat schema's battery and a record describing several together carry no device id, and no token."""
+def test_a_battery_with_no_device_id_has_no_token() -> None:
+    """The flat schema's battery carries no device id, and no token; its telemetry is the panel-wide flag's."""
     base = snapshot_of(full())
-    flat = replace(
-        base,
-        batteries={},
-        battery=SpanBatterySnapshot(power_w=1.0, unit_count_declared=True),
-        pv_inverters={"k": SpanPVSnapshot(unit_count_declared=True)},
-    )
+    flat = replace(base, batteries={}, battery=SpanBatterySnapshot(power_w=1.0))
 
     assert per_device_capability_tokens(flat) == frozenset()
     assert "bess_telemetry" in detect_capabilities(flat)
-
-
-def test_only_a_declared_count_declares_units() -> None:
-    """`True` alone: `False` is no count readable, and `None` no connection naming the device."""
-    assert declares_unit_count(SpanBatterySnapshot(unit_count_declared=True))
-    assert not declares_unit_count(SpanBatterySnapshot(unit_count_declared=False))
-    assert not declares_unit_count(SpanBatterySnapshot())
-    assert declares_unit_count(SpanPVSnapshot(unit_count_declared=True))
-    assert not declares_unit_count(SpanPVSnapshot())
 
 
 # ---------------------------------------------------------------------------
@@ -230,27 +197,6 @@ async def test_a_bound_battery_reporting_telemetry_beside_one_that_does_gains_it
     entity_id = registered_sensor(hass, meter_power)
     assert entity_id is not None
     assert state_of(hass, entity_id) == "0.0"
-
-
-async def test_a_connection_that_starts_naming_the_battery_gains_its_units(
-    hass: HomeAssistant, panels: Callable[..., Panel]
-) -> None:
-    """The lugs declare a count from the start and name the battery later, by value: one reload, and the Units sensor.
-
-    Naming is a value, so the structure fingerprint stays as it was.
-    """
-    tree = full()
-    unnamed = without_topics(tree, naming_connection(tree), *NAMING)
-    assert snapshot_of(unnamed).structure_fingerprint == snapshot_of(tree).structure_fingerprint
-    assert not declares_unit_count(snapshot_of(unnamed).battery)
-    panel = await installed(panels, unnamed)
-    units = build_bess_unique_id(panel.serial, "unit_count")
-    assert registered_sensor(hass, units) is None
-
-    await panel.push(tree)
-
-    assert len(panel.clients) == 3
-    assert registered_sensor(hass, units) is not None
 
 
 async def test_devices_reporting_at_setup_reload_nothing(

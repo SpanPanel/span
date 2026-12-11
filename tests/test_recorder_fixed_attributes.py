@@ -37,10 +37,14 @@ from custom_components.span_panel.sensor_circuit import (
     SpanCircuitPowerSensor,
 )
 from custom_components.span_panel.sensor_panel import (
+    SpanBessMetadataSensor,
+    SpanBessUnitSensor,
     SpanPanelCurrentPowerSensor,
     SpanPanelFeedthroughPowerSensor,
     SpanPanelPanelStatus,
     SpanPanelStatus,
+    SpanPVInverterSensor,
+    SpanPVMetadataSensor,
 )
 
 from .captures_replay import RetainedTree, capture, devices_of_type, with_connection_point
@@ -95,6 +99,14 @@ FIXED_BY_CLASS: Final[Mapping[type[Entity], frozenset[str]]] = {
 }
 """The classes given exclusions here, each with the attributes it keeps out of the recorder."""
 
+UNIT_COUNT_CLASSES: Final = (
+    SpanBessMetadataSensor,
+    SpanBessUnitSensor,
+    SpanPVMetadataSensor,
+    SpanPVInverterSensor,
+)
+"""The classes rendering the nameplate sensors, which keep `unit_count` out (`test_nameplate_unit_count`)."""
+
 
 @pytest.fixture(autouse=True)
 def expected_lingering_timers() -> bool:
@@ -148,6 +160,8 @@ def _expected_unrecorded(entity: Entity) -> frozenset[str]:
     expected = type(entity)._entity_component_unrecorded_attributes
     if isinstance(entity, SpanEnergySensorBase):
         expected |= ENERGY_UNRECORDED
+    if isinstance(entity, UNIT_COUNT_CLASSES):
+        expected |= {"unit_count"}
     return expected | FIXED_BY_CLASS.get(type(entity), frozenset())
 
 

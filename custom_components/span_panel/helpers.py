@@ -71,7 +71,6 @@ __all__ = [
     "PANEL_SUFFIX_MAPPING",
     "CircuitFacts",
     "adopted_capability_tokens",
-    "declares_unit_count",
     "build_bess_unique_id",
     "build_bess_unit_unique_id",
     "build_mid_unique_id",
@@ -815,20 +814,6 @@ def battery_has_telemetry(battery: SpanBatterySnapshot) -> bool:
     return battery.power_w is not None or battery.communication_state is not None
 
 
-def declares_unit_count(device: SpanBatterySnapshot | SpanPVSnapshot) -> bool:
-    """Whether the one connection naming this battery or inverter declares how many units stand behind it.
-
-    The gate of every Units sensor, on the battery card, a battery's own card,
-    the Solar card and an inverter's card, and of the token that reloads when
-    it opens. The declaration decides, never the value: a count declared and
-    not yet published is `True`, and its sensor reads unknown. `False` (no
-    count, or several connections naming the device) and `None` (no
-    connection naming it, or a record describing several devices together)
-    create nothing.
-    """
-    return device.unit_count_declared is True
-
-
 def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
     """Detect whether the panel runs a Power Control System.
 
@@ -967,39 +952,28 @@ def pv_inverter_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]
 
 
 def per_device_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]:
-    """One token per battery that publishes telemetry, and one per battery or inverter whose connection declares a count.
+    """One token per battery that publishes telemetry.
 
     The sensors these open are created from values at setup: a battery's
-    telemetry where it reads `meter` or `status` (`battery_has_telemetry`),
-    and a Units sensor where the connection naming the device declares a
-    count (`declares_unit_count`), which needs the connection to name it, a
-    value too. Values move no structure fingerprint, so a battery whose
-    readings arrive after the setup that built its card, or a connection that
-    starts naming a device, would otherwise reach the user only at a restart.
+    telemetry where it reads `meter` or `status` (`battery_has_telemetry`).
+    Values move no structure fingerprint, so a battery whose readings arrive
+    after the setup that built its card would otherwise reach the user only
+    at a restart.
 
     Per device, not one flag for the panel: with one battery already
     reporting, a second that starts to would leave `bess_telemetry` as it was.
     Keyed by the device id, the identity the battery card and its own cards
     follow a battery by, and digested because a device id can embed a serial;
-    see `identity_digest`. A record without one -- the flat schema, or a
-    record describing several devices together -- has no token, and its
-    telemetry is `bess_telemetry`'s. A device id that changes is a new token,
-    so a renumbered device costs one reload.
+    see `identity_digest`. A battery without one -- the flat schema's, or a
+    `battery` describing several together -- has no token, and its telemetry
+    is `bess_telemetry`'s. A device id that changes is a new token, so a
+    renumbered battery costs one reload.
     """
-    tokens: set[str] = set()
-    for battery in snapshot.batteries.values():
-        if battery.device_id is None:
-            continue
-        if battery_has_telemetry(battery):
-            tokens.add(f"bess_telemetry:{identity_digest(battery.device_id)}")
-        if declares_unit_count(battery):
-            tokens.add(f"unit_count:{identity_digest(battery.device_id)}")
-    tokens.update(
-        f"unit_count:{identity_digest(inverter.device_id)}"
-        for inverter in snapshot.pv_inverters.values()
-        if inverter.device_id is not None and declares_unit_count(inverter)
+    return frozenset(
+        f"bess_telemetry:{identity_digest(battery.device_id)}"
+        for battery in snapshot.batteries.values()
+        if battery.device_id is not None and battery_has_telemetry(battery)
     )
-    return frozenset(tokens)
 
 
 def detect_capabilities(snapshot: SpanPanelSnapshot) -> frozenset[str]:

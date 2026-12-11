@@ -1122,11 +1122,6 @@
           "original_name": "State of Energy",
           "unique_id": "span_MASKED-PANEL_bess_soe_kwh"
         },
-        "sensor.span_panel_battery_units": {
-          "domain": "sensor",
-          "original_name": "Units",
-          "unique_id": "span_MASKED-PANEL_bess_unit_count"
-        },
         "sensor.span_panel_battery_vendor": {
           "domain": "sensor",
           "original_name": "Vendor",

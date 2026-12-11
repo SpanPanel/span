@@ -26,6 +26,7 @@ from .helpers import (
 )
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import (
+    UNIT_COUNT_ATTRIBUTE,
     SpanBessMetadataSensorEntityDescription,
     SpanMidSensorEntityDescription,
     SpanPanelBatterySensorEntityDescription,
@@ -53,6 +54,12 @@ if TYPE_CHECKING:
 _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"fed_by_device_type"})
 _FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"feeds_role"})
 _SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"data_model_version"})
+
+# The nameplate sensors' unit count changes only when units are added or removed,
+# so it is kept out of the recorder as the fixed keys above are, and stays on the
+# live entity for the UI and automations. On the four classes that render the
+# battery and PV metadata; only a nameplate sensor publishes it.
+_UNIT_COUNT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({UNIT_COUNT_ATTRIBUTE})
 
 
 def _grid_forming_device_name(snapshot: SpanPanelSnapshot) -> str | None:
@@ -701,7 +708,15 @@ class SpanBessMetadataSensor(
 
     It reads the battery `bess_binding` binds the card to, or the batteries
     together, so a second battery published beside it changes nothing it shows.
+    The Nameplate Capacity it renders carries that battery's unit count
+    (`unit_count_attributes`); a card reading the batteries together has none.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -716,6 +731,9 @@ class SpanBessMetadataSensor(
         self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -731,6 +749,11 @@ class SpanBessMetadataSensor(
         """Get the data source for the BESS metadata sensor: the bound battery, or the batteries together."""
         return self._identity.source(snapshot)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
+
 
 class SpanBessUnitSensor(
     SpanSensorBase[SpanBessMetadataSensorEntityDescription, SpanBatterySnapshot]
@@ -744,8 +767,15 @@ class SpanBessUnitSensor(
     through `OwnBatteryCard.read`, so a key that moves in the running session
     does not blank it, and a battery that leaves reads as `EMPTY_BATTERY`. The
     next setup re-keys the card and this entity's unique id to the battery's
-    new key, keeping its entity id (`bess_binding.own_card_moves`).
+    new key, keeping its entity id (`bess_binding.own_card_moves`). Its
+    Nameplate Capacity carries the battery's unit count, as the battery card's does.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -759,6 +789,9 @@ class SpanBessUnitSensor(
         self._card = card
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = card.device_info
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -773,6 +806,11 @@ class SpanBessUnitSensor(
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Get this battery's snapshot."""
         return self._card.read(snapshot)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
 
 
 class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapshot]):
@@ -831,8 +869,16 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     `test_pv_device.py`.
 
     It reads the inverter `pv_binding` binds the Solar card to, or the
-    inverters together. Every other inverter gets `SpanPVInverterSensor`.
+    inverters together. Every other inverter gets `SpanPVInverterSensor`. The
+    PV Nameplate Capacity carries that inverter's unit count
+    (`unit_count_attributes`); a card reading the inverters together has none.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -847,6 +893,9 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -862,6 +911,11 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         """Get the data source for the PV metadata sensor."""
         return self._identity.source(snapshot)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the PV Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
+
 
 class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription, SpanPVSnapshot]):
     """One inverter's metadata sensor, for an inverter the Solar card does not read.
@@ -870,8 +924,15 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     descriptions and shaped like `SpanEvseSensor`: the unique id carries the
     inverter's `pv_inverters` key, and the entity sits on that inverter's card.
     An inverter that leaves the snapshot reads as `EMPTY_PV`, as a departed
-    charger reads as `EMPTY_EVSE`.
+    charger reads as `EMPTY_EVSE`. Its PV Nameplate Capacity carries the
+    inverter's unit count, as the Solar card's does.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -886,6 +947,9 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         self._inverter_key = inverter_key
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -900,3 +964,8 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPVSnapshot:
         """Get this inverter's snapshot."""
         return snapshot.pv_inverters.get(self._inverter_key, EMPTY_PV)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the PV Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None

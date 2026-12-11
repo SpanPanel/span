@@ -269,20 +269,6 @@
       "translation_key": "bess_soe_kwh",
       "unit_of_measurement": "kWh"
     },
-    "span_MASKED-PANEL_bess_unit_count": {
-      "device": "MASKED-PANEL_bess",
-      "device_class": null,
-      "disabled_by": "integration",
-      "entity_category": "diagnostic",
-      "entity_id": "sensor.span_panel_battery_units",
-      "hidden_by": null,
-      "original_name": "Units",
-      "platform": "sensor",
-      "state": null,
-      "state_class": null,
-      "translation_key": "unit_count",
-      "unit_of_measurement": null
-    },
     "span_MASKED-PANEL_bess_vendor": {
       "device": "MASKED-PANEL_bess",
       "device_class": null,

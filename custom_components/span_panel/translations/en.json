@@ -354,9 +354,6 @@
       "service_rating": {
         "name": "Service Rating"
       },
-      "unit_count": {
-        "name": "Units"
-      },
       "busbar_current": {
         "name": "Busbar Current"
       },

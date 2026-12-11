@@ -61,7 +61,6 @@ from .test_bess_binding import (
     two_batteries,
     without_serial,
 )
-from .test_unit_count_sensors import without_count_declarations
 
 TREE: Final = "main32_r202639"
 """A panel with a battery, its islanding device, an inverter and sixteen circuits."""
@@ -461,30 +460,6 @@ async def test_a_second_battery_added_after_setup_gets_its_own_device(
     assert len(panel.clients) == 3
     assert own_card_id(hass, panel, SECOND_SERIAL)
     assert legacy_card(hass, panel) == card
-
-
-async def test_a_unit_count_declared_after_setup_gets_its_units_sensor(
-    hass: HomeAssistant, panels: Callable[..., Panel]
-) -> None:
-    """A connection that starts declaring `count` changes a declaration and the named devices' own tokens; one reload.
-
-    The battery's and the inverter's: each connection naming one declares a count.
-    """
-    tree = full()
-    undeclared = without_count_declarations(tree)
-    gained = detect_capabilities(snapshot_of(tree)) - detect_capabilities(snapshot_of(undeclared))
-    assert gained == device_tokens(tree) - device_tokens(undeclared)
-    assert {token.partition(":")[0] for token in gained} == {"unit_count"}
-    assert len(gained) == 2
-    assert fingerprint(undeclared) != fingerprint(tree)
-    panel = await installed(panels, undeclared)
-    units = build_bess_unique_id(panel.serial, "unit_count")
-    assert registered_sensor(hass, units) is None
-
-    await panel.push(tree)
-
-    assert len(panel.clients) == 3
-    assert registered_sensor(hass, units) is not None
 
 
 async def test_a_battery_declaring_its_serial_after_setup_keeps_its_card_under_it_at_once(

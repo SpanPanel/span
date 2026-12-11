@@ -24,7 +24,6 @@ from .energy_orientation import EnergyRole
 from .extension import create_extension_sensors
 from .helpers import (
     battery_has_telemetry,
-    declares_unit_count,
     has_bess,
     has_evse,
     has_mid,
@@ -44,7 +43,6 @@ from .sensor_definitions import (
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
-    BESS_UNIT_COUNT_SENSOR,
     CURRENT_POWER_SENSOR,
     DECLARED_PANEL_READINGS,
     DOWNSTREAM_L1_CURRENT_SENSOR,
@@ -61,7 +59,6 @@ from .sensor_definitions import (
     PCS_SENSORS,
     PV_METADATA_SENSORS,
     PV_POWER_SENSOR,
-    PV_UNIT_COUNT_SENSOR,
     SHED_FORECAST_SENSORS,
     SITE_POWER_SENSOR,
     STATUS_SENSORS,
@@ -488,17 +485,6 @@ def create_battery_sensors(
             if desc.value_fn(battery) is not None
         )
 
-    # How many units stand behind the battery, where the connection naming it
-    # declares a count: the declaration decides, never the value. A connection
-    # that declares one later, or starts naming the battery, reloads through
-    # the battery's own capability token.
-    if declares_unit_count(battery):
-        entities.append(
-            SpanBessMetadataSensor(
-                coordinator, BESS_UNIT_COUNT_SENSOR, snapshot, bess_info, identity
-            )
-        )
-
     return entities
 
 
@@ -508,9 +494,9 @@ def create_battery_unit_sensors(
     """Create the sensors of every battery the battery card does not read, each on its own card.
 
     The battery card's sensors, read from that battery: state of charge, the
-    metadata, the telemetry the battery publishes and its units where they are
-    declared, gated as the battery card gates its own. Not the panel's battery
-    power flow, which is a site figure and stays on the battery card alone.
+    metadata, and the telemetry the battery publishes, gated as the battery
+    card gates its own. Not the panel's battery power flow, which is a site
+    figure and stays on the battery card alone.
     """
     entities: list[SpanBessUnitSensor] = []
     for card in own_battery_cards(
@@ -525,8 +511,6 @@ def create_battery_unit_sensors(
             descriptions.extend(
                 desc for desc in BESS_TELEMETRY_SENSORS if desc.value_fn(card.battery) is not None
             )
-        if declares_unit_count(card.battery):
-            descriptions.append(BESS_UNIT_COUNT_SENSOR)
         entities.extend(
             SpanBessUnitSensor(coordinator, description, snapshot, card)
             for description in descriptions
@@ -556,10 +540,7 @@ def _build_pv_device_info(
 def create_pv_inverter_sensors(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> list[SpanPVInverterSensor]:
-    """Create a card and metadata sensors for every inverter the Solar card does not read (see `pv_binding`).
-
-    Its units too, where the connection naming the inverter declares a count.
-    """
+    """Create a card and metadata sensors for every inverter the Solar card does not read (see `pv_binding`)."""
     use_circuit_numbers = coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
     suffixes = resolve_pv_display_suffixes(snapshot, use_circuit_numbers)
     identity = coordinator.config_entry.runtime_data.pv_binding
@@ -575,12 +556,9 @@ def create_pv_inverter_sensors(
             suffixes[key],
             panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
         )
-        descriptions = [*PV_METADATA_SENSORS]
-        if declares_unit_count(inverter):
-            descriptions.append(PV_UNIT_COUNT_SENSOR)
         entities.extend(
             SpanPVInverterSensor(coordinator, description, snapshot, key, info)
-            for description in descriptions
+            for description in PV_METADATA_SENSORS
         )
     return entities
 
@@ -592,8 +570,7 @@ def create_power_flow_sensors(
 
     PV Power — only when PV is commissioned.
     Site Power — only when the power-flows node is publishing.
-    PV metadata sensors — only when PV is commissioned, and the units of the
-    inverter the Solar card reads where the connection naming it declares a count.
+    PV metadata sensors — only when PV is commissioned.
 
     The Solar card carries PV Power, the panel's total, and the PV metadata
     sensors, which read through `pv_binding`. Every other inverter's metadata is
@@ -629,10 +606,6 @@ def create_power_flow_sensors(
             SpanPVMetadataSensor(coordinator, desc, snapshot, pv_info, identity)
             for desc in PV_METADATA_SENSORS
         )
-        if declares_unit_count(identity.source(snapshot)):
-            entities.append(
-                SpanPVMetadataSensor(coordinator, PV_UNIT_COUNT_SENSOR, snapshot, pv_info, identity)
-            )
 
     if has_power_flows(snapshot):
         entities.append(SpanPanelPowerSensor(coordinator, GRID_POWER_FLOW_SENSOR, snapshot))

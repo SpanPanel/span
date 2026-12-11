@@ -354,9 +354,6 @@
       "service_rating": {
         "name": "引込定格"
       },
-      "unit_count": {
-        "name": "台数"
-      },
       "busbar_current": {
         "name": "母線電流"
       },

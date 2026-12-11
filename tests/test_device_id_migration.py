@@ -2105,16 +2105,16 @@ async def test_an_inverter_a_circuit_feeds_follows_its_circuit(
     devices = dr.async_get(panel.hass)
     card = devices.async_get_device_by_identifier((DOMAIN, f"{panel.serial}_pv_{carded}"), entry_id)
     assert card is not None
-    # Disabled rows included: the card's Units sensor is off by default, and
-    # its circuit declares a count, so it is registered and must follow too.
+    # Disabled rows included: the card's PV Nameplate Capacity is off by
+    # default, and it is registered and must follow too.
     card_rows = {
         row.id: row.entity_id
         for row in er.async_entries_for_device(er.async_get(panel.hass), card.id, True)
     }
-    units = er.async_get(panel.hass).async_get_entity_id(
-        "sensor", DOMAIN, build_pv_inverter_unique_id(panel.serial, carded, "pv_unit_count")
+    nameplate = er.async_get(panel.hass).async_get_entity_id(
+        "sensor", DOMAIN, build_pv_inverter_unique_id(panel.serial, carded, "pv_nameplate_capacity")
     )
-    assert units is not None and units in card_rows.values()
+    assert nameplate is not None and nameplate in card_rows.values()
     await panel.call("set_subdevice_graph_horizon", subdevice_id=card.id, horizon="1M")
 
     await panel.restart_on(after_tree)
@@ -2548,9 +2548,9 @@ async def test_a_battery_a_circuit_feeds_follows_its_circuit(
     }
     vendor = f"span_{panel.serial}_adopted_bess_{carded}/{node}/{prop}"
     assert entities.async_get_entity_id("sensor", DOMAIN, vendor) in card_rows.values()
-    # Its feeding circuit declares a count, so the card carries Units, off by default.
-    units = build_bess_unit_unique_id(panel.serial, carded, "unit_count")
-    assert entities.async_get_entity_id("sensor", DOMAIN, units) in card_rows.values()
+    # Disabled rows included: the card's Nameplate Capacity is off by default.
+    nameplate = build_bess_unit_unique_id(panel.serial, carded, "nameplate_capacity")
+    assert entities.async_get_entity_id("sensor", DOMAIN, nameplate) in card_rows.values()
 
     await panel.restart_on(after_two)
 

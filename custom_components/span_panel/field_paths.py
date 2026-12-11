@@ -366,11 +366,13 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # charger, and those do have a row, so they are plain declarations
         # rather than entries here.
         "battery.connected": Producibility.UNMAPPED,
-        # The Units sensors' source fields, on the battery and the solar cards
-        # (`BESS_UNIT_COUNT_SENSOR`, `PV_UNIT_COUNT_SENSOR`). The library reads
-        # the `connection/count` of the circuit or lugs that names the unit onto
-        # the unit's record and maps no row for it: a qualifier of the unit, not
-        # a reading of the connection. Hence `NO_SOURCE_FIELD`.
+        # The `unit_count` attribute of the battery and PV Nameplate Capacity
+        # sensors, on the battery and the solar cards
+        # (`sensor_panel._unit_count_attributes`). The library reads the
+        # `connection/count` of the circuit or lugs that names the unit onto the
+        # unit's record and maps no row for it: a qualifier of the unit, not a
+        # reading of the connection. Hence an entry here rather than a residual
+        # declaration.
         "battery.unit_count": Producibility.UNMAPPED,
         "pv.unit_count": Producibility.UNMAPPED,
         # Whether a circuit's relay can be commanded, from

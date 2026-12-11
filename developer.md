@@ -614,11 +614,11 @@ vendor device, an extension property or any other device that appears an hour af
 - **Capabilities.** `detect_capabilities` carries one token per adopted device id and one per extension subject/path alongside the named flags, and
   `_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. It sees presence that only values show, which no declaration
   changes. One token each rather than one hash of the set, so the check can tell a growing set from a shrinking one: a hash of a shrinking set is as "new" as a
-  hash of a growing one. The same holds per device for what a battery or an inverter reports (`per_device_capability_tokens`): one token per battery that
-  publishes telemetry and one per battery or inverter whose connection declares a count, keyed by the digested device id. A second battery's readings that
-  arrive after the reload which built its card, a battery the battery card reads that starts reporting beside another that already does, and a connection that
-  starts naming a device it declares a count for are values, and each reloads once through its device's token. Every token is a setup's own baseline, so a
-  device that already reported at setup reloads nothing; a device whose id changes is a new token and one reload.
+  hash of a growing one. The same holds per battery for its telemetry (`per_device_capability_tokens`): one token per battery that publishes it, keyed by the
+  digested device id. A second battery's readings that arrive after the reload which built its card, and a battery the battery card reads that starts reporting
+  beside another that already does, are values, and each reloads once through its battery's token. Every token is a setup's own baseline, so a battery that
+  already reported at setup reloads nothing; a battery whose id changes is a new token and one reload. A unit count needs no token: it is an attribute of the
+  nameplate sensors, read on every update.
 
 Both can ask on the same pass, and the pass reloads once. A circuit entity new to the registry asks for a reload of its own on its first update
 (`developer_entity_id_and_name_handling.md` §5.2), so a circuit commissioned after setup costs two reloads: the structure's, whose setup builds the circuit's

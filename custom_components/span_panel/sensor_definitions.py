@@ -796,6 +796,33 @@ CIRCUIT_BREAKER_RATING_SENSOR: SpanPanelCircuitsSensorEntityDescription = (
 # BESS metadata sensors (on BESS sub-device)
 # ---------------------------------------------------------------------------
 
+UNIT_COUNT_ATTRIBUTE: Final = "unit_count"
+"""The nameplate sensors' attribute: how many physical units stand behind the battery or inverter."""
+
+
+def _no_unit_attributes(_unit: SpanBatterySnapshot | SpanPVSnapshot) -> dict[str, int]:
+    """Publish nothing beside the reading: every battery and PV metadata sensor but the nameplate ones."""
+    return {}
+
+
+def unit_count_attributes(unit: SpanBatterySnapshot | SpanPVSnapshot) -> dict[str, int]:
+    """Return the unit's count as its `unit_count` attribute, where it is valued.
+
+    The `attributes_fn` of the battery and PV Nameplate Capacity sensors.
+
+    The `connection/count` of the one circuit or lugs device naming the battery
+    or inverter, as the library reads it onto the unit's record. Omitted where
+    that connection declares no count or has not published one, where no
+    connection or more than one names the unit, and on a record describing
+    several units together: the library leaves `unit_count` `None` in each, so
+    an absent count is never shown as 0 or 1.
+
+    An attribute of the nameplate sensor rather than a sensor of its own: it
+    qualifies the rating beside it. It is read on every update, so a count the
+    panel publishes, changes or withdraws shows at once, with no reload.
+    """
+    return {} if unit.unit_count is None else {UNIT_COUNT_ATTRIBUTE: unit.unit_count}
+
 
 @dataclass(frozen=True)
 class SpanBessMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
@@ -808,7 +835,16 @@ class SpanBessMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
 class SpanBessMetadataSensorEntityDescription(
     SensorEntityDescription, SpanBessMetadataRequiredKeysMixin
 ):
-    """Describes a BESS metadata sensor entity."""
+    """Describes a BESS metadata sensor entity.
+
+    `attributes_fn` is carried on the description, as on
+    `SpanPcsSensorEntityDescription` and for its reason: one entity class renders
+    every sensor on a battery's card, and only the Nameplate Capacity carries the
+    unit count (`unit_count_attributes`).
+    """
+
+    attributes_fn: Callable[[SpanBatterySnapshot], dict[str, int]] = _no_unit_attributes
+    """What this sensor publishes beside its state, from the battery it reads. Empty for most."""
 
 
 @dataclass(frozen=True)
@@ -900,6 +936,7 @@ BESS_METADATA_SENSORS: tuple[
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        attributes_fn=unit_count_attributes,
         value_fn=lambda b: b.nameplate_capacity_kwh,
     ),
     SpanBessMetadataSensorEntityDescription(
@@ -1022,26 +1059,6 @@ metadata description so that one entity class renders every sensor on an own
 card, as `SpanPVInverterSensor` renders every sensor on an inverter's.
 """
 
-BESS_UNIT_COUNT_SENSOR: Final = SpanBessMetadataSensorEntityDescription(
-    key="unit_count",
-    derived=DerivedReason.NO_SOURCE_FIELD,
-    translation_key="unit_count",
-    entity_category=EntityCategory.DIAGNOSTIC,
-    entity_registry_enabled_default=False,
-    suggested_display_precision=0,
-    value_fn=lambda b: b.unit_count,
-)
-"""How many physical units stand behind a battery: the `connection/count` of the connection naming it.
-
-On the battery card, reading the battery `bess_binding` binds it to, and on
-each battery's own card. Created where that connection declares a count
-(`unit_count_declared`), so a count declared and not published reads unknown,
-never 0, and a card reading its batteries together, which no one connection
-names, has none. `NO_SOURCE_FIELD`: the library reads the count off the
-circuit or lugs that names the battery and maps no row for it. The key needs
-no prefix: the battery's unique-id builders carry the battery scope.
-"""
-
 # ---------------------------------------------------------------------------
 # PV metadata sensors (on the solar sub-device, or on each inverter's)
 # ---------------------------------------------------------------------------
@@ -1063,7 +1080,14 @@ class SpanPVMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
 class SpanPVMetadataSensorEntityDescription(
     SensorEntityDescription, SpanPVMetadataRequiredKeysMixin
 ):
-    """Describes a PV metadata sensor entity."""
+    """Describes a PV metadata sensor entity.
+
+    `attributes_fn` as on `SpanBessMetadataSensorEntityDescription`: only the PV
+    Nameplate Capacity carries the unit count.
+    """
+
+    attributes_fn: Callable[[SpanPVSnapshot], dict[str, int]] = _no_unit_attributes
+    """What this sensor publishes beside its state, from the inverter it reads. Empty for most."""
 
 
 PV_METADATA_SENSORS: tuple[
@@ -1096,33 +1120,10 @@ PV_METADATA_SENSORS: tuple[
         # never a limit on what `pv_power` can read. The name stays
         # "PV Nameplate Capacity" because renaming it would change the entity id
         # every new installation derives.
+        attributes_fn=unit_count_attributes,
         value_fn=lambda pv: pv.nameplate_capacity_w,
     ),
 )
-
-PV_UNIT_COUNT_SENSOR: Final = SpanPVMetadataSensorEntityDescription(
-    key="pv_unit_count",
-    derived=DerivedReason.NO_SOURCE_FIELD,
-    translation_key="unit_count",
-    entity_category=EntityCategory.DIAGNOSTIC,
-    entity_registry_enabled_default=False,
-    suggested_display_precision=0,
-    value_fn=lambda pv: pv.unit_count,
-)
-"""How many physical units stand behind an inverter: the `connection/count` of the connection naming it.
-
-`BESS_UNIT_COUNT_SENSOR` for the solar cards: on the Solar card, reading the
-inverter `pv_binding` binds it to, and on each inverter's own card. Created
-where that connection declares a count, never from the value.
-
-Keyed `pv_` as the PV metadata keys are, because the Solar card's unique ids
-are panel-scoped. Not one of `PV_METADATA_SENSORS`, which every solar card
-carries whatever the panel declares, and which decide whether an inverter
-already holds a card of its own (`pv_binding.keys_holding_cards`). The
-device-id migration re-keys it with them (`pv_binding.inverter_card_unique_ids`).
-Shown without decimals, which makes Core expect a number, so an unpublished
-count reads unknown as `None` (`SpanSensorBase._expects_numeric`).
-"""
 
 
 # Panel power sensor definitions
@@ -1527,8 +1528,6 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         *SHED_FORECAST_SENSORS,
         BATTERY_SENSOR,
         BESS_UNIT_BATTERY_SENSOR,
-        BESS_UNIT_COUNT_SENSOR,
-        PV_UNIT_COUNT_SENSOR,
         BATTERY_POWER_SENSOR,
         PV_POWER_SENSOR,
         GRID_POWER_FLOW_SENSOR,
