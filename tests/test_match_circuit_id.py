@@ -95,6 +95,13 @@ def test_a_battery_s_own_card_names_no_circuit_even_when_keyed_by_one(circuit_id
 
 
 def test_an_inverter_card_keyed_by_its_circuit_still_matches_it() -> None:
-    """Unchanged for PV: an inverter's card keyed by its feeding circuit resolves to that circuit."""
-    unique_id = build_pv_inverter_unique_id("NT-0000-TEST1", HEX, "pv_vendor")
-    assert match_circuit_id(unique_id, {HEX}) == HEX
+    """Unchanged for PV: an inverter's card keyed by its feeding circuit resolves to that circuit.
+
+    Its Units sensor resolves exactly as its metadata siblings do: the key
+    after `pv_` is the circuit, and the description key's own segments
+    (`pv`, `unit`, `count`) name none.
+    """
+    for key in ("pv_vendor", "pv_product", "pv_nameplate_capacity", "pv_unit_count"):
+        unique_id = build_pv_inverter_unique_id("NT-0000-TEST1", HEX, key)
+        assert match_circuit_id(unique_id, {HEX}) == HEX
+        assert match_circuit_id(unique_id, {HEX, "pv", "unit", "count"}) == HEX

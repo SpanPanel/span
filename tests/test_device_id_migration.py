@@ -64,8 +64,10 @@ from custom_components.span_panel.extension import rekey_overflow_fingerprint, r
 from custom_components.span_panel.frontend import async_get_favorites
 from custom_components.span_panel.helpers import outside_meter_label
 from custom_components.span_panel.id_builder import (
+    build_bess_unit_unique_id,
     build_circuit_device_identifier,
     build_circuit_unique_id,
+    build_pv_inverter_unique_id,
     build_switch_unique_id,
     circuit_entity_unique_ids,
 )
@@ -2068,11 +2070,16 @@ async def test_an_inverter_a_circuit_feeds_follows_its_circuit(
     devices = dr.async_get(panel.hass)
     card = devices.async_get_device_by_identifier((DOMAIN, f"{panel.serial}_pv_{carded}"), entry_id)
     assert card is not None
+    # Disabled rows included: the card's Units sensor is off by default, and
+    # its circuit declares a count, so it is registered and must follow too.
     card_rows = {
         row.id: row.entity_id
-        for row in er.async_entries_for_device(er.async_get(panel.hass), card.id)
+        for row in er.async_entries_for_device(er.async_get(panel.hass), card.id, True)
     }
-    assert card_rows
+    units = er.async_get(panel.hass).async_get_entity_id(
+        "sensor", DOMAIN, build_pv_inverter_unique_id(panel.serial, carded, "pv_unit_count")
+    )
+    assert units is not None and units in card_rows.values()
     await panel.call("set_subdevice_graph_horizon", subdevice_id=card.id, horizon="1M")
 
     await panel.restart_on(after_tree)
@@ -2084,7 +2091,7 @@ async def test_an_inverter_a_circuit_feeds_follows_its_circuit(
     assert moved is not None and moved.id == card.id
     assert {
         row.id: row.entity_id
-        for row in er.async_entries_for_device(er.async_get(panel.hass), moved.id)
+        for row in er.async_entries_for_device(er.async_get(panel.hass), moved.id, True)
     } == card_rows
     assert panel.runtime.curation.as_dicts() == {
         f"pv_{after_ids[carded]}/vendor/cell-temperature": {"entity_category": "none"}
@@ -2488,6 +2495,9 @@ async def test_a_battery_a_circuit_feeds_follows_its_circuit(
     }
     vendor = f"span_{panel.serial}_adopted_bess_{carded}/{node}/{prop}"
     assert entities.async_get_entity_id("sensor", DOMAIN, vendor) in card_rows.values()
+    # Its feeding circuit declares a count, so the card carries Units, off by default.
+    units = build_bess_unit_unique_id(panel.serial, carded, "unit_count")
+    assert entities.async_get_entity_id("sensor", DOMAIN, units) in card_rows.values()
 
     await panel.restart_on(after_two)
 
