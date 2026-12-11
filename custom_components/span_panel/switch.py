@@ -50,12 +50,12 @@ BREAKER_LABEL: Final = "Breaker"
 """A breaker switch's name: its label alone, since its circuit's device says which breaker."""
 
 # Keys from a Breaker switch's extra_state_attributes that we omit from the
-# recorder (SpanPanelCircuitsSwitch). The circuit's `voltage` changes only when the
-# circuit is recommissioned or the panel rewired, while `relay_state_target` beside
-# it changes whenever the relay is commanded, and each such change would otherwise
-# copy it into a new attribute row. It stays on the live entity for the UI and
-# automations.
-_BREAKER_SWITCH_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+# recorder (SpanPanelCircuitsSwitch). The circuit's `tabs` and `voltage` change only
+# when the circuit is recommissioned or the panel rewired, while `relay_state_target`
+# beside them changes whenever the relay is commanded, and each such change would
+# otherwise copy them into a new attribute row. They stay on the live entity for the
+# UI and automations, as they do on the circuit's power sensor.
+_BREAKER_SWITCH_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
 
 
 class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):

@@ -36,12 +36,12 @@ PARALLEL_UPDATES = 1
 _NAME_UNSET: object = object()
 
 # Keys from a Circuit Priority select's extra_state_attributes that we omit from
-# the recorder (SpanPanelCircuitsSelect). The circuit's `voltage` changes only when
-# the circuit is recommissioned or the panel rewired, while `priority_target`
-# beside it changes whenever the priority is set, and each such change would
-# otherwise copy it into a new attribute row. It stays on the live entity for the
-# UI and automations.
-_PRIORITY_SELECT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+# the recorder (SpanPanelCircuitsSelect). The circuit's `tabs` and `voltage` change
+# only when the circuit is recommissioned or the panel rewired, while
+# `priority_target` beside them changes whenever the priority is set, and each such
+# change would otherwise copy them into a new attribute row. They stay on the live
+# entity for the UI and automations, as they do on the circuit's power sensor.
+_PRIORITY_SELECT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
 
 
 class SpanPanelSelectEntityDescriptionWrapper:

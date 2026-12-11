@@ -9,8 +9,8 @@ stay on the entity for the UI. The panel's own fixed facts -- `voltage` on every
 panel power sensor, `at_service_entrance`, `fed_by_device_type` and
 `service_rating` on Current Power, `feeds_role` on Feed Through Power,
 `data_model_version` and `panel_size` on Software Version -- are excluded the
-same way, and so is `voltage` on the circuit Breaker switches and Circuit
-Priority selects. What changes at runtime -- `amperage` with every reading,
+same way, and so are `tabs` and `voltage` on the circuit Breaker switches and
+Circuit Priority selects. What changes at runtime -- `amperage` with every reading,
 `relay_state`, `grid_forming_device` -- is still recorded.
 
 Read through Core's own mechanism, on an installation of a replayed panel: the
@@ -89,8 +89,8 @@ CURRENT_POWER_FIXED: Final = PANEL_POWER_FIXED | {
 }
 FEEDTHROUGH_POWER_FIXED: Final = PANEL_POWER_FIXED | {"feeds_role"}
 SOFTWARE_VERSION_FIXED: Final = frozenset({"data_model_version", "panel_size"})
-BREAKER_SWITCH_FIXED: Final = frozenset({"voltage"})
-PRIORITY_SELECT_FIXED: Final = frozenset({"voltage"})
+BREAKER_SWITCH_FIXED: Final = frozenset({"tabs", "voltage"})
+PRIORITY_SELECT_FIXED: Final = frozenset({"tabs", "voltage"})
 
 ENERGY_UNRECORDED: Final = frozenset(
     {
