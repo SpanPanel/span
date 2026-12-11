@@ -35,6 +35,14 @@ PARALLEL_UPDATES = 1
 # Sentinel value to distinguish "never synced" from "circuit name is None"
 _NAME_UNSET: object = object()
 
+# Keys from a Circuit Priority select's extra_state_attributes that we omit from
+# the recorder (SpanPanelCircuitsSelect). The circuit's `voltage` changes only when
+# the circuit is recommissioned or the panel rewired, while `priority_target`
+# beside it changes whenever the priority is set, and each such change would
+# otherwise copy it into a new attribute row. It stays on the live entity for the
+# UI and automations.
+_PRIORITY_SELECT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+
 
 class SpanPanelSelectEntityDescriptionWrapper:
     """Wrapper class for Span Panel Select entities."""
@@ -83,6 +91,12 @@ CIRCUIT_PRIORITY_DESCRIPTION: Final = SpanPanelSelectEntityDescriptionWrapper(
 
 class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
     """Represent a select entity for Span Panel circuits."""
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _PRIORITY_SELECT_UNRECORDED_ATTRIBUTES
+    )
 
     # Read in entity code rather than through a description: the wrapper
     # class is not a frozen dataclass description, so it cannot carry the

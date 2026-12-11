@@ -47,6 +47,7 @@ from .captures_replay import (
 )
 from .replayed_panel import Panel, replayed_panels
 from .test_bess_binding import SECOND_SERIAL, second_device, two_batteries
+from .test_nameplate_unit_count import counting, inverter as inverter_of
 
 TREE: Final = "main32_r202639"
 """A battery fed through the upstream lugs, publishing telemetry."""
@@ -110,17 +111,19 @@ def test_each_battery_reporting_telemetry_has_a_token_of_its_own() -> None:
 
     Digested from the device id, as every capability token naming a device
     is, so the INFO line that lists new capabilities names no serial. The
-    first battery's connection declares a count, and the inverter's, and
-    neither has a token for it.
+    first battery's connection publishes a count, and the inverter's, and
+    neither has a token for it. The capture declares both counts and
+    publishes neither, so the counts (synthetic) are published here.
     """
-    tree = full()
+    declared = full()
+    tree = counting(counting(declared, battery(declared), "2"), inverter_of(declared), "3")
     replayed = snapshot_of(two_batteries(tree))
     first = replayed.batteries[tree[battery(tree)]["info/serial-number"]]
     second = replayed.batteries[SECOND_SERIAL]
     (inverter,) = replayed.pv_inverters.values()
     assert first.device_id is not None and second.device_id is not None
     assert inverter.device_id is not None
-    assert first.unit_count_declared is True and inverter.unit_count_declared is True
+    assert (first.unit_count, inverter.unit_count) == (2, 3)
 
     tokens = per_device_capability_tokens(replayed)
 

@@ -49,9 +49,23 @@ _NAME_UNSET: object = object()
 BREAKER_LABEL: Final = "Breaker"
 """A breaker switch's name: its label alone, since its circuit's device says which breaker."""
 
+# Keys from a Breaker switch's extra_state_attributes that we omit from the
+# recorder (SpanPanelCircuitsSwitch). The circuit's `voltage` changes only when the
+# circuit is recommissioned or the panel rewired, while `relay_state_target` beside
+# it changes whenever the relay is commanded, and each such change would otherwise
+# copy it into a new attribute row. It stays on the live entity for the UI and
+# automations.
+_BREAKER_SWITCH_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+
 
 class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
     """Represent a switch entity."""
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _BREAKER_SWITCH_UNRECORDED_ATTRIBUTES
+    )
 
     # Read in entity code rather than through a description: this platform
     # has no entity description at all. `relay_state` is the switch's own

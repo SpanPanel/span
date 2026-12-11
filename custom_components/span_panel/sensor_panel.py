@@ -45,17 +45,23 @@ if TYPE_CHECKING:
 
 # Keys from the panel sensors' extra_state_attributes that we omit from the
 # recorder, one set per class that publishes them. Each changes only when the panel
-# is rewired, its service re-rated or its firmware updated. On Current Power and
-# Feed Through Power, `amperage` beside them changes with every reading, and each
-# such change would otherwise copy them into a new attribute row; the software
-# version sensor's `data_model_version` is kept out with them. They stay on the
-# live entity for the UI and automations. `grid_forming_device` is not one of them:
-# it names whichever device forms the grid now, which is history worth keeping.
+# is rewired or recommissioned, its service re-rated or its firmware updated. On
+# the panel power sensors, `amperage` beside them changes with every reading, and
+# each such change would otherwise copy them into a new attribute row: `voltage` on
+# every one of them (SpanPanelPowerSensor, whose set its Current Power and Feed
+# Through Power subclasses carry in), and each subclass's own keys beside it. The
+# software version sensor's `data_model_version` and `panel_size` are kept out with
+# them. They stay on the live entity for the UI and automations. `amperage` and
+# `grid_forming_device` are not among them: one follows the reading, the other names
+# whichever device forms the grid now, and both are history worth keeping.
+_PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
 _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
-    {"fed_by_device_type", "service_rating"}
+    {"at_service_entrance", "fed_by_device_type", "service_rating"}
 )
 _FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"feeds_role"})
-_SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"data_model_version"})
+_SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
+    {"data_model_version", "panel_size"}
+)
 
 # The nameplate sensors' unit count changes only when units are added or removed,
 # so it is kept out of the recorder as the fixed keys above are, and stays on the
@@ -502,6 +508,13 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     qualifies one sensor alone belongs to that sensor's subclass and never here,
     where it would read as qualifying every other sensor's value too.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly, as each
+    # subclass carries this one in.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,

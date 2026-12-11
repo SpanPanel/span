@@ -1,13 +1,17 @@
-"""A circuit's and the panel's fixed attributes stay on the entity and out of the recorder.
+"""A circuit's, the panel's and the controls' fixed attributes stay on the entity and out of the recorder.
 
 A circuit power sensor's `relay_state` changes whenever the relay moves, and
 each change writes a new `state_attributes` row holding every attribute the
 recorder keeps. The circuit's tags, locations, dedication, poles, connection
 point, tabs, voltage and protection functions change only when the circuit is
 recommissioned or the panel rewired, so they are excluded from that row and
-stay on the entity for the UI. The panel's own fixed facts -- `fed_by_device_type`
-and `service_rating` on Current Power, `feeds_role` on Feed Through Power,
-`data_model_version` on Software Version -- are excluded the same way.
+stay on the entity for the UI. The panel's own fixed facts -- `voltage` on every
+panel power sensor, `at_service_entrance`, `fed_by_device_type` and
+`service_rating` on Current Power, `feeds_role` on Feed Through Power,
+`data_model_version` and `panel_size` on Software Version -- are excluded the
+same way, and so is `voltage` on the circuit Breaker switches and Circuit
+Priority selects. What changes at runtime -- `amperage` with every reading,
+`relay_state`, `grid_forming_device` -- is still recorded.
 
 Read through Core's own mechanism, on an installation of a replayed panel: the
 exclusion set an entity hands the state machine (`State.state_info`), and the
@@ -31,6 +35,7 @@ from homeassistant.util.json import json_loads_object
 import pytest
 
 from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.select import SpanPanelCircuitsSelect
 from custom_components.span_panel.sensor_base import SpanEnergySensorBase
 from custom_components.span_panel.sensor_circuit import (
     SpanCircuitEnergySensor,
@@ -42,10 +47,12 @@ from custom_components.span_panel.sensor_panel import (
     SpanPanelCurrentPowerSensor,
     SpanPanelFeedthroughPowerSensor,
     SpanPanelPanelStatus,
+    SpanPanelPowerSensor,
     SpanPanelStatus,
     SpanPVInverterSensor,
     SpanPVMetadataSensor,
 )
+from custom_components.span_panel.switch import SpanPanelCircuitsSwitch
 
 from .captures_replay import RetainedTree, capture, devices_of_type, with_connection_point
 from .replayed_panel import install_replay
@@ -73,9 +80,17 @@ CIRCUIT_POWER_FIXED: Final = frozenset(
         "protection_functions",
     }
 )
-CURRENT_POWER_FIXED: Final = frozenset({"fed_by_device_type", "service_rating"})
-FEEDTHROUGH_POWER_FIXED: Final = frozenset({"feeds_role"})
-SOFTWARE_VERSION_FIXED: Final = frozenset({"data_model_version"})
+PANEL_POWER_FIXED: Final = frozenset({"voltage"})
+"""Every panel power sensor's: Battery, PV, Grid and Site Power, and the two below."""
+CURRENT_POWER_FIXED: Final = PANEL_POWER_FIXED | {
+    "at_service_entrance",
+    "fed_by_device_type",
+    "service_rating",
+}
+FEEDTHROUGH_POWER_FIXED: Final = PANEL_POWER_FIXED | {"feeds_role"}
+SOFTWARE_VERSION_FIXED: Final = frozenset({"data_model_version", "panel_size"})
+BREAKER_SWITCH_FIXED: Final = frozenset({"voltage"})
+PRIORITY_SELECT_FIXED: Final = frozenset({"voltage"})
 
 ENERGY_UNRECORDED: Final = frozenset(
     {
@@ -93,9 +108,12 @@ ENERGY_UNRECORDED: Final = frozenset(
 
 FIXED_BY_CLASS: Final[Mapping[type[Entity], frozenset[str]]] = {
     SpanCircuitPowerSensor: CIRCUIT_POWER_FIXED,
+    SpanPanelPowerSensor: PANEL_POWER_FIXED,
     SpanPanelCurrentPowerSensor: CURRENT_POWER_FIXED,
     SpanPanelFeedthroughPowerSensor: FEEDTHROUGH_POWER_FIXED,
     SpanPanelStatus: SOFTWARE_VERSION_FIXED,
+    SpanPanelCircuitsSwitch: BREAKER_SWITCH_FIXED,
+    SpanPanelCircuitsSelect: PRIORITY_SELECT_FIXED,
 }
 """The classes given exclusions here, each with the attributes it keeps out of the recorder."""
 
@@ -167,11 +185,12 @@ def _expected_unrecorded(entity: Entity) -> frozenset[str]:
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_each_entity_hands_core_exactly_its_exclusions(hass: HomeAssistant) -> None:
-    """Every entity, not only the four classes: an exclusion nobody listed is one too many.
+    """Every entity, not only the classes named here: an exclusion nobody listed is one too many.
 
     The energy sensors keep theirs, a power sensor beside Current Power and Feed
-    Through Power excludes nothing of theirs, and the sensor component's own
-    `options` stays excluded everywhere.
+    Through Power excludes only `voltage` and nothing of theirs, a control's
+    component set (the select's `options`) stays excluded, and the sensor
+    component's own `options` stays excluded everywhere.
     """
     entities = await _installed_entities(hass)
 
@@ -210,11 +229,25 @@ async def test_fixed_attributes_stay_on_the_entity_and_out_of_the_recorded_row(
 
 
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
-async def test_relay_state_and_the_grid_forming_device_are_still_recorded(
+async def test_relay_state_amperage_and_the_grid_forming_device_are_still_recorded(
     hass: HomeAssistant,
 ) -> None:
     """The attributes that change at runtime are the history worth keeping."""
     entities = await _installed_entities(hass)
+
+    amperages = [
+        (entity_id, _state(hass, entity_id))
+        for entity_id, entity in entities.items()
+        if isinstance(entity, SpanPanelPowerSensor)
+    ]
+    assert {type(entities[entity_id]) for entity_id, _ in amperages} == {
+        SpanPanelPowerSensor,
+        SpanPanelCurrentPowerSensor,
+        SpanPanelFeedthroughPowerSensor,
+    }
+    for entity_id, state in amperages:
+        assert "amperage" in state.attributes, entity_id
+        assert _recorded(state)["amperage"] == state.attributes["amperage"], entity_id
 
     relays = [
         (entity_id, _state(hass, entity_id))
