@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from decimal import Decimal
+import itertools
 import json
 from typing import Any
 from unittest.mock import MagicMock
@@ -88,16 +89,21 @@ SECOND_MANAGED_CIRCUIT = "62d0e03897b337b57101aae82f1e9ba2"
 
 # One republished value per panel property, every one different from the
 # captured value *and* from every sibling's. That distinctness is the whole
-# apparatus of this module: against a capture of zeros, `false` and
+# apparatus of this module: against a capture that is mostly zeros, `false` and
 # `UNCONFIGURED`, an attribute asserted to equal what was published is satisfied
-# by eleven wrong wirings as easily as by the right one.
+# by a wrong wiring as easily as by the right one.
 #
-# Two of the sixteen cannot be made unique, and saying why matters more than
-# hiding it. The enablement enum has four members and one of them is what the
-# capture already publishes, so four families can differ from the capture and
-# from each other in at most three ways. Every `-active` flag is worse: all four
-# are `false` in the capture, so all four must be republished `true` to be
-# testing anything at all.
+# The enablements are as distinct as the enum allows. It has four members, and
+# each family must move off the one it publishes. The capture publishes
+# `ENABLED` on the off-grid family and `UNCONFIGURED` on the other three, which
+# leaves room for all four families to differ, so off-grid takes `UNCONFIGURED`
+# here: a member nothing else uses, not a claim about its configuration.
+# `test_the_republished_values_are_all_different_from_each_other` counts that
+# bound from the enum and the capture rather than assuming it.
+#
+# The `-active` flags cannot be made unique, and saying why matters more than
+# hiding it: all four are `false` in the capture, so all four must be
+# republished `true` to be testing anything at all.
 #
 # Telling those apart is what `test_republishing_any_property_moves_only_what_reads_it`
 # is for. It flips one property at a time on top of this state and requires
@@ -115,10 +121,10 @@ _CONFIGURED: dict[str, str] = {
     "operator-import-limit-enablement": "DISABLED",
     "operator-import-limit-active": "true",
     "off-grid-import-limit": "25.0",
-    "off-grid-import-limit-enablement": "UNSPECIFIED",
+    "off-grid-import-limit-enablement": "UNCONFIGURED",
     "off-grid-import-limit-active": "true",
     "requested-import-limit": "80.0",
-    "requested-import-limit-enablement": "ENABLED",
+    "requested-import-limit-enablement": "UNSPECIFIED",
     "requested-import-limit-active": "true",
 }
 
@@ -135,10 +141,10 @@ _CONFIGURED_ATTRIBUTES: dict[str, float | str | bool] = {
     "operator_import_limit_enablement": "DISABLED",
     "operator_import_limit_active": True,
     "off_grid_import_limit": 25.0,
-    "off_grid_import_limit_enablement": "UNSPECIFIED",
+    "off_grid_import_limit_enablement": "UNCONFIGURED",
     "off_grid_import_limit_active": True,
     "requested_import_limit": 80.0,
-    "requested_import_limit_enablement": "ENABLED",
+    "requested_import_limit_enablement": "UNSPECIFIED",
     "requested_import_limit_active": True,
 }
 
@@ -342,13 +348,30 @@ def test_the_republished_values_are_all_different_from_each_other() -> None:
     numeric = [value for value in _CONFIGURED.values() if value.replace(".", "").isdigit()]
     assert len(set(numeric)) == len(numeric)
 
-    # As distinct as the enum allows: four families, four members, one of which
-    # is the value the capture already publishes.
+    # As distinct as the enum allows. Each family has to move off the member it
+    # publishes, so the bound is the most distinct members any such assignment
+    # reaches. It is counted from the declared enum and the capture rather than
+    # written down, so a retaken capture moves the bound with it.
     declared = json.loads(schema_one_tree()[SCHEMA_ONE_PANEL]["$description"])["nodes"][NODE][
         "properties"
     ]["feed-import-limit-enablement"]["format"]
-    enablements = {_CONFIGURED[f"{source}-import-limit-enablement"] for source in _SOURCES}
-    assert len(enablements) == len(declared.split(",")) - 1
+    published = [_published(f"{source}-import-limit-enablement") for source in _SOURCES]
+    configured = [_CONFIGURED[f"{source}-import-limit-enablement"] for source in _SOURCES]
+    most_distinct = max(
+        len(set(assignment))
+        for assignment in itertools.product(declared.split(","), repeat=len(_SOURCES))
+        if all(ours != theirs for ours, theirs in zip(assignment, published, strict=True))
+    )
+    reused = [
+        source
+        for source, ours, theirs in zip(_SOURCES, configured, published, strict=True)
+        if ours == theirs
+    ]
+    assert not reused, f"enablements republished as the value already published: {reused}"
+    assert len(set(configured)) == most_distinct, (
+        f"enablements {configured} hold {len(set(configured))} distinct members; "
+        f"{most_distinct} are reachable while each differs from {published}"
+    )
 
     for property_id, value in _CONFIGURED.items():
         assert value != _published(property_id), f"{property_id} is not being changed"
@@ -399,9 +422,11 @@ def test_the_arbitration_rides_as_attributes_on_the_limit(hass: HomeAssistant) -
     is distinct.
 
     Compared as a dictionary rather than key by key, deliberately. Twelve of
-    these are the same shape and the capture makes them identical, so the
-    failure worth catching is a value landing under the wrong name — which a
-    per-key assertion on a matching value cannot see and this does.
+    these are the same shape, and the capture publishes the same value on most
+    of them: `0.0` on two limits, `UNCONFIGURED` on three enablements, `false` on
+    every flag. So the failure worth catching is a value landing under the wrong
+    name — which a per-key assertion on a matching value cannot see and this
+    does.
     """
     assert _attributes(hass, _configured(), IMPORT_LIMIT_KEY) == _CONFIGURED_ATTRIBUTES
 
@@ -631,16 +656,30 @@ def test_a_panel_with_no_pcs_node_gets_no_entities(hass: HomeAssistant) -> None:
 def test_a_switched_off_pcs_still_gets_its_entities(hass: HomeAssistant) -> None:
     """The reason the gate is the node and not a value, stated as a test.
 
-    The capture publishes `0.0` on every limit and `false` on every flag. A
-    creation rule that read those as absence would delete the entities of every
-    panel whose PCS is merely unconfigured — which is the state most panels are
-    in, and the state a user most wants reported.
+    Every property is republished to its switched-off value: every limit `0.0`,
+    every enablement `UNCONFIGURED`, every flag `false` and the binding
+    constraint `NONE`. Republished rather than read off the capture, which
+    commissions an off-grid limit and reads `200.0` for the requested one, so a
+    creation rule keyed on any of those values fails here whatever the capture
+    publishes. Such a rule would delete the entities of every panel whose PCS is
+    merely unconfigured, which is the state most panels are in and the state a
+    user most wants reported.
     """
-    snapshot = schema_one_snapshot()
+    switched_off = {
+        "enabled": "false",
+        "active": "false",
+        "import-limit": "0.0",
+        "binding-constraint": "NONE",
+        **{f"{source}-import-limit": "0.0" for source in _SOURCES},
+        **{f"{source}-import-limit-enablement": "UNCONFIGURED" for source in _SOURCES},
+        **{f"{source}-import-limit-active": "false" for source in _SOURCES},
+    }
+    assert set(switched_off) == set(_CONFIGURED), "every PCS property is switched off"
+    snapshot = _republishing(**switched_off)
 
-    assert snapshot.pcs is not None
-    assert snapshot.pcs.import_limit_a == 0.0
+    assert has_pcs(snapshot) is True
     assert set(_sensors(hass, snapshot)) == {IMPORT_LIMIT_KEY, BINDING_CONSTRAINT_KEY}
+    assert _state(hass, snapshot, IMPORT_LIMIT_KEY) == 0.0
     assert _binary(hass, snapshot).is_on is False
 
 
