@@ -108,7 +108,11 @@ class SpanPanelPanelStatus(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     # maps none for any of them -- a JSON policy document has no unit surface
     # for a row to describe. They are enumerated in `RESIDUAL_EXEMPT_PATHS` as
     # `Producibility.UNMAPPED` instead, beside the shed-forecast refinements and
-    # the PCS attributes.
+    # the PCS attributes. `mid.grid_forming_device_name`, read for
+    # `grid_forming_entity`'s attribute, is in the same position: a display
+    # name resolved from another device's description has no unit surface
+    # either, so the adapter maps no row for it, and it is an `UNMAPPED` entry
+    # in `RESIDUAL_EXEMPT_PATHS` beside the other `mid.*` reads.
 
     def __init__(
         self,

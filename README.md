@@ -251,6 +251,14 @@ whole-site figure — so the two legitimately disagree. When `at_service_entranc
 | ------------ | ---- | ----------------------------------- |
 | `panel_size` | int  | Total breaker spaces (e.g., 32, 40) |
 
+### Grid Forming Entity Sensor Attributes
+
+| Attribute             | Type   | Notes                                                                                                                                      |
+| --------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `grid_forming_device` | string | Name of the device forming the grid (e.g., `Battery`), where the panel names one. Omitted while the grid forms, and on a panel with no MID |
+
+The sensor's state says which kind of source forms the grid; this attribute says which device it is, using the name the panel gives that device.
+
 ### Wi-Fi Link Binary Sensor Attributes
 
 | Attribute   | Type   | Notes                                                                  |
