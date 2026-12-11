@@ -121,10 +121,12 @@ The following terms appear throughout this document and in the integration's sen
 | Main Breaker Rating        | —            | A    | Main breaker amperage. Off by default                                                                  |
 | Busbar Current             | Current      | A    | Busbar current. Only where the panel publishes it                                                      |
 | Upstream Protection Rating | —            | A    | Rating of the protection ahead of the upstream lugs. Off by default. Only where the panel publishes it |
+| Service Rating             | —            | A    | Rating of the utility service at the upstream lugs. Off by default. Only where the panel publishes it  |
 
 L1/L2 Voltage and Main Breaker Rating are off by default; enable them from the panel's device page if you want them.
 
-On a panel with no main breaker, current monitoring judges the mains against the Upstream Protection Rating.
+On a panel with no main breaker, current monitoring judges the mains against the Upstream Protection Rating. The Service Rating describes the utility service
+rather than the protection that limits this panel, so monitoring does not judge against it.
 
 **The three Feedthrough sensors and the two Downstream current sensors are off by default.** The eBus specification's maintainer has documented that the panel's
 feedthrough (downstream lugs) figures cannot be relied on: the energy registers can decrease or go negative, the power reading is inverted relative to every
@@ -235,21 +237,30 @@ Applies to Current Power, Feed Through Power, Battery Power, PV Power, Grid Powe
 | `voltage`  | number | Nominal panel voltage (240)                                       |
 | `amperage` | number | Calculated current (power / voltage); null while power is unknown |
 
-**Current Power** carries one more, because whether it reads grid flow depends on the wiring:
+**Current Power** carries two more, because whether it reads grid flow depends on the wiring:
 
-| Attribute             | Type    | Notes                                                                      |
-| --------------------- | ------- | -------------------------------------------------------------------------- |
-| `at_service_entrance` | boolean | Whether this panel's upstream lugs are where the utility actually connects |
+| Attribute             | Type    | Notes                                                                                                                       |
+| --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `at_service_entrance` | boolean | Whether this panel's upstream lugs are where the utility actually connects                                                  |
+| `fed_by_device_type`  | string  | The kind of device feeding the upstream lugs, such as `bess` or `distribution-enclosure`. Only where the panel publishes it |
 
 Current Power reads the upstream lugs. That is grid flow when those lugs are the utility connection point, which is the ordinary case. Put a battery between the
 utility and your main lugs, or feed this panel from another panel, and the same reading becomes **this panel's** supply while **Grid Power** stays the
 whole-site figure — so the two legitimately disagree. When `at_service_entrance` is `false`, use Grid Power for site-level grid import and export.
+`fed_by_device_type` names what sits ahead of the lugs: `bess` for a battery, `distribution-enclosure` for another panel.
+
+**Feed Through Power** carries one more:
+
+| Attribute    | Type   | Notes                                                                                                                        |
+| ------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
+| `feeds_role` | string | What the feedthrough feeds, such as `LOADS`, or `UNUSED` where nothing is connected to it. Only where the panel publishes it |
 
 ### Software Version Sensor Attributes
 
-| Attribute    | Type | Notes                               |
-| ------------ | ---- | ----------------------------------- |
-| `panel_size` | int  | Total breaker spaces (e.g., 32, 40) |
+| Attribute            | Type   | Notes                                                                              |
+| -------------------- | ------ | ---------------------------------------------------------------------------------- |
+| `panel_size`         | int    | Total breaker spaces (e.g., 32, 40)                                                |
+| `data_model_version` | string | The eBus data model version the panel publishes. Only where the panel publishes it |
 
 ### Grid Forming Entity Sensor Attributes
 

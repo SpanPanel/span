@@ -41,10 +41,12 @@ from .sensor_definitions import (
     BATTERY_SENSOR,
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
+    CURRENT_POWER_SENSOR,
     DECLARED_PANEL_READINGS,
     DOWNSTREAM_L1_CURRENT_SENSOR,
     DOWNSTREAM_L2_CURRENT_SENSOR,
     EVSE_SENSORS,
+    FEEDTHROUGH_POWER_SENSOR,
     GRID_POWER_FLOW_SENSOR,
     L1_VOLTAGE_SENSOR,
     L2_VOLTAGE_SENSOR,
@@ -52,7 +54,6 @@ from .sensor_definitions import (
     MID_SENSORS,
     PANEL_DATA_STATUS_SENSORS,
     PANEL_ENERGY_SENSORS,
-    PANEL_POWER_SENSORS,
     PCS_SENSORS,
     PV_METADATA_SENSORS,
     PV_POWER_SENSOR,
@@ -68,7 +69,9 @@ from .sensor_panel import (
     SpanBessMetadataSensor,
     SpanMidSensor,
     SpanPanelBattery,
+    SpanPanelCurrentPowerSensor,
     SpanPanelEnergySensor,
+    SpanPanelFeedthroughPowerSensor,
     SpanPanelPanelStatus,
     SpanPanelPowerSensor,
     SpanPanelStatus,
@@ -172,10 +175,10 @@ def create_panel_sensors(
         for description in PANEL_DATA_STATUS_SENSORS
     ]
 
-    # Add panel power sensors
-    entities.extend(
-        SpanPanelPowerSensor(coordinator, description, snapshot)
-        for description in PANEL_POWER_SENSORS
+    # Add panel power sensors, each by the class that renders its own attributes
+    entities.append(SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot))
+    entities.append(
+        SpanPanelFeedthroughPowerSensor(coordinator, FEEDTHROUGH_POWER_SENSOR, snapshot)
     )
 
     # Add panel energy sensors

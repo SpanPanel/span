@@ -43,6 +43,7 @@ READINGS: Final = {
     "panel.busbar_current_a": "busbar_current",
     "panel.frequency_hz": "frequency",
     "panel.upstream_protection_rating_a": "upstream_protection_rating",
+    "panel.service_rating_a": "service_rating",
 }
 ADVERTISED: Final = "evse.advertised_current_a"
 POWER: Final = next(d for d in CIRCUIT_SENSORS if d.key == "circuit_power")

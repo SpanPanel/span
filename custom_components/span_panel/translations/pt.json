@@ -351,6 +351,9 @@
       "upstream_protection_rating": {
         "name": "Classificação da Proteção a Montante"
       },
+      "service_rating": {
+        "name": "Classificação do Serviço"
+      },
       "busbar_current": {
         "name": "Corrente do Barramento"
       },

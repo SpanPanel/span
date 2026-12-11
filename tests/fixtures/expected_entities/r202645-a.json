@@ -660,6 +660,20 @@
       "translation_key": "circuit_priority",
       "unit_of_measurement": null
     },
+    "span_xg-3940-9ooto_service_rating": {
+      "device": "xg-3940-9ooto",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_service_rating",
+      "hidden_by": null,
+      "original_name": "Service Rating",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "service_rating",
+      "unit_of_measurement": "A"
+    },
     "span_xg-3940-9ooto_site_power": {
       "device": "xg-3940-9ooto",
       "device_class": "power",

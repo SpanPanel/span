@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from span_panel_api import (
@@ -193,8 +193,7 @@ class SpanShedForecastSensor(
         need either a narrowing override — which mypy rejects on a mutable
         attribute — or a `getattr`, which is the same thing with the check
         removed. Keeping the description under a name of our own is what makes
-        `full_charge_fn` and `full_charge_attribute` statically checked; the same
-        move `SpanPanelPowerSensor` makes for `_description_key`.
+        `full_charge_fn` and `full_charge_attribute` statically checked.
         """
         super().__init__(data_coordinator, description, snapshot)
         self._forecast = description
@@ -318,12 +317,20 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
 class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, SpanPanelSnapshot]):
     """Span Panel hardware status sensor entity."""
 
-    # `_residual_field_paths` stays empty on purpose. `panel.wifi_ssid` was
-    # declared here while this sensor rendered the SSID; the read moved to
-    # `SpanPanelWifiLinkBinarySensor` and the declaration went with it, because
-    # the declaration exists to let a Repair name the entity that made the read.
-    # `panel.panel_size` is not declared for the older reason: the adapter maps
-    # no row for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.data_model_version",)
+    """The data model version, read for an attribute rather than by the `value_fn`.
+
+    A plain residual and not an exemption: the adapter maps
+    `info/data-model-version`, so the producible gate covers it. This class
+    renders only the software version sensor, so the declaration names no other
+    entity.
+
+    `panel.wifi_ssid` was declared here while this sensor rendered the SSID; the
+    read moved to `SpanPanelWifiLinkBinarySensor` and the declaration went with
+    it, because the declaration exists to let a Repair name the entity that made
+    the read. `panel.panel_size` is not declared: the adapter maps no row for
+    it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    """
 
     def __init__(
         self,
@@ -367,7 +374,10 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
         and written down rather than half-done and undocumented.
         `test_the_ssid_moved_off_the_software_version_sensor` pins the absence.
 
-        `panel_size` is untouched and stays here.
+        `panel_size` is untouched and stays here, and `data_model_version` sits
+        beside it: the eBus data model version the panel publishes, which says
+        which generation of the data model the firmware speaks. Omitted where the
+        panel has not published it.
 
         No `grid_forming_device` either. It names the device forming the grid,
         so it belongs on the Grid Forming Entity sensor, and
@@ -379,6 +389,8 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
         attributes: dict[str, Any] = {}
 
         attributes["panel_size"] = snapshot.panel_size
+        if snapshot.data_model_version is not None:
+            attributes["data_model_version"] = snapshot.data_model_version
 
         return attributes or None
 
@@ -416,14 +428,6 @@ class SpanPanelBattery(
         return snapshot.battery
 
 
-_GRID_POWER_KEY = "instantGridPowerW"
-"""The one power sensor whose name is conditional on topology.
-
-This class backs four sensors -- grid, feedthrough, battery and PV -- and only
-the grid one reads a meter whose meaning depends on where the panel sits.
-"""
-
-
 def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
     """Whether `lugs_at_service_entrance` is a reading the panel has given.
 
@@ -459,30 +463,11 @@ def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
 class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, SpanPanelSnapshot]):
     """Panel power sensor with calculated amperage attribute.
 
-    **The grid sensor carries `at_service_entrance`.** It reads the upstream lugs'
-    meter, which is grid flow only where those lugs are the utility connection
-    point. A BESS wired ahead of the main lugs, or a panel fed by another panel,
-    leaves it metering that panel's own feed instead, and `power_flow_grid` --
-    the `Grid Power Flow` sensor -- is then the site-level figure. Both readings
-    are correct; they simply stop being the same number.
-
-    That disagreement is what this attribute exists for. Someone whose two grid
-    figures differ has no way to tell a topology from a fault, and the answer now
-    sits on the sensor they are already looking at.
-
-    Published only where it is a reading -- see `_service_entrance_was_read`. A
-    guess is worse here than no answer, because either value is one a user would
-    act on.
-
-    An attribute rather than an entity, deliberately. Topology is static -- a
-    panel's position in a chain does not change without an electrician -- so a
-    binary sensor would be a permanent row recording one unchanging boolean into
-    the database forever. It is also additive on an entity that already exists,
-    so it reaches an upgraded install without touching the registry: no
-    `entity_id`, no `unique_id`, no `state_class`, no statistics.
-
-    Not a Repair, for the reason the Repairs list means something: nothing is
-    broken and there is nothing to act on. The panel is wired the way it is wired.
+    Backs Current Power, Feed Through Power, Battery Power, PV Power, Grid Power
+    and Site Power. The attributes that qualify one of them alone belong to that
+    sensor's own subclass -- `SpanPanelCurrentPowerSensor`,
+    `SpanPanelFeedthroughPowerSensor` -- and never here, where they would read as
+    qualifying every other sensor's value too.
     """
 
     def __init__(
@@ -493,7 +478,6 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         device_info_override: DeviceInfo | None = None,
     ) -> None:
         """Initialize the enhanced panel power sensor."""
-        self._description_key = description.key
         super().__init__(data_coordinator, description, snapshot)
 
         if device_info_override is not None:
@@ -515,7 +499,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         return snapshot
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return additional state attributes including amperage calculation."""
         attributes: dict[str, Any] = {}
 
@@ -529,10 +513,97 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         else:
             attributes["amperage"] = None
 
-        if self._description_key == _GRID_POWER_KEY and _service_entrance_was_read(
-            self.coordinator
-        ):
-            attributes["at_service_entrance"] = self.coordinator.data.lugs_at_service_entrance
+        return attributes
+
+
+class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
+    """Current Power, which also says where this panel sits in the feed.
+
+    **It carries `at_service_entrance`.** It reads the upstream lugs' meter,
+    which is grid flow only where those lugs are the utility connection point. A
+    BESS wired ahead of the main lugs, or a panel fed by another panel, leaves it
+    metering that panel's own feed instead, and `power_flow_grid` -- the `Grid
+    Power Flow` sensor -- is then the site-level figure. Both readings are
+    correct; they simply stop being the same number.
+
+    That disagreement is what this attribute exists for. Someone whose two grid
+    figures differ has no way to tell a topology from a fault, and the answer now
+    sits on the sensor they are already looking at.
+
+    Published only where it is a reading -- see `_service_entrance_was_read`. A
+    guess is worse here than no answer, because either value is one a user would
+    act on.
+
+    **And `fed_by_device_type` beside it**: the class of the device feeding the
+    upstream lugs, as the lugs' `connection/fed-by-device-type` states it --
+    `bess` for a battery ahead of the main lugs, `distribution-enclosure` for
+    another panel. Where `at_service_entrance` says the lugs are not the utility
+    connection, this says what they are connected to instead. Omitted where the
+    lugs have not published it.
+
+    Attributes rather than entities, deliberately. Topology is static -- a
+    panel's position in a chain does not change without an electrician -- so a
+    sensor would be a permanent row recording one unchanging value into the
+    database forever. They are also additive on an entity that already exists,
+    so they reach an upgraded install without touching the registry: no
+    `entity_id`, no `unique_id`, no `state_class`, no statistics.
+
+    Not a Repair, for the reason the Repairs list means something: nothing is
+    broken and there is nothing to act on. The panel is wired the way it is wired.
+
+    Its own class, not a branch on `SpanPanelPowerSensor`, because
+    `_residual_field_paths` is a `ClassVar` and that class backs five other
+    sensors. Declaring the feeding class there would claim they all read it, and
+    a Repair consults the declaration to name the entities a dead field took
+    with it.
+    """
+
+    _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.lugs_fed_by_device_type",)
+    """The feeding device's class, read for an attribute rather than by the `value_fn`.
+
+    A plain residual and not an exemption: the adapter maps the upstream lugs'
+    `connection/fed-by-device-type`, so the producible gate covers it.
+    `panel.lugs_at_service_entrance` is not declared: the adapter maps no row
+    for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    """
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the power attributes, and where the panel sits in the feed where it has said."""
+        attributes = super().extra_state_attributes
+        snapshot = self.coordinator.data
+
+        if _service_entrance_was_read(self.coordinator):
+            attributes["at_service_entrance"] = snapshot.lugs_at_service_entrance
+        if snapshot.lugs_fed_by_device_type is not None:
+            attributes["fed_by_device_type"] = snapshot.lugs_fed_by_device_type
+
+        return attributes
+
+
+class SpanPanelFeedthroughPowerSensor(SpanPanelPowerSensor):
+    """Feed Through Power, which also says what the feedthrough feeds.
+
+    **It carries `feeds_role`**, the downstream lugs' `connection/feeds-role`:
+    what the panel says the feedthrough feeds, such as `LOADS`, or `UNUSED`,
+    which says the feedthrough was surveyed and nothing is connected to it.
+    `UNUSED` is a published answer, and the sensor stays where it is given:
+    removing a sensor an install already has would break it. Omitted where the
+    panel has no downstream lugs, they declare no role, or they have not
+    published one.
+
+    Its own class for the reason `SpanPanelCurrentPowerSensor` is: the role
+    qualifies this sensor's reading and no other's.
+    """
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the power attributes, and the feedthrough's role where the panel has said."""
+        attributes = super().extra_state_attributes
+        role = self.coordinator.data.feedthrough_feeds_role
+
+        if role is not None:
+            attributes["feeds_role"] = role
 
         return attributes
 

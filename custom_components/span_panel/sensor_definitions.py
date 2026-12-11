@@ -423,10 +423,27 @@ UPSTREAM_PROTECTION_RATING_SENSOR: Final = SpanPanelDataSensorEntityDescription(
 )
 """The protection ahead of the upstream lugs, beside `main_breaker_rating` and shaped like it."""
 
+SERVICE_RATING_SENSOR: Final = SpanPanelDataSensorEntityDescription(
+    key="service_rating",
+    derived=DerivedReason.NO_SOURCE_FIELD,
+    translation_key="service_rating",
+    native_unit_of_measurement=UnitOfElectricCurrent.AMPERE,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    entity_registry_enabled_default=False,
+    value_fn=lambda s: s.service_rating_a,
+)
+"""The utility service rating at the upstream lugs, shaped like `upstream_protection_rating`.
+
+A fact about the installation, not a limit: current monitoring judges the mains
+against `package_ratings.service_rating_a`, the main breaker else the upstream
+protection, and never against this.
+"""
+
 DECLARED_PANEL_READINGS: Final = (
     DeclaredPanelReading("panel.busbar_current_a", BUSBAR_CURRENT_SENSOR),
     DeclaredPanelReading("panel.frequency_hz", FREQUENCY_SENSOR),
     DeclaredPanelReading("panel.upstream_protection_rating_a", UPSTREAM_PROTECTION_RATING_SENSOR),
+    DeclaredPanelReading("panel.service_rating_a", SERVICE_RATING_SENSOR),
 )
 
 # ---------------------------------------------------------------------------
@@ -1043,33 +1060,36 @@ PV_METADATA_SENSORS: tuple[
 
 
 # Panel power sensor definitions
+CURRENT_POWER_SENSOR: Final = SpanPanelDataSensorEntityDescription(
+    key="instantGridPowerW",
+    field_path="panel.instant_grid_power_w",
+    translation_key="instant_grid_power",
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=lambda s: s.instant_grid_power_w,
+)
+"""Current Power: the upstream lugs' meter, rendered by `SpanPanelCurrentPowerSensor`."""
+
+FEEDTHROUGH_POWER_SENSOR: Final = SpanPanelDataSensorEntityDescription(
+    key="feedthroughPowerW",
+    field_path="panel.feedthrough_power_w",
+    # Unreliable in the SPAN API; see the module docstring (#234).
+    entity_registry_enabled_default=False,
+    translation_key="feedthrough_power",
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=lambda s: s.feedthrough_power_w,
+)
+"""Feed Through Power: the downstream lugs' meter, rendered by `SpanPanelFeedthroughPowerSensor`."""
+
 PANEL_POWER_SENSORS: tuple[
     SpanPanelDataSensorEntityDescription,
     SpanPanelDataSensorEntityDescription,
-] = (
-    SpanPanelDataSensorEntityDescription(
-        key="instantGridPowerW",
-        field_path="panel.instant_grid_power_w",
-        translation_key="instant_grid_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        device_class=SensorDeviceClass.POWER,
-        value_fn=lambda s: s.instant_grid_power_w,
-    ),
-    SpanPanelDataSensorEntityDescription(
-        key="feedthroughPowerW",
-        field_path="panel.feedthrough_power_w",
-        # Unreliable in the SPAN API; see the module docstring (#234).
-        entity_registry_enabled_default=False,
-        translation_key="feedthrough_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        device_class=SensorDeviceClass.POWER,
-        value_fn=lambda s: s.feedthrough_power_w,
-    ),
-)
+] = (CURRENT_POWER_SENSOR, FEEDTHROUGH_POWER_SENSOR)
 
 # Battery power sensor (conditionally created when BESS is commissioned)
 BATTERY_POWER_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(

@@ -18,9 +18,7 @@
   "distribution-enclosure/status/time-zone": "deliberate skip: no curated entity, because Home Assistant owns the time zone and a mismatch is a Repair rather than an entity, and a new install creates no vendor reading for it either. Only an install that already holds that disabled reading keeps it",
   "lugs/connection/backed-up": "whether the lugs' feed is backed up off-grid; topology no entity models",
   "lugs/connection/count": "no adapter maps it: it counts the physical units aggregated downstream (microinverters, packs), which nothing here models",
-  "lugs/connection/fed-by-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",
   "lugs/connection/feeds-device-status": "declared on this panel's only lugs, the upstream ones, and not published: the panel has no downstream lugs and so no feedthrough, and the feeds-* half of a lugs record is topology no entity models",
   "lugs/connection/feeds-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",
-  "lugs/connection/feeds-role": "what the lugs feed; read nowhere, since the lugs' role is fixed by which lugs they are",
-  "lugs/connection/service-rating": "the service's rating ahead of the lugs; no entity reads it, and the current monitor judges the mains by the breaker ahead of them"
+  "lugs/connection/feeds-role": "declared on this panel's only lugs, the upstream ones, and not published: only the downstream lugs' role is read, as the feedthrough power sensor's feeds_role, and upstream lugs feed this panel by being upstream"
 }

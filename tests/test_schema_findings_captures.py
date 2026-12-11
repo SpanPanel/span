@@ -49,71 +49,40 @@ class _Recorded:
     unread: frozenset[str] = frozenset()
 
 
-_MAIN32_CAPTURES: Final = _Recorded(
-    unread=frozenset(
-        {
-            "circuit.is_240v",
-            "panel.data_model_version",
-            "panel.lugs_fed_by_device_type",
-        }
-    )
-)
-"""The `main32_*` captures: nothing unresolved, no unit disagreement, three fields produced and unread.
+_EVERY_REPLAY: Final = _Recorded(unread=frozenset({"circuit.is_240v"}))
+"""Every replay: nothing unresolved, no unit disagreement, one field produced and unread.
 
-`circuit.is_240v` predates library 3.10.0. The other two are fields 3.10.0
-added, each filled from a property these captures declare: the enclosure's
-`info/data-model-version` and the upstream lugs' `connection/fed-by-device-type`.
-Nothing renders them yet. `circuit.poles`, from `breaker/poles`, is read by the
-`voltage` and `poles` attributes.
-"""
-
-_R202639_CAPTURES: Final = _Recorded(
-    unread=_MAIN32_CAPTURES.unread
-    | {
-        "panel.feedthrough_feeds_role",
-        "panel.service_rating_a",
-    }
-)
-"""The `r202639-*` captures: the `main32_*` three and two more fields library 3.10.0 added.
-
-These captures also declare the upstream lugs' `connection/service-rating`, and
-downstream lugs whose `connection/feeds-role` fills
-`panel.feedthrough_feeds_role`. The circuits' `info/dedicated`,
-`info/locations` and `info/tags`, which they declare too, are read as
-attributes of each circuit's power sensor.
-"""
-
-_R202645_CAPTURES: Final = _Recorded(
-    unread=_MAIN32_CAPTURES.unread | {"panel.service_rating_a"},
-)
-"""The `r202645-*` captures: as `r202639-*`, with no feedthrough role.
-
-These captures have upstream lugs only, so no downstream `connection/feeds-role`
-fills `panel.feedthrough_feeds_role`. The `connection/connection-point` r202645
-declares on each circuit is read as an attribute of its power sensor, beside the
-circuit facts `r202639-*` declares.
+`circuit.is_240v` predates library 3.10.0, and nothing renders it. Every field
+3.10.0 added is read: `circuit.poles` by the `voltage` and `poles` attributes,
+the circuit's `info/dedicated`, `info/locations`, `info/tags` and r202645's
+`connection/connection-point` as attributes of its power sensor, the upstream
+lugs' `connection/service-rating` by the Service Rating sensor and their
+`connection/fed-by-device-type` as the Current Power sensor's
+`fed_by_device_type`, the downstream lugs' `connection/feeds-role` as the Feed
+Through Power sensor's `feeds_role`, and the enclosure's
+`info/data-model-version` as the software version sensor's `data_model_version`.
 """
 
 _RECORDED: Final[Mapping[str, _Recorded]] = {
-    "main32_r202633": _MAIN32_CAPTURES,
-    "main32_r202639": _MAIN32_CAPTURES,
-    "r202639-a": _R202639_CAPTURES,
-    "r202639-b": _R202639_CAPTURES,
-    "r202639-c": _R202639_CAPTURES,
-    "r202639-d": _R202639_CAPTURES,
-    "r202639-e": _R202639_CAPTURES,
-    "r202639-f": _R202639_CAPTURES,
-    "main32_r202639-no-battery": _MAIN32_CAPTURES,
-    "main32_r202639-battery-unvalued": _MAIN32_CAPTURES,
-    "main32_r202639-unpublished-readings": _MAIN32_CAPTURES,
-    "main32_r202639-upstream-pv": _MAIN32_CAPTURES,
-    "r202645-a": _R202645_CAPTURES,
-    "r202645-c": _R202645_CAPTURES,
-    "r202645-e": _R202645_CAPTURES,
-    "r202645-g": _R202645_CAPTURES,
-    "main32_r202645": _MAIN32_CAPTURES,
-    "main32_r202645-cascade": _MAIN32_CAPTURES,
-    MIGRATED_STEM: _R202645_CAPTURES,
+    "main32_r202633": _EVERY_REPLAY,
+    "main32_r202639": _EVERY_REPLAY,
+    "r202639-a": _EVERY_REPLAY,
+    "r202639-b": _EVERY_REPLAY,
+    "r202639-c": _EVERY_REPLAY,
+    "r202639-d": _EVERY_REPLAY,
+    "r202639-e": _EVERY_REPLAY,
+    "r202639-f": _EVERY_REPLAY,
+    "main32_r202639-no-battery": _EVERY_REPLAY,
+    "main32_r202639-battery-unvalued": _EVERY_REPLAY,
+    "main32_r202639-unpublished-readings": _EVERY_REPLAY,
+    "main32_r202639-upstream-pv": _EVERY_REPLAY,
+    "r202645-a": _EVERY_REPLAY,
+    "r202645-c": _EVERY_REPLAY,
+    "r202645-e": _EVERY_REPLAY,
+    "r202645-g": _EVERY_REPLAY,
+    "main32_r202645": _EVERY_REPLAY,
+    "main32_r202645-cascade": _EVERY_REPLAY,
+    MIGRATED_STEM: _EVERY_REPLAY,
 }
 """What each replay's validation found, by the stem its expected-entity fixture is filed under."""
 

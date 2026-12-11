@@ -3545,6 +3545,20 @@
       "translation_key": "pv_vendor",
       "unit_of_measurement": null
     },
+    "span_masked-panel_service_rating": {
+      "device": "MASKED-PANEL",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_service_rating",
+      "hidden_by": null,
+      "original_name": "Service Rating",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "service_rating",
+      "unit_of_measurement": "A"
+    },
     "span_masked-panel_shed_total_time_remaining": {
       "device": "MASKED-PANEL",
       "device_class": "duration",

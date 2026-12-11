@@ -305,16 +305,23 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # Panel readings created only where the panel declares them, each read by
         # a `NO_SOURCE_FIELD` description: the adapter's reference payload
         # declares none of them. The upstream protection rating is also the
-        # current monitor's mains limit where the panel has no main breaker.
+        # current monitor's mains limit where the panel has no main breaker; the
+        # utility service rating never is.
         "panel.busbar_current_a": Producibility.UNMAPPED,
         "panel.frequency_hz": Producibility.UNMAPPED,
         "panel.upstream_protection_rating_a": Producibility.UNMAPPED,
+        "panel.service_rating_a": Producibility.UNMAPPED,
         # Whether the upstream lugs are the utility connection point, shown as
         # the grid power sensor's `at_service_entrance` attribute
-        # (`SpanPanelPowerSensor.extra_state_attributes`). The library answers
+        # (`SpanPanelCurrentPowerSensor.extra_state_attributes`). The library answers
         # it from the lugs' `connection/fed-by-device-id` and maps no row for
         # it: topology, not a reading.
         "panel.lugs_at_service_entrance": Producibility.UNMAPPED,
+        # What the feedthrough feeds, shown as the feedthrough power sensor's
+        # `feeds_role` attribute (`SpanPanelFeedthroughPowerSensor`). The
+        # adapter maps a row where the downstream lugs declare
+        # `connection/feeds-role`, and its reference payload declares none.
+        "panel.feedthrough_feeds_role": Producibility.UNMAPPED,
         # What a circuit's `connection/feeds-role` declares, which orients its
         # power and Net Energy as generation where the role is solar
         # (`energy_orientation.circuit_is_generation`).
@@ -505,6 +512,7 @@ def residual_field_paths() -> frozenset[str]:
         binary_sensor,
         select,
         sensor_circuit,
+        sensor_panel,
         switch,
     )
     from .entity import SpanPanelEntity  # pylint: disable=import-outside-toplevel
