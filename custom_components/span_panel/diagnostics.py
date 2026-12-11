@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
@@ -28,7 +28,7 @@ from .const import (
     PANEL_CA_PENDING,
 )
 from .counter_plausibility import implausible_counters
-from .extension import battery_key_of_scope
+from .extension import battery_key_of_scope, charger_key_of_scope
 from .helpers import (
     has_solar_source,
     identity_digest,
@@ -37,7 +37,12 @@ from .helpers import (
 )
 from .runtime import SpanPanelConfigEntry, loaded_runtime_data
 from .schema_validation import SchemaFindings
-from .util import SUB_DEVICE_BESS, battery_key_of_device_identifier
+from .util import (
+    SUB_DEVICE_BESS,
+    SUB_DEVICE_EVSE,
+    battery_key_of_device_identifier,
+    charger_key_of_device_identifier,
+)
 
 if TYPE_CHECKING:
     from .bess_binding import BessBinding, BessBindingMode
@@ -100,19 +105,20 @@ def _entity_registry_rows(
     is built to: every field is registry bookkeeping. `unique_id` embeds the panel
     serial, which `panel.serial_number` already carries. An entity on a
     battery's own card also embeds that card's battery key, which is usually
-    the battery's serial; it is digested where it appears, as the `battery`
-    block digests it (`_shown_battery_key`), so the row still says which card
-    it is on.
+    the battery's serial, and one on a charger's card the charger's key, its
+    serial; each is shown where it appears as the `battery` and `evse` blocks
+    show it (`shown_sub_device_key`), so the row still says which card it is
+    on.
     """
     registry = er.async_get(hass)
-    card_keys = _own_battery_card_keys(hass, entry, snapshot.serial_number)
+    cards = _keyed_cards(hass, entry, snapshot)
 
     def unique_id_shown(registry_entry: er.RegistryEntry) -> str:
-        key = None if registry_entry.device_id is None else card_keys.get(registry_entry.device_id)
-        if key is None:
+        card = None if registry_entry.device_id is None else cards.get(registry_entry.device_id)
+        if card is None:
             return registry_entry.unique_id
         return registry_entry.unique_id.replace(
-            f"_{SUB_DEVICE_BESS}_{key}", f"_{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, key)}"
+            f"_{card.token}_{card.key}", f"_{card.token}_{card.shown}"
         )
 
     return sorted(
@@ -422,54 +428,88 @@ class BatteryBlock(TypedDict):
     batteries: dict[str, BatteryRow]
 
 
-def _shown_battery_key(snapshot: SpanPanelSnapshot, key: str) -> str:
-    """Return a battery key as diagnostics show it: a feeding circuit's id as `circuits` shows it, else digested.
+def shown_sub_device_key(key: str, feed_circuit_id: str | None) -> str:
+    """Return a battery's or a charger's key as diagnostics show it: its feeding circuit's id as `circuits` shows it, else digested.
 
-    A battery's key is its serial, else the circuit feeding it, else its device
-    id, and a device id can embed a serial too, so every key but a circuit's is
-    digested as the capability tokens are. A key no battery holds now -- an own
-    card's from before its key moved -- is digested too.
+    A battery's key is its serial, else the circuit feeding it, else its
+    device id; a charger's is its serial, else its device id. A device id can
+    embed a serial too, so every key but a circuit's is digested as the
+    capability tokens are. A key no device holds now -- a card's from before
+    its key moved -- has no feeding circuit, and is digested too.
     """
-    battery = snapshot.batteries.get(key)
-    if battery is not None and battery.feed_circuit_id == key:
+    if feed_circuit_id is not None and key == feed_circuit_id:
         return key
     return identity_digest(key)
 
 
-def _own_battery_card_keys(
-    hass: HomeAssistant, entry: SpanPanelConfigEntry, panel_identifier: str
-) -> dict[str, str]:
-    """`{registry device id: battery key}` for every battery's own card this entry registers, current or not."""
-    keys: dict[str, str] = {}
+def _shown_battery_key(snapshot: SpanPanelSnapshot, key: str) -> str:
+    """Return a battery key as diagnostics show it (`shown_sub_device_key`)."""
+    battery = snapshot.batteries.get(key)
+    return shown_sub_device_key(key, None if battery is None else battery.feed_circuit_id)
+
+
+def _shown_charger_key(snapshot: SpanPanelSnapshot, key: str) -> str:
+    """Return a charger key as diagnostics show it (`shown_sub_device_key`)."""
+    charger = snapshot.evse.get(key)
+    return shown_sub_device_key(key, None if charger is None else charger.feed_circuit_id)
+
+
+@dataclass(frozen=True, slots=True)
+class _KeyedCard:
+    """A card whose identifier, and its entities' unique ids, carry a device's key after `_{token}_`."""
+
+    token: str
+    """`bess` for a battery's own card, `evse` for a charger's."""
+
+    key: str
+    shown: str
+    """The key as diagnostics show it."""
+
+
+def _keyed_cards(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> dict[str, _KeyedCard]:
+    """`{registry device id: card}` for every battery's own card and charger's card this entry registers, current or not."""
+    panel_identifier = snapshot.serial_number
+    cards: dict[str, _KeyedCard] = {}
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         for domain, identifier in device.identifiers:
-            key = (
-                battery_key_of_device_identifier(panel_identifier, identifier)
-                if domain == DOMAIN
-                else None
-            )
-            if key is not None:
-                keys[device.id] = key
-    return keys
+            if domain != DOMAIN:
+                continue
+            battery_key = battery_key_of_device_identifier(panel_identifier, identifier)
+            if battery_key is not None:
+                shown = _shown_battery_key(snapshot, battery_key)
+                cards[device.id] = _KeyedCard(SUB_DEVICE_BESS, battery_key, shown)
+            charger_key = charger_key_of_device_identifier(panel_identifier, identifier)
+            if charger_key is not None:
+                shown = _shown_charger_key(snapshot, charger_key)
+                cards[device.id] = _KeyedCard(SUB_DEVICE_EVSE, charger_key, shown)
+    return cards
 
 
 def _curation_shown(
     snapshot: SpanPanelSnapshot, records: dict[str, dict[str, str]]
 ) -> dict[str, dict[str, str]]:
-    """Return the curation records, each battery key in a key's scope shown by `_shown_battery_key`.
+    """Return the curation records, each battery or charger key in a key's scope shown as `_keyed_cards` shows it.
 
-    A key is `{scope}/{node}/{property}`, and a battery's own scope is
-    `bess_{battery key}`; the node and property are Homie ids, which hold no
-    `/`, so the scope is everything before the last two.
+    A key is `{scope}/{node}/{property}`, a battery's own scope is
+    `bess_{battery key}` and a charger's `evse_{charger key}`; the node and
+    property are Homie ids, which hold no `/`, so the scope is everything
+    before the last two.
     """
     shown: dict[str, dict[str, str]] = {}
     for key, record in records.items():
         parts = key.rsplit("/", 2)
-        battery_key = battery_key_of_scope(parts[0]) if len(parts) == 3 else None
-        if battery_key is None:
+        scope = parts[0] if len(parts) == 3 else None
+        battery_key = None if scope is None else battery_key_of_scope(scope)
+        charger_key = None if scope is None else charger_key_of_scope(scope)
+        if battery_key is not None:
+            scope = f"{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, battery_key)}"
+        elif charger_key is not None:
+            scope = f"{SUB_DEVICE_EVSE}_{_shown_charger_key(snapshot, charger_key)}"
+        else:
             shown[key] = record
             continue
-        scope = f"{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, battery_key)}"
         shown["/".join((scope, *parts[1:]))] = record
     return shown
 
@@ -602,11 +642,13 @@ async def async_get_config_entry_diagnostics(
             "tabs": circuit.tabs,
         }
 
+    # Each charger by its key, and its node id, shown as its card's entities
+    # show it: a charger's key is its serial.
     evse_data: dict[str, dict[str, Any]] = {}
     if snapshot.evse:
         for evse_id, evse in snapshot.evse.items():
-            evse_data[evse_id] = {
-                "node_id": evse.node_id,
+            evse_data[_shown_charger_key(snapshot, evse_id)] = {
+                "node_id": shown_sub_device_key(evse.node_id, evse.feed_circuit_id),
                 "feed_circuit_id": evse.feed_circuit_id,
                 "status": evse.status,
                 "lock_state": evse.lock_state,

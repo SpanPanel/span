@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterator, Mapping
 import json
 from typing import Final
 
+from homeassistant.components.persistent_notification import async_dismiss
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -27,6 +28,7 @@ import pytest
 
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.id_builder import build_circuit_unique_id
+from custom_components.span_panel.notices import read_translations
 
 from .captures_replay import RetainedTree, capture, description, devices_of_type, snapshot
 from .replayed_panel import Panel, replayed_panels
@@ -219,9 +221,35 @@ async def set_up(hass: HomeAssistant, panel: Panel) -> None:
     await panel.push(panel.tree)
 
 
+NOTICE_SECTION: Final = "solar_migration"
+"""The notice's section in `notifications/*.json`."""
+
+LANGUAGES: Final = ("en", "es", "fr", "ja", "pt")
+
+
+def notice_id(panel: Panel) -> str:
+    return f"{DOMAIN}_solar_migration_{panel.entry.entry_id}"
+
+
 def notified(hass: HomeAssistant, panel: Panel) -> bool:
     notifications: Mapping[str, object] = hass.data.get("persistent_notification", {})
-    return f"span_solar_migration_{panel.entry.entry_id}" in notifications
+    return notice_id(panel) in notifications
+
+
+def notice(hass: HomeAssistant, panel: Panel) -> tuple[str, str]:
+    """Return the notice's title and message, or fail where none is shown."""
+    notifications: Mapping[str, Mapping[str, str]] = hass.data.get("persistent_notification", {})
+    shown = notifications.get(notice_id(panel))
+    assert shown is not None, "no solar migration notice is shown"
+    return shown["title"], shown["message"]
+
+
+def assert_says_nothing_needs_doing(hass: HomeAssistant, panel: Panel, case: str) -> None:
+    """Assert the notice says what happened in `case`, in English, and asks for nothing."""
+    english = read_translations("en", NOTICE_SECTION)
+    assert notice(hass, panel) == (english["title"], english[case])
+    assert "Nothing needs doing" in english[case]
+    assert "reconfigure" not in english[case].lower()
 
 
 # ---------------------------------------------------------------------------
@@ -285,13 +313,13 @@ async def test_a_second_pv_typed_circuit_does_not_turn_a_migration_into_a_refusa
     assert_moved_onto(hass, panel, rows, feeding_circuit(tree))
 
 
-async def test_several_inverters_and_no_binding_still_notify(
+async def test_several_inverters_and_no_binding_leave_the_rows_and_say_so(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
     """Two inverters, each fed by its own circuit, and nothing bound: nothing says which the tabs were.
 
-    The rows stay, the flag stays latched for a later setup, and the
-    notification asks for the solar settings to be reconfigured.
+    The rows stay, the flag stays latched for a later setup, and the notice
+    says so and that nothing needs doing.
     """
     tree = one_inverter()
     panel, rows = pending(hass, panels, with_second_inverter(tree, fed_by=other_circuit(tree)))
@@ -301,7 +329,49 @@ async def test_several_inverters_and_no_binding_still_notify(
     assert panel.runtime.pv_binding.bound_key is None
     assert_untouched(hass, panel, rows)
     assert panel.entry.data.get(PENDING) is True
+    assert_says_nothing_needs_doing(hass, panel, "several_inverters")
+
+
+async def test_a_dismissed_notice_stays_dismissed_while_the_flag_stays_latched(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Each setup tries again, and says nothing it already said: the user dismissed it."""
+    tree = one_inverter()
+    several = with_second_inverter(tree, fed_by=other_circuit(tree))
+    panel, rows = pending(hass, panels, several)
+    await set_up(hass, panel)
     assert notified(hass, panel)
+
+    async_dismiss(hass, notice_id(panel))
+    await hass.async_block_till_done()
+    await panel.restart_on(several)
+
+    assert panel.entry.data.get(PENDING) is True
+    assert_untouched(hass, panel, rows)
+    assert not notified(hass, panel)
+
+
+async def test_the_notice_is_in_the_user_s_language(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    tree = one_inverter()
+    panel, _rows = pending(hass, panels, with_second_inverter(tree, fed_by=other_circuit(tree)))
+    hass.config.language = "es"
+
+    await set_up(hass, panel)
+
+    spanish = read_translations("es", NOTICE_SECTION)
+    assert notice(hass, panel) == (spanish["title"], spanish["several_inverters"])
+    assert spanish["title"] != read_translations("en", NOTICE_SECTION)["title"]
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_has_the_notice(language: str) -> None:
+    """Each file carries the notice's strings, under English's keys, and none asks for the solar settings."""
+    text = read_translations(language, NOTICE_SECTION)
+    assert text.keys() == read_translations("en", NOTICE_SECTION).keys()
+    assert text.keys() == {"title", "circuit_taken", "several_inverters"}
+    assert all(value.strip() for value in text.values())
 
 
 @pytest.mark.parametrize(
@@ -388,7 +458,7 @@ async def test_one_pv_typed_circuit_still_takes_the_rows(
 # ---------------------------------------------------------------------------
 
 
-async def test_a_circuit_that_already_has_its_sensors_keeps_the_notification(
+async def test_a_circuit_that_already_has_its_sensors_is_told_once_and_not_tried_again(
     hass: HomeAssistant, hass_storage: dict[str, object], panels: Callable[..., Panel]
 ) -> None:
     """An entry latched under an earlier release, whose fed circuit's sensors are registered, still loads.
@@ -397,8 +467,9 @@ async def test_a_circuit_that_already_has_its_sensors_keeps_the_notification(
     and the flag stayed latched while the platforms registered the circuits'
     sensors and the binding recorded the circuit. The first setup after the
     upgrade now chooses that circuit, whose sensors hold the unique ids the
-    rows would move to. Nothing moves, the setup loads, the flag stays latched
-    and the notification is raised. Fails while the migration moves the rows
+    rows would move to. Nothing moves, the setup loads, the notice says so
+    and that nothing needs doing, and the flag is cleared: no later setup
+    can move them either. Fails while the migration moves the rows
     regardless: the registry refuses the move and the setup fails.
     """
     tree = fed_twice(one_inverter())
@@ -413,8 +484,15 @@ async def test_a_circuit_that_already_has_its_sensors_keeps_the_notification(
 
     assert_untouched(hass, panel, rows)
     assert panel.power(feeding_circuit(tree)) == taken
-    assert panel.entry.data.get(PENDING) is True
-    assert notified(hass, panel)
+    assert PENDING not in panel.entry.data
+    assert_says_nothing_needs_doing(hass, panel, "circuit_taken")
+
+    async_dismiss(hass, notice_id(panel))
+    await hass.async_block_till_done()
+    await panel.restart_on(tree)
+
+    assert not notified(hass, panel)
+    assert_untouched(hass, panel, rows)
 
 
 def _record(hass_storage: dict[str, object], panel: Panel) -> object:
@@ -429,7 +507,7 @@ async def test_two_rows_for_one_sensor_move_nothing(
 
     Moving the first would leave the second with a unique id the first now
     holds, which the registry refuses, so the setup would fail half-moved.
-    The rows stay, the flag stays latched and the notification is raised.
+    The rows stay, the flag is cleared and the notice says so.
     """
     panel, rows = pending(hass, panels, one_inverter())
     extra = (
@@ -450,5 +528,5 @@ async def test_two_rows_for_one_sensor_move_nothing(
     row = er.async_get(hass).async_get(extra)
     assert row is not None
     assert row.unique_id == "span_synthetic-other-serial_solar_current_power"
-    assert panel.entry.data.get(PENDING) is True
-    assert notified(hass, panel)
+    assert PENDING not in panel.entry.data
+    assert_says_nothing_needs_doing(hass, panel, "circuit_taken")

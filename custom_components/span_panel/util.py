@@ -124,7 +124,7 @@ def classify_sub_device_identifier(identifier: str, panel_identifier: str) -> st
         return SUB_DEVICE_BESS
     if identifier == mid_device_identifier(panel_identifier):
         return SUB_DEVICE_MID
-    if _key_after(_charger_identifier_prefix(panel_identifier), identifier) is not None:
+    if charger_key_of_device_identifier(panel_identifier, identifier) is not None:
         return SUB_DEVICE_EVSE
     if pv_device_ref(identifier, panel_identifier) is not None:
         return SUB_DEVICE_PV
@@ -236,6 +236,18 @@ def evse_device_identifier(panel_identifier: str, node_id: str) -> str:
 def _charger_identifier_prefix(panel_identifier: str) -> str:
     """Return what every charger card's identifier on this panel starts with: `{panel serial}_evse_`."""
     return f"{panel_identifier}_{SUB_DEVICE_EVSE}_"
+
+
+def charger_key_of_device_identifier(panel_identifier: str, identifier: str) -> str | None:
+    """Return the charger key a charger's card's identifier carries on this panel, or None.
+
+    The reading end of `evse_device_identifier`, as
+    `battery_key_of_device_identifier` is of a battery's card: it answers only
+    for an identifier of exactly that form, with this panel's identifier as
+    given and a non-empty key, and returns the key whole, reading nothing in
+    it.
+    """
+    return _key_after(_charger_identifier_prefix(panel_identifier), identifier)
 
 
 def bess_device_info(

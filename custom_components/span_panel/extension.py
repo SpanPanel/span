@@ -172,7 +172,21 @@ def battery_key_of_scope(scope: str) -> str | None:
     diagnostics must to digest it. The battery card's own scope, `bess`, carries
     none.
     """
-    prefix = f"{SUB_DEVICE_BESS}_"
+    return _key_of_scope(SUB_DEVICE_BESS, scope)
+
+
+def charger_key_of_scope(scope: str) -> str | None:
+    """Return the charger key a charger's scope carries, `evse_{key}`, or None for any other scope.
+
+    The reading end of `extension_scope` for a charger, as
+    `battery_key_of_scope` is for a battery, for diagnostics to digest it.
+    """
+    return _key_of_scope(SUB_DEVICE_EVSE, scope)
+
+
+def _key_of_scope(token: str, scope: str) -> str | None:
+    """Return what follows `{token}_` in `scope`, whole, where it starts with it and that is not empty."""
+    prefix = f"{token}_"
     if not scope.startswith(prefix):
         return None
     return scope.removeprefix(prefix) or None

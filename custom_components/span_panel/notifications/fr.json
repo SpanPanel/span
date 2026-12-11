@@ -22,5 +22,10 @@
     "above_service_rating": "**{circuit}** : les calibres {package} que vous avez copiés depuis l'application SPAN dépassent ensemble le calibre de l'alimentation principale du panneau, soit {service} A (son disjoncteur principal ou, à défaut, la protection amont) ; ils ont donc été supprimés.",
     "service_rating_undeclared": "**{circuit}** : le panneau n'indique plus de calibre de l'alimentation principale (son disjoncteur principal ou, à défaut, la protection amont) ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés.",
     "panel_describes_breakers": "**{circuit}** : le panneau publie désormais chaque circuit d'un disjoncteur multicharge avec son propre calibre, que la surveillance du courant utilise ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés."
+  },
+  "solar_migration": {
+    "title": "Panneau SPAN : les entités solaires d'une version précédente ont été laissées telles quelles",
+    "circuit_taken": "Les entités solaires créées par une version précédente de cette intégration n'ont pas pu être déplacées vers les capteurs de votre circuit solaire, car ce circuit a déjà ses propres capteurs, qui portent ses mesures. Les anciennes entités solaires restent telles quelles, avec leur historique. Aucune action n'est nécessaire.",
+    "several_inverters": "Les entités solaires créées par une version précédente de cette intégration n'ont pas été déplacées vers les capteurs d'un circuit, car plusieurs circuits alimentent des onduleurs solaires et rien n'indique lequel ces entités mesuraient. Les anciennes entités solaires restent telles quelles, avec leur historique, et les capteurs propres à chaque circuit portent ses mesures. Aucune action n'est nécessaire : l'intégration réessaie à chaque démarrage."
   }
 }

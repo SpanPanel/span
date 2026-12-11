@@ -838,9 +838,10 @@ name, and a log attached to an issue would publish them.
 ### Diagnostics
 
 **Download diagnostics** on the integration's page includes the panel's device tree, every device and property it publishes, with serial numbers, device ids and
-site details masked. It also lists the ratings you copied from the SPAN app for each circuit, with the spaces they were copied for and whether they apply, are
-waiting on a value the panel has not sent yet, or are kept without being applied on a circuit across two spaces, and any the integration removed that a
-notification reported and you have not yet dismissed.
+site details masked. A battery's or a charger's serial number is masked wherever else the download names that device, including in its entities' unique IDs. It
+also lists the ratings you copied from the SPAN app for each circuit, with the spaces they were copied for and whether they apply, are waiting on a value the
+panel has not sent yet, or are kept without being applied on a circuit across two spaces, and any the integration removed that a notification reported and you
+have not yet dismissed.
 
 ## Development
 

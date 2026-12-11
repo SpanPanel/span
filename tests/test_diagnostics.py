@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 import json
 from types import SimpleNamespace
+from typing import Final
 from unittest.mock import AsyncMock, MagicMock
 
 from homeassistant.components.diagnostics import REDACTED
@@ -14,12 +15,14 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.components.diagnostics import (
     get_diagnostics_for_config_entry,
 )
 from pytest_homeassistant.typing import ClientSessionGenerator
 from span_panel_api import (
+    ExtensionSubject,
     FieldMetadata,
     MaskedTree,
     SpanBatterySnapshot,
@@ -48,8 +51,9 @@ from custom_components.span_panel.curation import (
 )
 from custom_components.span_panel.diagnostics import (
     async_get_config_entry_diagnostics,
+    shown_sub_device_key,
 )
-from custom_components.span_panel.extension import create_extension_sensors
+from custom_components.span_panel.extension import create_extension_sensors, extension_curation_key
 from custom_components.span_panel.helpers import identity_digest
 from custom_components.span_panel.migrations import (
     CURRENT_CONFIG_MINOR_VERSION,
@@ -58,9 +62,10 @@ from custom_components.span_panel.migrations import (
 from custom_components.span_panel.notices import async_restore
 from custom_components.span_panel.package_rating_manager import PackageRatingManager
 from custom_components.span_panel.pv_binding import PvBinding, StoredPvBinding, resolve
+from custom_components.span_panel.util import evse_device_identifier
 
 from .adapter_fixtures import schema_one_snapshot, schema_one_tree
-from .captures_replay import replay
+from .captures_replay import capture, replay
 from .conftest import FLAT_PANEL_SCHEMA
 from .factories import (
     SpanBatterySnapshotFactory,
@@ -71,6 +76,10 @@ from .factories import (
     pv_binding_for,
 )
 from .helpers import register_panel_device
+from .replayed_panel import Panel, replayed_panels
+
+CHARGER_CAPTURE: Final = "r202645-g"
+"""A capture with a charger, which keys it by its serial."""
 
 
 async def test_config_entry_diagnostics_includes_redacted_runtime_data(
@@ -170,8 +179,9 @@ async def test_config_entry_diagnostics_includes_redacted_runtime_data(
         "device_type": "circuit",
         "tabs": [5, 6],
     }
-    assert result["evse"]["evse-0"] == {
-        "node_id": "evse-0",
+    # A charger's key and node id are its serial, so both are digested.
+    assert result["evse"][identity_digest("evse-0")] == {
+        "node_id": identity_digest("evse-0"),
         "feed_circuit_id": "evse_circuit_1",
         "status": "CHARGING",
         "lock_state": "LOCKED",
@@ -969,3 +979,66 @@ async def test_a_refused_entry_downloads_why_it_is_not_loaded(
     dumped = json.dumps(result)
     for secret in ("access-secret", "mqtt-user", "mqtt-password"):
         assert secret not in dumped
+
+# -- a charger's serial -------------------------------------------------------
+
+
+@pytest.fixture
+def panels(hass: HomeAssistant) -> Iterator[Callable[..., Panel]]:
+    with replayed_panels(hass) as make:
+        yield make
+
+
+# The replayed panel's coordinator leaves its refresh timer scheduled at teardown.
+@pytest.mark.parametrize("expected_lingering_timers", [True])
+async def test_diagnostics_hold_no_charger_serial(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """A charger is keyed by its serial: the `evse` block, its entities' ids and its curation records show it digested.
+
+    Masked, not dropped: the charger, every entity of its card and its curation
+    record are still there, under the digest.
+    """
+    tree = capture(CHARGER_CAPTURE).tree()
+    panel = panels(tree)
+    await panel.set_up(tree)
+    (charger_key,) = panel.snapshot.evse
+    serial = panel.snapshot.evse[charger_key].serial_number
+    assert serial is not None
+    assert serial == charger_key, "the capture keys its charger by its serial"
+    curation_key = extension_curation_key(
+        ExtensionSubject(kind="evse", instance_key=charger_key), "evse/vendor-reading"
+    )
+    assert curation_key is not None
+    await async_save_record(hass, panel.entry, curation_key, CurationRecord(promote=True))
+    # The overlay is read at setup.
+    await panel.restart_on(tree)
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, panel.entry)
+
+    assert serial.lower() not in json.dumps(diagnostics).lower()
+    shown = identity_digest(charger_key)
+    assert diagnostics["evse"] == {
+        shown: {**diagnostics["evse"][shown], "node_id": identity_digest(charger_key)}
+    }
+    charger_card = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, evse_device_identifier(panel.serial, charger_key)), panel.entry.entry_id
+    )
+    assert charger_card is not None
+    on_card = er.async_entries_for_device(er.async_get(hass), charger_card.id, True)
+    card_rows = [row for row in diagnostics["entities"] if row["device_id"] == charger_card.id]
+    assert len(card_rows) == len(on_card)
+    # The charger's own entities carry its key; its feed circuit's, on the same card, do not.
+    keyed = [row for row in card_rows if "_evse_" in row["unique_id"]]
+    assert keyed
+    assert all(f"_evse_{shown}_" in row["unique_id"] for row in keyed)
+    assert list(diagnostics["adopted_curation"]) == [
+        curation_key.replace(f"evse_{charger_key}/", f"evse_{shown}/")
+    ]
+
+
+def test_a_charger_keyed_by_its_feeding_circuit_is_shown_as_it() -> None:
+    """A battery's and a charger's rule: its feeding circuit's id is shown as `circuits` shows it, any other key digested."""
+    assert shown_sub_device_key("circuit-5", "circuit-5") == "circuit-5"
+    assert shown_sub_device_key("dt-0000-00000", "circuit-5") == identity_digest("dt-0000-00000")
+    assert shown_sub_device_key("dt-0000-00000", None) == identity_digest("dt-0000-00000")

@@ -65,9 +65,9 @@ into a guaranteed outage with the credential no safer."""
 SOLAR_MIGRATION_PENDING = "solar_migration_pending"
 """Set in `entry.data` by the v3 -> v4 migration while release 1's solar entities are still to move.
 
-Only that migration sets it. Setup moves the entities and clears it, or leaves
-it latched for the next setup where nothing says which circuit they were; see
-`solar_migration`."""
+Only that migration sets it. Setup moves the entities and clears it, clears it
+where they cannot move, or leaves it latched for the next setup where nothing
+says which circuit they were; see `solar_migration`."""
 
 # Binary sensor / status field keys (used in entity definitions)
 SYSTEM_DOOR_STATE = "doorState"

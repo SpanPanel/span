@@ -19,17 +19,23 @@ Where no circuit is chosen:
 - no inverter is fed by a circuit, so the rows have nothing to become and are
   removed, and the flag is cleared;
 - several are, and nothing is bound, so nothing says which the tabs were: the
-  rows stay, the flag stays latched for the next setup, and a notification asks
-  for the solar settings to be reconfigured.
+  rows stay, and the flag stays latched, so each later setup tries again.
 
 **A circuit whose sensors are already registered.** An entry latched under an
 earlier release, which refused it, has had its platforms register the fed
 circuits' sensors since, and its binding often names one of those circuits.
 The registry refuses to give a row a unique id another row holds, so nothing
-moves where any row's target is taken: the rows stay, the flag stays latched
-and the same notification is raised, as that release left the entry. Two rows
-that would become the same sensor are treated the same way, because moving
-the first would leave the second refused.
+moves where any row's target is taken: the rows stay, and the flag is cleared,
+because those sensors will not go away and no later setup could move the rows
+either. Two rows that would become the same sensor are treated the same way,
+because moving the first would leave the second refused.
+
+**What the user is told.** Where the rows stay, a notice says what happened
+and that nothing needs doing: the old entities keep their history, and the
+circuits' own sensors carry the readings. It is translated
+(`notifications/*.json`) and durable (`notices`), and raised once per case
+(`notices.async_raise_on_change`), so a setup that tries again with the flag
+latched does not put a dismissed notice back.
 
 **When.** In setup, after the binding is resolved and before the platforms are
 forwarded, so the platforms build the circuit's sensors on the moved rows. Run
@@ -45,15 +51,15 @@ from __future__ import annotations
 
 from collections import Counter
 import logging
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal
 
-from homeassistant.components.persistent_notification import async_create
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .const import SOLAR_MIGRATION_PENDING
 from .entry_reloads import async_update_entry_data_applied
 from .id_builder import build_circuit_unique_id
+from .notices import async_raise_on_change, read_translations
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -70,6 +76,30 @@ _SOLAR_SUFFIX_TO_DESCRIPTION_KEY: Final[dict[str, str]] = {
     "_solar_net_energy": "netEnergyWh",
 }
 """Each release 1 solar row's unique-id suffix, and the circuit sensor it becomes."""
+
+_NOTICE: Final = "solar_migration"
+"""The notice's id, and its section in `notifications/*.json`."""
+
+type _NoticeCase = Literal["circuit_taken", "several_inverters"]
+"""Why the rows stay: each is a message of the notice, and what it was raised for."""
+
+_NOTICE_FALLBACK: Final[dict[str, str]] = {
+    "title": "SPAN Panel: solar entities from an earlier version left as they were",
+    "circuit_taken": (
+        "The solar entities an earlier version of this integration created could not be moved "
+        "onto your solar circuit's sensors, because that circuit already has sensors of its "
+        "own, which carry its readings. The old solar entities stay as they were, with their "
+        "history. Nothing needs doing."
+    ),
+    "several_inverters": (
+        "The solar entities an earlier version of this integration created were not moved onto "
+        "a circuit's sensors, because several circuits feed solar inverters and nothing says "
+        "which one those entities measured. The old solar entities stay as they were, with "
+        "their history, and each circuit's own sensors carry its readings. Nothing needs "
+        "doing: the integration tries again each time it starts."
+    ),
+}
+"""English text for the notice, used when a translation cannot be read, as `extension._OVERFLOW_FALLBACK` is."""
 
 
 def v1_solar_circuit(snapshot: SpanPanelSnapshot, pv_binding: PvBinding) -> str | None:
@@ -94,14 +124,14 @@ def _fed_inverter_circuits(snapshot: SpanPanelSnapshot) -> list[str]:
     ]
 
 
-@callback
-def async_migrate_v1_solar_entities(
+async def async_migrate_v1_solar_entities(
     hass: HomeAssistant, entry: ConfigEntry, snapshot: SpanPanelSnapshot, pv_binding: PvBinding
 ) -> None:
     """Move release 1's solar rows onto their circuit, while the entry's flag is latched.
 
     Called by `async_setup_entry` with the setup snapshot and the binding
-    resolved from it, before the platforms are forwarded.
+    resolved from it, before the platforms are forwarded. A coroutine only to
+    read the notice's translation off disk.
     """
     if not entry.data.get(SOLAR_MIGRATION_PENDING, False):
         return
@@ -111,12 +141,13 @@ def async_migrate_v1_solar_entities(
         taken = _taken(hass, moves)
         if taken:
             _LOGGER.warning(
-                "Circuit %s already has the solar entities' unique IDs (%s) — cannot "
-                "auto-migrate solar entities. Please reconfigure solar manually.",
+                "Circuit %s already has the solar entities' unique IDs (%s); the release 1 "
+                "solar entities stay as they are",
                 circuit_id,
                 ", ".join(taken),
             )
-            _notify(hass, entry)
+            await _async_notify(hass, entry, "circuit_taken")
+            _clear_flag(hass, entry)
             return
         _move_rows(hass, moves, circuit_id)
         _clear_flag(hass, entry)
@@ -128,22 +159,23 @@ def async_migrate_v1_solar_entities(
         _clear_flag(hass, entry)
         return
     _LOGGER.warning(
-        "Found %d inverters fed by circuits and none bound — cannot auto-migrate solar "
-        "entities. Please reconfigure solar manually.",
+        "Found %d inverters fed by circuits and none bound; the release 1 solar entities "
+        "stay as they are until a setup can tell which circuit they measured",
         len(fed),
     )
-    _notify(hass, entry)
+    await _async_notify(hass, entry, "several_inverters")
 
 
-def _notify(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Ask for the solar settings to be reconfigured, leaving the rows and the flag as they are."""
-    async_create(
+async def _async_notify(hass: HomeAssistant, entry: ConfigEntry, case: _NoticeCase) -> None:
+    """Say why the rows stay and that nothing needs doing, once per case."""
+    text = await hass.async_add_executor_job(read_translations, hass.config.language, _NOTICE)
+    async_raise_on_change(
         hass,
-        "Multiple PV circuits detected on your SPAN Panel. "
-        "Automatic solar entity migration cannot proceed. "
-        "Please reconfigure solar settings in the integration options.",
-        title="SPAN Panel: Solar Migration Required",
-        notification_id=f"span_solar_migration_{entry.entry_id}",
+        entry,
+        _NOTICE,
+        title=text.get("title") or _NOTICE_FALLBACK["title"],
+        message=text.get(case) or _NOTICE_FALLBACK[case],
+        fingerprint=case,
     )
 
 

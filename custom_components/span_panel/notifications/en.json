@@ -22,5 +22,10 @@
     "above_service_rating": "**{circuit}**: the {package} ratings you copied from the SPAN app add up to more than the panel's mains rating of {service} A (its main breaker, else the protection ahead of it), so they were removed.",
     "service_rating_undeclared": "**{circuit}**: the panel no longer reports a mains rating (its main breaker, else the protection ahead of it), so the {package} ratings you copied from the SPAN app were removed.",
     "panel_describes_breakers": "**{circuit}**: the panel now publishes each circuit of a multi-load breaker with its own rating, which current monitoring uses, so the {package} ratings you copied from the SPAN app were removed."
+  },
+  "solar_migration": {
+    "title": "SPAN Panel: solar entities from an earlier version left as they were",
+    "circuit_taken": "The solar entities an earlier version of this integration created could not be moved onto your solar circuit's sensors, because that circuit already has sensors of its own, which carry its readings. The old solar entities stay as they were, with their history. Nothing needs doing.",
+    "several_inverters": "The solar entities an earlier version of this integration created were not moved onto a circuit's sensors, because several circuits feed solar inverters and nothing says which one those entities measured. The old solar entities stay as they were, with their history, and each circuit's own sensors carry its readings. Nothing needs doing: the integration tries again each time it starts."
   }
 }

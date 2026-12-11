@@ -1001,7 +1001,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         # After the binding, which names the circuit, and before the forward and
         # the conversion, so release 1's solar entities are that circuit's when
         # the platforms build its sensors. See `solar_migration`.
-        async_migrate_v1_solar_entities(hass, entry, snapshot, pv_binding)
+        await async_migrate_v1_solar_entities(hass, entry, snapshot, pv_binding)
 
         # Before the forward, because a sub-device's `via_device_id` has to name a
         # device that already exists -- and because an adopted device whose whole
