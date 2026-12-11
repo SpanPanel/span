@@ -27,7 +27,9 @@ earlier release, which refused it, has had its platforms register the fed
 circuits' sensors since, and its binding often names one of those circuits.
 The registry refuses to give a row a unique id another row holds, so nothing
 moves where any row's target is taken: the rows stay, the flag stays latched
-and the same notification is raised, as that release left the entry.
+and the same notification is raised, as that release left the entry. Two rows
+that would become the same sensor are treated the same way, because moving
+the first would leave the second refused.
 
 **When.** In setup, after the binding is resolved and before the platforms are
 forwarded, so the platforms build the circuit's sensors on the moved rows. Run
@@ -41,6 +43,7 @@ it. Nothing else sets the flag.
 
 from __future__ import annotations
 
+from collections import Counter
 import logging
 from typing import TYPE_CHECKING, Final
 
@@ -166,12 +169,18 @@ def _moves(
 
 
 def _taken(hass: HomeAssistant, moves: list[tuple[er.RegistryEntry, str]]) -> list[str]:
-    """Return the target unique ids another row already holds, in any entry."""
+    """Return the target unique ids that cannot be given, in the order of the moves.
+
+    A target another row already holds, in any entry, and a target two rows
+    would move to: moving the first would leave the second refused.
+    """
     registry = er.async_get(hass)
+    counts = Counter((row.domain, row.platform, new_unique_id) for row, new_unique_id in moves)
     return [
         new_unique_id
         for row, new_unique_id in moves
-        if registry.async_get_entity_id(row.domain, row.platform, new_unique_id) is not None
+        if counts[(row.domain, row.platform, new_unique_id)] > 1
+        or registry.async_get_entity_id(row.domain, row.platform, new_unique_id) is not None
     ]
 
 

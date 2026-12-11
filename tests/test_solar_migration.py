@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterator, Mapping
 import json
 from typing import Final
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
@@ -36,6 +37,12 @@ ONE_INVERTER: Final = "main32_r202639"
 """A capture whose one inverter a circuit feeds: the shape every successful migration had."""
 
 PV_TYPE: Final = "energy.ebus.device.pv"
+
+ROLES: Final = "r202639-a"
+"""A capture that publishes circuit roles and no inverter."""
+
+SOLAR_ROLE_CIRCUIT: Final = "circuit-4"
+"""The circuit of `ROLES` a test has say it feeds SOLAR."""
 
 SECOND_INVERTER: Final = "synthetic-second-inverter"
 
@@ -197,6 +204,21 @@ def assert_untouched(hass: HomeAssistant, panel: Panel, rows: Mapping[str, str])
         assert row.unique_id == f"span_{panel.serial}{suffix}"
 
 
+async def set_up(hass: HomeAssistant, panel: Panel) -> None:
+    """Set the entry up, as `Panel.set_up` does, and check it asked for no reload before its first update.
+
+    Moving the rows and clearing the flag are what the setup applies, so
+    neither asks for one: the setup that migrated built the one client there
+    is. Counted before the first update, because a fresh install's first
+    update asks for a reload of its own, to name the circuit devices.
+    """
+    assert await hass.config_entries.async_setup(panel.entry.entry_id) is True
+    await hass.async_block_till_done()
+    assert panel.entry.state is ConfigEntryState.LOADED
+    assert len(panel.clients) == 1
+    await panel.push(panel.tree)
+
+
 def notified(hass: HomeAssistant, panel: Panel) -> bool:
     notifications: Mapping[str, object] = hass.data.get("persistent_notification", {})
     return f"span_solar_migration_{panel.entry.entry_id}" in notifications
@@ -221,7 +243,7 @@ async def test_the_migration_takes_the_bound_circuit(
     panel, rows = pending(hass, panels, with_second_inverter(tree, fed_by=second))
     bind(hass_storage, panel, second)
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     assert panel.runtime.pv_binding.bound_key == second
     assert_moved_onto(hass, panel, rows, second)
@@ -240,7 +262,7 @@ async def test_the_migration_takes_the_lone_inverters_feed_circuit_when_unbound(
     tree = one_inverter()
     panel, rows = pending(hass, panels, with_second_inverter(fed_twice(tree), fed_by=None))
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     assert panel.runtime.pv_binding.bound_key is None
     assert_moved_onto(hass, panel, rows, feeding_circuit(tree))
@@ -257,7 +279,7 @@ async def test_a_second_pv_typed_circuit_does_not_turn_a_migration_into_a_refusa
     tree = one_inverter()
     panel, rows = pending(hass, panels, fed_twice(tree))
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     assert panel.runtime.pv_binding.bound_key == feeding_circuit(tree)
     assert_moved_onto(hass, panel, rows, feeding_circuit(tree))
@@ -274,7 +296,7 @@ async def test_several_inverters_and_no_binding_still_notify(
     tree = one_inverter()
     panel, rows = pending(hass, panels, with_second_inverter(tree, fed_by=other_circuit(tree)))
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     assert panel.runtime.pv_binding.bound_key is None
     assert_untouched(hass, panel, rows)
@@ -298,12 +320,37 @@ async def test_no_inverter_keeps_the_cleanup_path(
     """
     panel, rows = pending(hass, panels, capture(name).tree())
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     registry = er.async_get(hass)
     assert [row for row in rows.values() if registry.async_get(row) is not None] == []
     assert PENDING not in panel.entry.data
     assert not notified(hass, panel)
+
+
+async def test_a_lone_solar_role_circuit_takes_the_rows(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """A circuit whose role is solar, with no inverter behind it, is where the rows go.
+
+    The panel publishes roles, and one circuit says it feeds SOLAR without an
+    inverter device behind it. That circuit is not typed `pv`, so the typing
+    rule found no circuit and removed the rows. It is a solar source of its
+    own, bound at first sight as a lone circuit-fed inverter is, and the rows
+    now migrate onto it: release 1 summed exactly such tabs.
+    """
+    tree = capture(ROLES).tree()
+    tree[SOLAR_ROLE_CIRCUIT]["connection/feeds-role"] = "SOLAR"
+    served = snapshot(tree)
+    assert served.publishes_solar_roles
+    assert served.pv_inverters == {}
+    assert served.circuits[SOLAR_ROLE_CIRCUIT].device_type != "pv"
+    panel, rows = pending(hass, panels, tree)
+
+    await set_up(hass, panel)
+
+    assert panel.runtime.pv_binding.bound_key == SOLAR_ROLE_CIRCUIT
+    assert_moved_onto(hass, panel, rows, SOLAR_ROLE_CIRCUIT)
 
 
 # ---------------------------------------------------------------------------
@@ -331,7 +378,7 @@ async def test_one_pv_typed_circuit_still_takes_the_rows(
     ]
     panel, rows = pending(hass, panels, served)
 
-    await panel.set_up(panel.tree)
+    await set_up(hass, panel)
 
     assert_moved_onto(hass, panel, rows, typed)
 
@@ -373,3 +420,35 @@ async def test_a_circuit_that_already_has_its_sensors_keeps_the_notification(
 def _record(hass_storage: dict[str, object], panel: Panel) -> object:
     stored = hass_storage.get(f"{DOMAIN}.pv_binding.{panel.entry.entry_id}")
     return stored.get("data") if isinstance(stored, dict) else None
+
+
+async def test_two_rows_for_one_sensor_move_nothing(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Two v1 rows in one entry that would become the same circuit sensor: nothing moves.
+
+    Moving the first would leave the second with a unique id the first now
+    holds, which the registry refuses, so the setup would fail half-moved.
+    The rows stay, the flag stays latched and the notification is raised.
+    """
+    panel, rows = pending(hass, panels, one_inverter())
+    extra = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "sensor",
+            DOMAIN,
+            "span_synthetic-other-serial_solar_current_power",
+            config_entry=panel.entry,
+            suggested_object_id="span_panel_other_solar_current_power",
+        )
+        .entity_id
+    )
+
+    await set_up(hass, panel)
+
+    assert_untouched(hass, panel, rows)
+    row = er.async_get(hass).async_get(extra)
+    assert row is not None
+    assert row.unique_id == "span_synthetic-other-serial_solar_current_power"
+    assert panel.entry.data.get(PENDING) is True
+    assert notified(hass, panel)
