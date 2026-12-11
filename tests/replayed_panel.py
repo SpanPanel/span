@@ -206,8 +206,11 @@ def states_written(
     """Record every state written for these entities while the block runs, in order, as `(entity_id, state)`.
 
     Every write, not the state left at the end: a reload replaces what an
-    update wrote before it, and only the record shows it. An entity removed
-    writes no state, so a removal is not recorded.
+    update wrote before it, and only the record shows it. An entity that is
+    removed from Home Assistant but stays registered and enabled -- at an
+    unload, or a reload that no longer builds it -- writes `unavailable`, and
+    that is recorded. Only an entity removed from the registry, or a disabled
+    one, has its state removed rather than written, which is not recorded.
     """
     written: list[tuple[str, str]] = []
 
