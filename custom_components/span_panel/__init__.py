@@ -177,6 +177,7 @@ from .services import (  # noqa: F401
     _build_set_mains_threshold_schema,
     rotation_in_progress,
 )
+from .solar_migration import async_migrate_v1_solar_entities
 from .util import circuit_id_of_device, snapshot_to_device_info
 from .websocket import async_register_commands
 
@@ -988,6 +989,11 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             bess_binding=bess_binding,
             setup_snapshot=snapshot,
         )
+
+        # After the binding, which names the circuit, and before the forward and
+        # the conversion, so release 1's solar entities are that circuit's when
+        # the platforms build its sensors. See `solar_migration`.
+        async_migrate_v1_solar_entities(hass, entry, snapshot, pv_binding)
 
         # Before the forward, because a sub-device's `via_device_id` has to name a
         # device that already exists -- and because an adopted device whose whole

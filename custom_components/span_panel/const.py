@@ -41,7 +41,7 @@ The CA cannot be fetched in `async_migrate_entry` — that runs during startup, 
 a network call there delays boot whenever the panel is unreachable and leaves a
 failed fetch with no recovery path. The flag defers it to the first successful
 setup, which retries on every subsequent one for free. Same shape as
-`solar_migration_pending`.
+`SOLAR_MIGRATION_PENDING`.
 
 **Only the migration sets this.** A newly configured entry always carries a pin,
 because the config flow fetches and confirms the CA before it authenticates and
@@ -61,6 +61,13 @@ to start does not remove it — it removes the integration, and an integration
 that will not start protects nothing. Retrying converts a pre-existing, bounded
 exposure into a closed one at the first successful setup; refusing converts it
 into a guaranteed outage with the credential no safer."""
+
+SOLAR_MIGRATION_PENDING = "solar_migration_pending"
+"""Set in `entry.data` by the v3 -> v4 migration while release 1's solar entities are still to move.
+
+Only that migration sets it. Setup moves the entities and clears it, or leaves
+it latched for the next setup where nothing says which circuit they were; see
+`solar_migration`."""
 
 # Binary sensor / status field keys (used in entity definitions)
 SYSTEM_DOOR_STATE = "doorState"

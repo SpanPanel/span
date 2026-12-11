@@ -20,12 +20,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.config_entries import ConfigEntryState, OperationNotAllowed, UnknownEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import CoreState, HomeAssistant
-from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import SpanMqttClient, SpanPanelSnapshot
 
-from custom_components.span_panel import update_listener
 from custom_components.span_panel.const import (
     CONF_API_VERSION,
     CONF_EBUS_BROKER_HOST,
@@ -36,7 +34,6 @@ from custom_components.span_panel.const import (
 )
 from custom_components.span_panel.coordinator import SpanPanelCoordinator
 from custom_components.span_panel.entry_reloads import async_setup_began, async_setup_failed
-from custom_components.span_panel.id_builder import build_circuit_unique_id
 from custom_components.span_panel.migrations import (
     CURRENT_CONFIG_MINOR_VERSION,
     CURRENT_CONFIG_VERSION,
@@ -44,7 +41,7 @@ from custom_components.span_panel.migrations import (
 from custom_components.span_panel.runtime import loaded_runtime_data
 
 from .captures_replay import ReplayClient, capture, replay
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
+from .factories import SpanPanelSnapshotFactory
 from .replayed_panel import FRESH_INSTALL_OPTIONS
 
 SETTLE_TIMEOUT_S = 5.0
@@ -267,79 +264,6 @@ async def test_no_reload_starts_while_home_assistant_is_stopping(hass: HomeAssis
         await _settle(hass)
 
     reload.assert_not_awaited()
-
-
-# ---------------------------------------------------------------------------
-# The solar migration's reload
-# ---------------------------------------------------------------------------
-
-SOLAR_SERIAL = "sp3-242424-001"
-PV_CIRCUIT_ID = "pv-1"
-
-
-def _pending_solar_migration(hass: HomeAssistant) -> tuple[SpanPanelCoordinator, str]:
-    """Return a coordinator whose entry still has a v1 solar entity to move onto its PV circuit.
-
-    Its setup has begun, as a coordinator in service's has, and the entry has
-    its update listener, as a set-up entry's does.
-    """
-    coordinator = _coordinator(hass)
-    entry = coordinator.config_entry
-    hass.config_entries.async_update_entry(
-        entry, data={**entry.data, "solar_migration_pending": True}
-    )
-    async_setup_began(hass, entry)
-    entry.add_update_listener(update_listener)
-    solar = er.async_get(hass).async_get_or_create(
-        "sensor", DOMAIN, f"span_{SOLAR_SERIAL}_solar_current_power", config_entry=entry
-    )
-    return coordinator, solar.entity_id
-
-
-def _snapshot_with_a_pv_circuit() -> SpanPanelSnapshot:
-    pv = SpanCircuitSnapshotFactory.create(circuit_id=PV_CIRCUIT_ID, device_type="pv")
-    return SpanPanelSnapshotFactory.create(serial_number=SOLAR_SERIAL, circuits={PV_CIRCUIT_ID: pv})
-
-
-async def test_the_solar_migration_reloads_the_entry_once_its_update_is_done(
-    hass: HomeAssistant,
-) -> None:
-    """The moved entities register under their new unique IDs on the reload that follows."""
-    coordinator, solar_entity_id = _pending_solar_migration(hass)
-
-    with patch.object(
-        hass.config_entries, "async_reload", _reload_that_replaces(coordinator)
-    ) as reload:
-        await coordinator._run_post_update_tasks(_snapshot_with_a_pv_circuit())
-        reload.assert_not_awaited()
-        await _settle(hass)
-
-    reload.assert_awaited_once_with("entry-a")
-    moved = er.async_get(hass).async_get(solar_entity_id)
-    assert moved is not None
-    assert moved.unique_id == build_circuit_unique_id(SOLAR_SERIAL, PV_CIRCUIT_ID, "instantPowerW")
-    assert "solar_migration_pending" not in coordinator.config_entry.data
-
-
-async def test_clearing_the_solar_flag_asks_for_no_reload_when_nothing_moved(
-    hass: HomeAssistant,
-) -> None:
-    """The flag is the coordinator's bookkeeping, and clearing it changes nothing setup built.
-
-    Clearing it is an entry update, which the listener used to answer with a
-    full reload, started inside the update that cleared it.
-    """
-    coordinator, _solar_entity_id = _pending_solar_migration(hass)
-    no_pv = SpanPanelSnapshotFactory.create(serial_number=SOLAR_SERIAL, circuits={})
-
-    with patch.object(
-        hass.config_entries, "async_reload", _reload_that_replaces(coordinator)
-    ) as reload:
-        await coordinator._run_post_update_tasks(no_pv)
-        await _settle(hass)
-
-    reload.assert_not_awaited()
-    assert "solar_migration_pending" not in coordinator.config_entry.data
 
 
 # ---------------------------------------------------------------------------
