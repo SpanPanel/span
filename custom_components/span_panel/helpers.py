@@ -680,12 +680,12 @@ def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
     "absence of the `pcs` node means the device does not run (or participate in)
     a Power Control System".
 
-    A value test would be wrong rather than merely awkward. Every property this
-    capability publishes is legally zero — the reference capture is a PCS that
-    exists and is switched off, reporting `0.0` on every limit — so reading the
-    values would delete the entities of every panel whose PCS is unconfigured,
-    which is the state most panels are in and the state a user most wants to
-    see.
+    A value test would be wrong rather than merely awkward. Every limit this
+    capability publishes is legally `0.0`, every flag `false`, every enablement
+    `UNCONFIGURED` and the binding constraint `NONE` — a PCS that exists and is
+    switched off reports exactly that — so reading the values would delete the
+    entities of every panel whose PCS is unconfigured, which is the state most
+    panels are in and the state a user most wants to see.
 
     Gated on what the snapshot carries rather than on a firmware version, so a
     panel that gains the node reaches `detect_capabilities`, the coordinator

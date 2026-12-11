@@ -405,10 +405,10 @@ def create_pcs_sensors(
     description's own `value_fn`, because a property that arrives unpublished
     would otherwise become a permanently-unknown entity. That reasoning does not
     transfer: `pcs` publishes properties that are legally `0.0`, `false` and
-    `UNCONFIGURED`, and the reference capture is exactly that — a PCS which
-    exists and is switched off. A per-reading gate would create the entities on a
-    configured panel and delete them the moment somebody turned the PCS off,
-    which is the state a user most wants to see reported.
+    `UNCONFIGURED`, and a PCS which exists and is switched off publishes them on
+    every limit, flag and enablement. A per-reading gate would create the
+    entities on a configured panel and delete them the moment somebody turned
+    the PCS off, which is the state a user most wants to see reported.
 
     So presence is the node, which `has_pcs` reads off the library's `None`
     contract, and a property the node omits degrades to unknown on an entity that
