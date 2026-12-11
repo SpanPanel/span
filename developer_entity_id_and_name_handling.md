@@ -519,6 +519,17 @@ space, hyphen or colon must follow the circuit's name, a lower-case first word i
 empty. Like that migration, it skips an entity that keeps an area of its own, whose name already displays without the device. A name that does not begin with
 the circuit's name, such as "Fridge Power", is left alone and displays with the circuit's name in front.
 
+### 6.3 An additional battery's device whose key moved
+
+An additional battery's device and its entities are keyed by the battery's key, which is its serial, else the circuit feeding it, else its device id. A serial
+published late, or another unit the panel reports under the same device id, moves that key. The battery store records each such device by its battery's device
+id at the setup that builds it, and the next setup, before the platforms are forwarded, re-keys the device's identifier and every unique id in place
+(`bess_binding.own_card_moves`, `device_id_rekey.async_rekey_battery_cards`): the registry id, every `entity_id`, history and customisations stay. No name is
+written. Where a target unique id or identifier is already held, nothing of that device moves, a warning names what holds it, and setup goes on.
+
+The device's name is rebuilt from the suffix at every setup (§4.2), so it follows the new key. Two batteries told apart only by number are numbered in key
+order, so a moved key can swap their numbers in the devices' names; their entity IDs do not move.
+
 ## 7. Offers that are legitimate — and the ones that are not fully avoidable
 
 Recreate offers a different ID only where the user's own configuration composes one. The README's Entity Naming Pattern section gives users the general rule:

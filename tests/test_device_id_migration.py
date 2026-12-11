@@ -60,7 +60,11 @@ from custom_components.span_panel.device_id_migration import (
 )
 from custom_components.span_panel.device_id_rekey import async_migrate_device_ids, holds_old_ids
 from custom_components.span_panel.entry_reloads import async_request_rebuild
-from custom_components.span_panel.extension import rekey_overflow_fingerprint, rekeyed_scopes
+from custom_components.span_panel.extension import (
+    BATTERY_KINDS,
+    rekey_overflow_fingerprint,
+    rekeyed_scopes,
+)
 from custom_components.span_panel.frontend import async_get_favorites
 from custom_components.span_panel.helpers import outside_meter_label
 from custom_components.span_panel.id_builder import (
@@ -2466,6 +2470,20 @@ def test_a_battery_s_scope_and_overflow_key_follow_its_circuit() -> None:
     assert (
         rekey_overflow_fingerprint("battery:circuit-12 (2), circuit:circuit-12 (1)", mapping)
         == "battery:nt-1-0123456789abcdef-1-16-12 (2), circuit:nt-1-0123456789abcdef-1-16-12 (1)"
+    )
+
+
+def test_a_battery_kind_re_key_moves_only_the_battery_s_scope_and_overflow_key() -> None:
+    """A battery's own card re-keyed by its serial: a circuit or charger under the same string keeps its own."""
+    mapping = {"sp3-000000-001-b": "aa000000000002yy"}
+    assert rekeyed_scopes(mapping, BATTERY_KINDS) == {
+        "bess_sp3-000000-001-b": "bess_aa000000000002yy"
+    }
+    assert (
+        rekey_overflow_fingerprint(
+            "battery:sp3-000000-001-b (2), circuit:sp3-000000-001-b (1)", mapping, BATTERY_KINDS
+        )
+        == "battery:aa000000000002yy (2), circuit:sp3-000000-001-b (1)"
     )
 
 

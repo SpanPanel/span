@@ -325,23 +325,30 @@ def extension_unique_id_prefix(serial: str, scope: str) -> str:
     return f"span_{serial}_{ADOPTED_IDENTIFIER_TOKEN}_{scope}/"
 
 
-_REKEYED_KINDS: Final = ("circuit", "pv", "battery")
+CIRCUIT_KEYED_KINDS: Final = ("circuit", "pv", "battery")
 """The subject kinds whose instance key can be a circuit's id: a circuit, and an inverter or a battery a circuit feeds."""
 
+BATTERY_KINDS: Final = ("battery",)
+"""The subject kind of a battery's own card, whose key moves with the battery's (`bess_binding.own_card_moves`)."""
 
-def rekeyed_scopes(mapping: Mapping[str, str]) -> dict[str, str]:
-    """Return the scope each re-keyed circuit id's extensions move to, old scope to new.
 
-    A circuit's own extensions are scoped by its id, and so are an inverter's
-    on a panel with several where a circuit feeds it, and a battery's with a
-    card of its own where a circuit feeds it and no serial names it: that
-    device's key is the feeding circuit's id. Built with `extension_scope`, so
-    the segments are the ones `extension_unique_id` and `extension_curation_key`
-    build, for the old id and for the new.
+def rekeyed_scopes(
+    mapping: Mapping[str, str], kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS
+) -> dict[str, str]:
+    """Return the scope each re-keyed id's extensions move to, old scope to new.
+
+    By default for circuit ids: a circuit's own extensions are scoped by its
+    id, and so are an inverter's on a panel with several where a circuit feeds
+    it, and a battery's with a card of its own where a circuit feeds it and no
+    serial names it: that device's key is the feeding circuit's id. With
+    `BATTERY_KINDS`, for battery keys alone, as a battery's own card is re-keyed
+    when its key moves. Built with `extension_scope`, so the segments are the
+    ones `extension_unique_id` and `extension_curation_key` build, for the old
+    id and for the new.
     """
     scopes: dict[str, str] = {}
     for old_id, new_id in mapping.items():
-        for kind in _REKEYED_KINDS:
+        for kind in kinds:
             old_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=old_id))
             new_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=new_id))
             if old_scope is not None and new_scope is not None:
@@ -971,8 +978,13 @@ def _render_declined(declined: Mapping[str, int]) -> str:
     return ", ".join(f"{key} ({count})" for key, count in sorted(declined.items()))
 
 
-def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> str:
-    """Return the overflow fingerprint with every circuit id `mapping` names replaced by its new one.
+def rekey_overflow_fingerprint(
+    fingerprint: str, mapping: Mapping[str, str], kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS
+) -> str:
+    """Return the overflow fingerprint with every id `mapping` names replaced by its new one.
+
+    By default every circuit id, under each kind whose key can be one; with
+    `BATTERY_KINDS`, battery keys alone (`rekeyed_scopes`).
 
     Reads back the grammar `_render_declined` writes, `{kind}:{key} ({count})`
     joined by `, `, and renders it again the same way, so the result is what
@@ -988,7 +1000,7 @@ def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> 
         if match is None:
             return fingerprint
         kind, separator, instance_key = match["key"].partition(":")
-        current = mapping.get(instance_key) if separator and kind in _REKEYED_KINDS else None
+        current = mapping.get(instance_key) if separator and kind in kinds else None
         moved = moved or current is not None
         key = match["key"] if current is None else f"{kind}:{current}"
         declined[key] = int(match["count"])
@@ -997,9 +1009,12 @@ def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> 
 
 @callback
 def async_rekey_overflow_notice(
-    hass: HomeAssistant, entry: ConfigEntry, mapping: Mapping[str, str]
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    mapping: Mapping[str, str],
+    kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS,
 ) -> int:
-    """Re-key the overflow notice's record for circuits whose device ids changed.
+    """Re-key the overflow notice's record for circuits whose device ids changed, or batteries whose keys moved.
 
     Applied to the live view the notices module restored at setup, before
     `async_notice_declined_extensions` compares against it. The standing
@@ -1010,7 +1025,7 @@ def async_rekey_overflow_notice(
         hass,
         entry,
         _OVERFLOW_NOTICE,
-        lambda fingerprint: rekey_overflow_fingerprint(fingerprint, mapping),
+        lambda fingerprint: rekey_overflow_fingerprint(fingerprint, mapping, kinds),
     )
 
 

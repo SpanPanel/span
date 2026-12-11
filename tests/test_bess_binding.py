@@ -26,6 +26,8 @@ from custom_components.span_panel import async_remove_entry
 from custom_components.span_panel.bess_binding import (
     StoredBessBinding,
     async_forget_bess_binding,
+    read_own_cards,
+    read_record,
     store_for,
 )
 from custom_components.span_panel.const import DOMAIN
@@ -233,7 +235,13 @@ async def assert_departure_reads_nothing(
 
 
 async def stored(hass: HomeAssistant, panel: Panel) -> StoredBessBinding | None:
-    return await store_for(hass, panel.entry).async_load()
+    """Return the binding the store records."""
+    return read_record(await store_for(hass, panel.entry).async_load())
+
+
+async def stored_own_cards(hass: HomeAssistant, panel: Panel) -> dict[str, str]:
+    """Return the own cards the store records, `{battery device id: key}`."""
+    return read_own_cards(await store_for(hass, panel.entry).async_load())
 
 
 def own_card_id(hass: HomeAssistant, panel: Panel, key: str) -> str:

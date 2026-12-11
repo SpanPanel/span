@@ -1,8 +1,9 @@
 """Which battery the battery card's entities read, decided over plain snapshots.
 
-Each `resolve` rule in order, what a bound or unbound card reads, and how the
-one lookup finds a bound battery whose key moved. The serials, device ids and
-circuit ids here are synthetic.
+Each `resolve` rule in order, what a bound or unbound card reads, how the
+one lookup finds a bound battery whose key moved, and which of the other
+batteries' own cards move with their battery's key. The serials, device ids
+and circuit ids here are synthetic.
 """
 
 from __future__ import annotations
@@ -17,6 +18,9 @@ from custom_components.span_panel.bess_binding import (
     BessBinding,
     StoredBessBinding,
     battery_for,
+    own_card_moves,
+    own_cards_after,
+    read_own_cards,
     read_record,
     resolve,
 )
@@ -245,7 +249,102 @@ def test_a_bound_battery_with_no_recorded_device_id_is_read_by_key_alone() -> No
     assert battery_for(snapshot, FEEDING_CIRCUIT, None) == SpanBatterySnapshot()
 
 
+# --- each other battery's own card ------------------------------------------------------
+
+BOUND_FIRST: Final = BessBinding("battery", FIRST_SERIAL, FIRST_DEVICE)
+
+
+def test_an_own_card_whose_battery_s_key_moved_moves_with_it() -> None:
+    """Keyed by its device id until its serial arrived: the card follows the battery to the serial."""
+    snapshot = _snapshot(FIRST, SECOND)
+    recorded = {SECOND_DEVICE: SECOND_DEVICE}
+
+    assert own_card_moves(snapshot, BOUND_FIRST, recorded) == {SECOND_DEVICE: SECOND_SERIAL}
+    assert own_cards_after(snapshot, BOUND_FIRST, recorded) == {SECOND_DEVICE: SECOND_SERIAL}
+
+
+def test_a_replaced_battery_under_the_same_device_id_takes_the_card() -> None:
+    replacement = _battery("aa000000000003yy", SECOND_DEVICE, 20.0)
+    snapshot = _snapshot(FIRST, replacement)
+
+    assert own_card_moves(snapshot, BOUND_FIRST, {SECOND_DEVICE: SECOND_SERIAL}) == {
+        SECOND_SERIAL: "aa000000000003yy"
+    }
+
+
+def test_an_unchanged_key_moves_nothing() -> None:
+    snapshot = _snapshot(FIRST, SECOND)
+    recorded = {SECOND_DEVICE: SECOND_SERIAL}
+
+    assert own_card_moves(snapshot, BOUND_FIRST, recorded) == {}
+    assert own_cards_after(snapshot, BOUND_FIRST, recorded) == recorded
+
+
+def test_a_renumbered_device_under_the_same_key_only_rewrites_the_record() -> None:
+    renumbered = replace(SECOND, device_id="sp3-000000-001-renumbered")
+    snapshot = _snapshot(FIRST, renumbered)
+    recorded = {SECOND_DEVICE: SECOND_SERIAL}
+
+    assert own_card_moves(snapshot, BOUND_FIRST, recorded) == {}
+    assert own_cards_after(snapshot, BOUND_FIRST, recorded) == {
+        "sp3-000000-001-renumbered": SECOND_SERIAL
+    }
+
+
+def test_a_departed_battery_moves_nothing_and_keeps_its_entry() -> None:
+    snapshot = _snapshot(FIRST)
+    recorded = {SECOND_DEVICE: SECOND_SERIAL}
+
+    assert own_card_moves(snapshot, BOUND_FIRST, recorded) == {}
+    assert own_cards_after(snapshot, BOUND_FIRST, recorded) == recorded
+
+
+def test_a_key_another_battery_took_moves_the_card_to_its_battery_s_device_id() -> None:
+    """The lower device id takes a serial two batteries share, and the card follows its own battery, as `battery_for` does."""
+    shared = "tg000000000009xx"
+    lower = _battery(shared, "sp3-000000-001-a", 40.0)
+    carded = _battery("sp3-000000-001-b", "sp3-000000-001-b", 90.0)
+    snapshot = _snapshot(FIRST, carded, lower)
+
+    assert own_card_moves(snapshot, BOUND_FIRST, {"sp3-000000-001-b": shared}) == {
+        shared: "sp3-000000-001-b"
+    }
+
+
+def test_a_card_whose_battery_the_battery_card_now_reads_moves_nothing() -> None:
+    """Its key is now the bound key, which has no card of its own."""
+    moved_onto_bound = replace(SECOND, node_id=FIRST_SERIAL)
+    snapshot = replace(_snapshot(SECOND), batteries={FIRST_SERIAL: moved_onto_bound})
+
+    assert own_card_moves(snapshot, BOUND_FIRST, {SECOND_DEVICE: SECOND_SERIAL}) == {}
+    assert own_cards_after(snapshot, BOUND_FIRST, {SECOND_DEVICE: SECOND_SERIAL}) == {}
+
+
+def test_the_record_holds_each_card_this_setup_builds() -> None:
+    """Every battery with a card of its own, by its device id; none while nothing is decided."""
+    snapshot = _snapshot(FIRST, SECOND)
+
+    assert own_cards_after(snapshot, BessBinding("unbound", None, None), {}) == {
+        FIRST_DEVICE: FIRST_SERIAL,
+        SECOND_DEVICE: SECOND_SERIAL,
+    }
+    assert own_cards_after(snapshot, BOUND_FIRST, {}) == {SECOND_DEVICE: SECOND_SERIAL}
+    assert own_cards_after(snapshot, UNDECIDED_BESS_BINDING, {}) == {}
+
+
 # --- the stored file -------------------------------------------------------------------
+
+
+def test_own_cards_are_read_back_apart_from_the_binding() -> None:
+    """An unreadable entry costs only itself: the binding is read as before."""
+    stored = {"battery_key": FIRST_SERIAL, "device_id": FIRST_DEVICE, "own_cards": {"d": "k"}}
+
+    assert read_own_cards(stored) == {"d": "k"}
+    assert read_record(stored) == _bound(FIRST_SERIAL, FIRST_DEVICE)
+    assert read_own_cards({"own_cards": {"d": 7, "e": "k"}}) == {"e": "k"}
+    assert read_own_cards({"own_cards": ["k"]}) == {}
+    assert read_own_cards({"battery_key": None, "device_id": None}) == {}
+    assert read_own_cards(None) == {}
 
 
 def test_a_record_is_read_back_only_in_the_shape_this_module_writes() -> None:

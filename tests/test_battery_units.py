@@ -4,7 +4,10 @@ The `{serial}_bess` card reads the battery `bess_binding` binds it to, or the
 batteries together. Every other battery gets the card `{serial}_bess_{key}`,
 keyed by its `batteries` key, with the battery card's state of charge,
 metadata, telemetry and link. The panel's own battery power flow stays on the
-`{serial}_bess` card alone: it is a site figure.
+`{serial}_bess` card alone: it is a site figure. A card follows its battery by
+device id: where the battery's key moves -- a serial published late, or
+another unit under the same device id -- the next setup re-keys the card in
+place, its device and entity ids kept.
 
 The scenarios run the integration's real setup over a replayed capture with a
 second battery derived beside the captured one (`with_second_battery`), as
@@ -25,7 +28,6 @@ import pytest
 from pytest_homeassistant.typing import WebSocketGenerator
 from span_panel_api import ExtensionSubject, SpanBatterySnapshot, SpanPanelSnapshot
 
-from custom_components.span_panel import async_remove_config_entry_device
 from custom_components.span_panel.adoption import adopted_identifier
 from custom_components.span_panel.bess_binding import (
     UNDECIDED_BESS_BINDING,
@@ -69,6 +71,7 @@ from custom_components.span_panel.util import (
 from .captures_replay import (
     CAPTURES,
     RetainedTree,
+    renamed_devices,
     snapshot as snapshot_of,
     with_second_battery,
     without_device,
@@ -82,6 +85,7 @@ from .test_bess_binding import (
     legacy_serial,
     one_battery,
     second_device,
+    stored_own_cards,
     two_batteries,
     with_serial_unpublished,
     without_serial,
@@ -539,26 +543,69 @@ async def test_the_bound_battery_leaving_changes_no_own_card(
     } == devices
 
 
-async def test_a_moved_key_reads_on_and_names_a_new_card_at_the_next_setup(
+REPLACEMENT_SERIAL: Final = "aa000000000003yy"
+"""A second battery's replacement: another serial under the panel-assigned device id the first had."""
+
+
+def replaced(tree: RetainedTree, device_id: str, serial: str) -> RetainedTree:
+    """`tree` with battery `device_id` replaced by another unit: its serial and readings, under the same device id."""
+    result = {other: dict(topics) for other, topics in tree.items()}
+    result[device_id].update(
+        {"info/serial-number": serial, "soc/soc": "20.0", "info/firmware-version": "2.0.0"}
+    )
+    return result
+
+
+def card_rows(hass: HomeAssistant, card: dr.DeviceEntry) -> dict[str, str]:
+    """`{entity id: unique id}` of every row on a card, disabled ones included."""
+    return {entity.entity_id: entity.unique_id for entity in entities_on(hass, card).values()}
+
+
+def rekeyed_rows(rows: dict[str, str], old_key: str, new_key: str) -> dict[str, str]:
+    """`rows` with each unique id built for battery `old_key` built for `new_key` instead, entity ids kept."""
+    return {
+        entity_id: unique_id.replace(f"_bess_{old_key}_", f"_bess_{new_key}_").replace(
+            f"_bess_{old_key}/", f"_bess_{new_key}/"
+        )
+        for entity_id, unique_id in rows.items()
+    }
+
+
+def vendor_curation_key(key: str) -> str:
+    curation_key = extension_curation_key(
+        ExtensionSubject(kind="battery", instance_key=key), "/".join(VENDOR_PATH)
+    )
+    assert curation_key is not None
+    return curation_key
+
+
+async def test_a_moved_key_reads_on_and_keeps_its_card_at_the_next_setup(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
     """A serial the second battery publishes late moves its key from its device id to the serial.
 
     The serial is declared from the start, so publishing it is a value and
     reloads nothing. The card keeps reading the battery in the running session,
-    found by its device id. The next setup gives the battery a card under its new key, and
-    the old card stays registered with its entities, which nothing provides any
-    more, until its owner removes it -- as a departed inverter's card does.
+    found by its device id. The next setup re-keys the card to the new key in
+    place: the same device, the same entity ids, every unique id and the
+    vendor reading's curation record under the new key.
     """
     one = one_battery()
-    two = two_batteries(one)
+    two = with_vendor_reading(two_batteries(one), second_device(one), "12.5")
     unserialled = with_serial_unpublished(two, second_device(one))
     panel = panels(one)
     await panel.set_up(one)
     await panel.restart_on(unserialled)
+    # A card is registered by the setup that creates it; its vendor readings join it at the next.
+    await panel.restart_on(unserialled)
     old_key = second_device(one)
     assert own_cards(hass, panel.entry.entry_id) == {old_key}
     old_card = own_card(hass, panel, old_key)
+    await async_save_record(
+        hass, panel.entry, vendor_curation_key(old_key), CurationRecord(promote=True)
+    )
+    before = card_rows(hass, old_card)
+    assert any("/" in unique_id for unique_id in before.values()), "the vendor reading's row"
     old_soc = panel.entity_id(
         "sensor", build_bess_unit_unique_id(panel.serial, old_key, "battery_level")
     )
@@ -571,18 +618,178 @@ async def test_a_moved_key_reads_on_and_names_a_new_card_at_the_next_setup(
 
     await panel.restart_on(serialled)
 
-    assert own_cards(hass, panel.entry.entry_id) == {old_key, SECOND_SERIAL}
+    assert own_cards(hass, panel.entry.entry_id) == {SECOND_SERIAL}
+    card = own_card(hass, panel, SECOND_SERIAL)
+    assert card.id == old_card.id
+    assert card_rows(hass, card) == rekeyed_rows(before, old_key, SECOND_SERIAL)
+    assert old_key not in "".join(card_rows(hass, card).values())
     new_soc = panel.entity_id(
         "sensor", build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, "battery_level")
     )
+    assert new_soc == old_soc
     assert state_of(hass, new_soc) == "55.0"
-    # The old entity still holds the id Core composes from the card's name, so
-    # the new one is numbered beside it until the old card is removed.
-    assert new_soc == f"{old_soc}_2"
-    assert own_card(hass, panel, SECOND_SERIAL).name == old_card.name
-    assert state_of(hass, old_soc) == "unavailable"
-    assert own_card(hass, panel, old_key).id == old_card.id
-    assert await async_remove_config_entry_device(hass, panel.entry, old_card)
+    curated = panel.runtime.curation.as_dicts()
+    assert vendor_curation_key(SECOND_SERIAL) in curated
+    assert vendor_curation_key(old_key) not in curated
+    assert await stored_own_cards(hass, panel) == {second_device(one): SECOND_SERIAL}
+
+
+async def test_a_replaced_battery_keeps_its_card_and_entities(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Another unit under the same device id, with another serial: the card is re-keyed to it, its entity ids and history kept.
+
+    The card then describes the new unit.
+    """
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(two)
+    old_card = own_card(hass, panel, SECOND_SERIAL)
+    before = card_rows(hass, old_card)
+    soc = panel.entity_id(
+        "sensor", build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, "battery_level")
+    )
+    assert state_of(hass, soc) == "50.0"
+    devices_before = {
+        d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), panel.entry.entry_id)
+    }
+
+    await panel.restart_on(replaced(two, second_device(one), REPLACEMENT_SERIAL))
+
+    assert own_cards(hass, panel.entry.entry_id) == {REPLACEMENT_SERIAL}
+    card = own_card(hass, panel, REPLACEMENT_SERIAL)
+    assert card.id == old_card.id
+    assert (card.serial_number, card.sw_version) == (REPLACEMENT_SERIAL, "2.0.0")
+    assert card_rows(hass, card) == rekeyed_rows(before, SECOND_SERIAL, REPLACEMENT_SERIAL)
+    assert state_of(hass, soc) == "20.0"
+    assert {
+        d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), panel.entry.entry_id)
+    } == devices_before
+
+
+async def test_a_renumbered_device_id_under_the_same_serial_only_rewrites_the_record(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """The panel gives the battery another device id; its key, the serial, stays, and so does everything on its card.
+
+    The record follows the new device id, so a replacement under it later is
+    still the same card's.
+    """
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(two)
+    old_card = own_card(hass, panel, SECOND_SERIAL)
+    before = card_rows(hass, old_card)
+    renumbered_id = f"{second_device(one)}-renumbered"
+    renumbered = renamed_devices(two, {second_device(one): renumbered_id})
+    assert snapshot_of(renumbered).batteries[SECOND_SERIAL].device_id == renumbered_id
+
+    await panel.restart_on(renumbered)
+
+    assert await stored_own_cards(hass, panel) == {renumbered_id: SECOND_SERIAL}
+    assert own_card(hass, panel, SECOND_SERIAL).id == old_card.id
+    assert card_rows(hass, old_card) == before
+
+    await panel.restart_on(replaced(renumbered, renumbered_id, REPLACEMENT_SERIAL))
+
+    assert own_card(hass, panel, REPLACEMENT_SERIAL).id == old_card.id
+    assert card_rows(hass, old_card) == rekeyed_rows(before, SECOND_SERIAL, REPLACEMENT_SERIAL)
+
+
+async def test_a_re_key_whose_target_is_held_moves_nothing_and_sets_up(
+    hass: HomeAssistant, panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
+) -> None:
+    """A unique id the moved card would take is already registered: nothing of the card moves, setup goes on, and it is logged.
+
+    The battery's entities are then built on a card under its new key, the
+    held row among them, beside the old card.
+    """
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(two)
+    old_card = own_card(hass, panel, SECOND_SERIAL)
+    before = card_rows(hass, old_card)
+    held = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        build_bess_unit_unique_id(panel.serial, REPLACEMENT_SERIAL, "battery_level"),
+        suggested_object_id="synthetic_held_battery_level",
+    )
+
+    await panel.restart_on(replaced(two, second_device(one), REPLACEMENT_SERIAL))
+
+    assert own_card(hass, panel, SECOND_SERIAL).id == old_card.id
+    assert card_rows(hass, old_card) == before
+    assert "is not re-keyed" in caplog.text
+    assert held.entity_id in caplog.text
+    new_card = own_card(hass, panel, REPLACEMENT_SERIAL)
+    assert new_card.id != old_card.id
+    assert held.entity_id in card_rows(hass, new_card)
+    assert state_of(hass, held.entity_id) == "20.0"
+    assert await stored_own_cards(hass, panel) == {second_device(one): REPLACEMENT_SERIAL}
+
+
+def serials_swapped(tree: RetainedTree, first: str, second: str) -> RetainedTree:
+    """`tree` with batteries `first` and `second` each publishing the other's serial."""
+    result = {other: dict(topics) for other, topics in tree.items()}
+    serial = "info/serial-number"
+    result[first][serial], result[second][serial] = tree[second][serial], tree[first][serial]
+    return result
+
+
+async def test_two_batteries_whose_keys_swap_move_nothing_and_set_up(
+    hass: HomeAssistant, panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
+) -> None:
+    """Each card's new key is the other's: both targets are held, so neither card moves, both are logged, and setup goes on.
+
+    Each card then reads the battery now under its key, so it can gain a row
+    that battery reports; no row it had changes.
+    """
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(two)
+    await panel.set_up(two)
+    first_serial = legacy_serial(one)
+    first_card, second_card = (own_card(hass, panel, key) for key in (first_serial, SECOND_SERIAL))
+    before = {card.id: card_rows(hass, card) for card in (first_card, second_card)}
+
+    await panel.restart_on(serials_swapped(two, legacy_device(one), second_device(one)))
+
+    assert caplog.text.count("is not re-keyed") == 2
+    for card in (first_card, second_card):
+        after = card_rows(hass, card)
+        assert {entity_id: after.get(entity_id) for entity_id in before[card.id]} == before[card.id]
+    assert own_card(hass, panel, first_serial).id == first_card.id
+    assert await stored_own_cards(hass, panel) == {
+        legacy_device(one): SECOND_SERIAL,
+        second_device(one): first_serial,
+    }
+
+
+async def test_a_departed_battery_s_card_is_found_when_it_returns_under_a_new_key(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """The record keeps a departed battery's card, so a replacement that arrives later under its device id takes it."""
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(two)
+    old_card = own_card(hass, panel, SECOND_SERIAL)
+    before = card_rows(hass, old_card)
+
+    await panel.restart_on(one)
+    assert await stored_own_cards(hass, panel) == {second_device(one): SECOND_SERIAL}
+    await panel.restart_on(replaced(two, second_device(one), REPLACEMENT_SERIAL))
+
+    assert own_card(hass, panel, REPLACEMENT_SERIAL).id == old_card.id
+    assert card_rows(hass, old_card) == rekeyed_rows(before, SECOND_SERIAL, REPLACEMENT_SERIAL)
 
 
 # ---------------------------------------------------------------------------

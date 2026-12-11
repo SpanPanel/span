@@ -710,7 +710,9 @@ class SpanBessUnitSensor(
     carries the battery's key at this setup, and the entity sits on that
     battery's card (`bess_binding.own_battery_cards`). It reads the battery
     through `OwnBatteryCard.read`, so a key that moves in the running session
-    does not blank it, and a battery that leaves reads as `EMPTY_BATTERY`.
+    does not blank it, and a battery that leaves reads as `EMPTY_BATTERY`. The
+    next setup re-keys the card and this entity's unique id to the battery's
+    new key, keeping its entity id (`bess_binding.own_card_moves`).
     """
 
     def __init__(

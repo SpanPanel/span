@@ -36,6 +36,7 @@ from custom_components.span_panel.binary_sensor import (
 )
 from custom_components.span_panel.const import DOMAIN, PV_PANEL_LINK_KEY
 from custom_components.span_panel.curation import async_load_curation
+from custom_components.span_panel.device_id_rekey import battery_card_rekeyer
 from custom_components.span_panel.helpers import detect_capabilities
 from custom_components.span_panel.id_builder import (
     build_binary_sensor_unique_id,
@@ -83,7 +84,9 @@ async def _setup(
     the panel published more after setup took `snapshot`.
     """
     identity = await async_resolve_pv_binding(hass, entry, snapshot)
-    bess_binding = await async_resolve_bess_binding(hass, entry, snapshot)
+    bess_binding = await async_resolve_bess_binding(
+        hass, entry, snapshot, battery_card_rekeyer(hass, entry, snapshot.serial_number)
+    )
     coordinator = _coordinator(hass, entry, published if published is not None else snapshot)
     panel_device_id = await ensure_device_registered(hass, entry, snapshot, PANEL_NAME)
     entry.runtime_data = SpanPanelRuntimeData(

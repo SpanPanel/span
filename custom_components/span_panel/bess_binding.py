@@ -25,6 +25,20 @@ recorded beside the key finds the battery in the running session
 (`battery_for`), and the next setup rewrites the record to the battery's new
 key.
 
+**Every other battery's own card follows its battery the same way.** The
+card is built under the battery's key, so a key that moves -- a serial
+published late, or a battery replaced by one with another serial under the
+same panel-assigned device id -- would otherwise build a second card under the
+new key, with new entity ids, and leave the old one with nothing behind it.
+The store records each own card by its battery's device id (`own_cards`), at
+the setup that builds it. The next setup finds each recorded battery as the
+battery card finds its own (`battery_for`), and where its key moved, re-keys
+the card in place before the platforms build it (`own_card_moves`, carried out
+by `device_id_rekey.async_rekey_battery_cards`): its device, entity ids,
+history and settings stay. A device id that changes under an unchanged key
+only rewrites the record. A departed battery's entry is kept, so a battery
+that returns under a new key still finds its card.
+
 Where this differs from `pv_binding`: no refinement of an unbound record and
 nothing withheld, and the record is not re-keyed by the device-id migration. A
 battery publishes its serial on every panel seen, so its key is rarely a
@@ -32,11 +46,12 @@ circuit id that migration moves; a bound battery keyed by its circuit is found
 by its device id, which the update leaves as it was, and the record follows it
 to the new key (`_followed`), as it follows any battery whose key moved. A
 battery's own card keyed by its circuit is re-keyed in place by the migration,
-as an inverter's is (`own_card_unique_ids`).
+as an inverter's is (`own_card_unique_ids`), and then found under that key.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Final, Literal, TypedDict
@@ -80,10 +95,21 @@ type BessBindingMode = Literal["battery", "unbound", "undecided"]
 
 
 class StoredBessBinding(TypedDict):
-    """The one shape this module writes: the bound battery's key and device id, or both `None` for unbound."""
+    """The binding: the bound battery's key and device id, or both `None` for unbound."""
 
     battery_key: str | None
     device_id: str | None
+
+
+class StoredBatteries(StoredBessBinding):
+    """The one shape this module writes: the binding, and each battery's own card."""
+
+    own_cards: dict[str, str]
+    """`{battery device id: key}`: the key each own card was built under, by the device id of its battery."""
+
+
+type RekeyOwnCards = Callable[[Mapping[str, str]], Awaitable[None]]
+"""Re-keys each own card in place, `{old key: new key}`: `device_id_rekey.battery_card_rekeyer`."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,7 +183,11 @@ class OwnBatteryCard:
     device_info: DeviceInfo
 
     def read(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
-        """Return what the card's entities read: this battery, followed by its device id where its key moved."""
+        """Return what the card's entities read: this battery, followed by its device id where its key moved.
+
+        In the running session only: the next setup re-keys the card to the
+        battery's new key (`own_card_moves`) and builds it there.
+        """
         return battery_for(snapshot, self.key, self.battery.device_id)
 
 
@@ -175,10 +205,9 @@ def own_battery_cards(
     built for the same batteries under the same card. A card is identified by
     the battery's key at this setup. A key that moves in the running session,
     as a serial published late moves it, leaves the card reading its battery by
-    device id (`OwnBatteryCard.read`); the next setup builds the card under the
-    new key, and the card under the old one stays registered, with entities
-    nothing provides any more, until its owner removes it, as a departed
-    inverter's card does.
+    device id (`OwnBatteryCard.read`); the next setup re-keys the card to the
+    new key before the platforms build it (`own_card_moves`), so it is the
+    same device with the same entities.
     """
     suffixes = resolve_battery_display_suffixes(snapshot, use_circuit_numbers)
     return [
@@ -215,6 +244,52 @@ def own_card_unique_ids(serial: str, key: str) -> dict[tuple[str, str], str]:
     }
 
 
+def own_card_moves(
+    snapshot: SpanPanelSnapshot, binding: BessBinding, own_cards: Mapping[str, str]
+) -> dict[str, str]:
+    """Return `{old key: new key}` for each recorded own card whose battery's key moved.
+
+    Each record is the key a card was built under, by its battery's device id.
+    The battery it names is found by `battery_for`, the lookup the battery card
+    follows its own battery by: the battery whose device id matches, where the
+    key now names another battery or none, else the battery under the key. A
+    card moves where that battery's key is another one and the battery still
+    has a card of its own at this setup. A departed battery, an unchanged key
+    and a battery the battery card now reads move nothing.
+    """
+    moves: dict[str, str] = {}
+    for device_id, key in own_cards.items():
+        battery = battery_for(snapshot, key, device_id)
+        new_key = battery.node_id
+        if new_key is not None and new_key != key and binding.has_own_card(new_key):
+            moves[key] = new_key
+    return moves
+
+
+def own_cards_after(
+    snapshot: SpanPanelSnapshot, binding: BessBinding, own_cards: Mapping[str, str]
+) -> dict[str, str]:
+    """Return the own cards to record after this setup: those it builds, and those of departed batteries.
+
+    Each battery with a card of its own at this setup, by its device id and
+    key, as the platforms build it (`own_battery_cards`); so a device id that
+    changed under an unchanged key replaces its old entry. A recorded battery
+    no longer published keeps its entry, so its card is found when it returns,
+    under a new key or not.
+    """
+    built = {
+        battery.device_id: key
+        for key, battery in snapshot.batteries.items()
+        if battery.device_id is not None and binding.has_own_card(key)
+    }
+    departed = {
+        device_id: key
+        for device_id, key in own_cards.items()
+        if device_id not in built and battery_for(snapshot, key, device_id) is EMPTY_BATTERY
+    }
+    return {**departed, **built}
+
+
 def read_record(stored: object) -> StoredBessBinding | None:
     """Return the stored record, or `None` where the file is absent or not what this module wrote.
 
@@ -231,6 +306,24 @@ def read_record(stored: object) -> StoredBessBinding | None:
     ):
         return StoredBessBinding(battery_key=battery_key, device_id=device_id)
     return None
+
+
+def read_own_cards(stored: object) -> dict[str, str]:
+    """Return the recorded own cards, or none where the file is absent or holds none this module wrote.
+
+    Read apart from the binding, so an unreadable entry costs only the re-key
+    of a card whose key moved, never the binding itself.
+    """
+    if not isinstance(stored, dict):
+        return {}
+    own_cards: object = stored.get("own_cards")
+    if not isinstance(own_cards, dict):
+        return {}
+    return {
+        device_id: key
+        for device_id, key in own_cards.items()
+        if isinstance(device_id, str) and isinstance(key, str)
+    }
 
 
 def _record_of(battery: SpanBatterySnapshot) -> StoredBessBinding:
@@ -292,7 +385,7 @@ def resolve(
     return BessBinding("battery", record["battery_key"], record["device_id"]), record
 
 
-def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store[StoredBessBinding]:
+def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store[StoredBatteries]:
     """Per entry. A `Store`, not config entry data: writing entry data during setup fires the update listener."""
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.bess_binding.{entry.entry_id}")
 
@@ -312,18 +405,40 @@ def legacy_card_registered(hass: HomeAssistant, entry: ConfigEntry, panel_identi
 
 
 async def async_resolve_bess_binding(
-    hass: HomeAssistant, entry: ConfigEntry, snapshot: SpanPanelSnapshot
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    snapshot: SpanPanelSnapshot,
+    rekey_own_cards: RekeyOwnCards,
 ) -> BessBinding:
-    """Resolve this setup's binding, writing the record at first sight or where the bound battery's key moved."""
+    """Resolve this setup's binding, and re-key each own card whose battery's key moved; before the platforms.
+
+    The record is written at first sight, where the bound battery's key
+    moved, and where the own cards this setup builds differ from those
+    recorded. The cards are re-keyed (`rekey_own_cards`) before the record
+    is written, which then names the keys the platforms build them under.
+    """
     store = store_for(hass, entry)
-    record = read_record(await store.async_load())
+    stored = await store.async_load()
+    record = read_record(stored)
     binding, kept = resolve(
         snapshot,
         record,
         legacy_card_held=legacy_card_registered(hass, entry, snapshot.serial_number),
     )
-    if kept is not None and kept != record:
-        await store.async_save(kept)
+    if kept is None:
+        return binding
+    own_cards = read_own_cards(stored)
+    moves = own_card_moves(snapshot, binding, own_cards)
+    if moves:
+        await rekey_own_cards(moves)
+    after = StoredBatteries(
+        battery_key=kept["battery_key"],
+        device_id=kept["device_id"],
+        own_cards=own_cards_after(snapshot, binding, own_cards),
+    )
+    if after != stored:
+        await store.async_save(after)
+    if kept != record:
         _LOGGER.info("Battery card's entities: %s", binding.mode)
     return binding
 

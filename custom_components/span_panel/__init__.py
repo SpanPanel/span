@@ -95,7 +95,11 @@ from .current_monitor import (
     async_adopt_legacy_enable_option,
     async_forget_monitoring,
 )
-from .device_id_rekey import async_migrate_device_ids, entry_holds_old_ids
+from .device_id_rekey import (
+    async_migrate_device_ids,
+    battery_card_rekeyer,
+    entry_holds_old_ids,
+)
 from .entry_issues import async_clear_unlinked_issues, entry_removed
 from .entry_reloads import (
     async_entry_changed,
@@ -969,9 +973,13 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         pv_binding = await async_resolve_pv_binding(hass, entry, snapshot)
         # And which battery the battery card's entities read, recorded once and
         # followed only where its key moved. Before the platforms too, so a
-        # battery card the registry holds is one an earlier setup registered.
+        # battery card the registry holds is one an earlier setup registered,
+        # and so every other battery's own card whose key moved is re-keyed
+        # before they build it -- and before the curation store loads below.
         # See `bess_binding`.
-        bess_binding = await async_resolve_bess_binding(hass, entry, snapshot)
+        bess_binding = await async_resolve_bess_binding(
+            hass, entry, snapshot, battery_card_rekeyer(hass, entry, serial_number)
+        )
 
         # Populated here rather than earlier because the panel's registry id is
         # part of it, and that only exists once the device is registered. Nothing

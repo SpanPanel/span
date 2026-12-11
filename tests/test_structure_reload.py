@@ -487,20 +487,35 @@ async def test_a_unit_count_declared_after_setup_gets_its_units_sensor(
     assert registered_sensor(hass, units) is not None
 
 
-async def test_a_battery_declaring_its_serial_after_setup_is_carded_under_it_at_once(
+async def test_a_battery_declaring_its_serial_after_setup_keeps_its_card_under_it_at_once(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """A serial declared late moves the battery's key on a declaration, so the reload carries it.
+    """A serial declared late moves the battery's key on a declaration, so the reload re-keys its card.
 
-    A serial declared from the start and published late is a value, and waits
-    for the next setup (`test_battery_units`).
+    The same device and entity ids, under the serial. A serial declared from
+    the start and published late is a value, and waits for the next setup
+    (`test_battery_units`).
     """
     tree = full()
     two = two_batteries(tree)
     panel = await installed(panels, without_serial(two, second_device(tree)))
     by_device_id = own_card_id(hass, panel, second_device(tree))
+    registry = er.async_get(hass)
+    before = {
+        entity.entity_id: entity.unique_id
+        for entity in er.async_entries_for_device(registry, by_device_id, True)
+    }
 
     await panel.push(two)
 
     assert len(panel.clients) == 3
-    assert own_card_id(hass, panel, SECOND_SERIAL) != by_device_id
+    assert own_card_id(hass, panel, SECOND_SERIAL) == by_device_id
+    after = {
+        entity.entity_id: entity.unique_id
+        for entity in er.async_entries_for_device(registry, by_device_id, True)
+    }
+    assert after.keys() == before.keys()
+    assert after == {
+        entity_id: unique_id.replace(f"_bess_{second_device(tree)}_", f"_bess_{SECOND_SERIAL}_")
+        for entity_id, unique_id in before.items()
+    }
