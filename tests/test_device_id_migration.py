@@ -1950,19 +1950,12 @@ async def test_a_remote_ct_and_its_panel_carry_over_and_what_is_new_is_announced
             for key in panel.snapshot.evse
         )
     }
-    # The charger's feed circuit has no device of its own: its sensors are on
-    # the charger's, and it has neither a breaker switch nor a priority select.
-    gained = {
-        device.id
-        for n in (1, 2, 5)
-        if (
-            device := dr.async_get(panel.hass).async_get_child_device_by_identifier(
-                (DOMAIN, build_circuit_device_identifier(panel.serial, renamed[f"circuit-{n}"])),
-                panel.entry.entry_id,
-            )
-        )
-        is not None
-    }
+    # Each of the three new circuits has a device of its own, the charger's feed
+    # circuit (`circuit-5`) included: its sensors are on the charger's device,
+    # and the breaker switch and priority select the panel declares for it are
+    # on its own.
+    gained = {panel.circuit_device(renamed[f"circuit-{n}"]).id for n in (1, 2, 5)}
+    assert len(gained) == 3
     added = {
         row.device_id
         for row in er.async_entries_for_config_entry(entities, panel.entry.entry_id)

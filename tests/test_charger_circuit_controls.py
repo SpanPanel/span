@@ -88,6 +88,7 @@ def test_a_controllable_der_circuit_has_a_switch_and_a_select(device_type: str) 
 
 @pytest.mark.parametrize("device_type", ["evse", "pv"])
 def test_a_locked_der_circuit_has_neither(device_type: str) -> None:
+    """A relay the panel declares locked gives no switch, and no select either, whatever the circuit feeds."""
     circuit = SpanCircuitSnapshotFactory.create(
         circuit_id="feed",
         device_type=device_type,
@@ -101,6 +102,7 @@ def test_a_locked_der_circuit_has_neither(device_type: str) -> None:
 
 @pytest.mark.parametrize("device_type", ["evse", "pv"])
 def test_a_never_backup_der_circuit_has_a_switch_and_no_select(device_type: str) -> None:
+    """Priority settability is its own flag: a never-backup feed circuit keeps its switch and has no select."""
     circuit = SpanCircuitSnapshotFactory.create(
         circuit_id="feed", device_type=device_type, is_user_controllable=True, is_never_backup=True
     )
@@ -179,10 +181,17 @@ async def test_the_captured_charger_feed_circuit_has_both_controls_on_its_own_de
         assert state is not None and state.state != "unavailable", entity_id
 
 
-async def test_a_charger_circuit_turning_controllable_reloads_once_and_gains_its_controls(
+async def test_a_charger_circuit_turning_controllable_asks_once_and_gains_its_controls_in_two_rebuilds(
     panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The settability watch sees the new answer, asks once, and the rebuild creates both controls."""
+    """The settability watch asks once, and gaining the controls costs that rebuild plus one more.
+
+    The settability watch sees the new answer and asks for a rebuild once, and
+    that rebuild creates both controls. Each new control then asks, on its first
+    update, for the rebuild that settles its circuit's device name, as every new
+    circuit control does; the two requests coalesce into one. A third push asks
+    for nothing.
+    """
     captured = capture(CHARGER_CAPTURE).tree()
     feed = _feed_circuit(captured)
     locked = _with_relay(captured, feed, controllable=False)
