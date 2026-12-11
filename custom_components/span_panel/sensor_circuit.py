@@ -29,6 +29,25 @@ from .helpers import (
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import SpanPanelCircuitsSensorEntityDescription
 
+# Keys from a circuit power sensor's extra_state_attributes that we omit from the
+# recorder (SpanCircuitPowerSensor: the power, current and breaker-rating sensors).
+# These change only when the circuit is recommissioned, the panel is rewired or its
+# firmware is updated, while `relay_state` beside them changes whenever the relay
+# moves, and each such change would otherwise copy them into a new attribute row.
+# They stay on the live entity for the UI and automations.
+_CIRCUIT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
+    {
+        "connection_point",
+        "dedicated",
+        "locations",
+        "poles",
+        "protection_functions",
+        "tabs",
+        "tags",
+        "voltage",
+    }
+)
+
 
 def _get_circuit_data_source(circuit_id: str, snapshot: SpanPanelSnapshot) -> SpanCircuitSnapshot:
     """Look up a circuit in the snapshot, raising KeyError if temporarily missing."""
@@ -255,6 +274,12 @@ class SpanCircuitSensorBase(
 
 class SpanCircuitPowerSensor(SpanCircuitSensorBase):
     """Circuit power/current/breaker-rating sensor with extra state attributes."""
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanCircuitSensorBase._unrecorded_attributes | _CIRCUIT_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
 
     # Beyond the value the description declares: `name` and `tabs` build the
     # entity's identity -- its device's name and its id base -- and `tabs`,

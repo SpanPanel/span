@@ -42,6 +42,19 @@ if TYPE_CHECKING:
     from .pv_binding import PvBinding
 
 
+# Keys from the panel sensors' extra_state_attributes that we omit from the
+# recorder, one set per class that publishes them. Each changes only when the panel
+# is rewired or its firmware is updated. On Current Power and Feed Through Power,
+# `amperage` beside them changes with every reading, and each such change would
+# otherwise copy them into a new attribute row; the software version sensor's
+# `data_model_version` is kept out with them. They stay on the live entity for the
+# UI and automations. `grid_forming_device` is not one of them: it names whichever device
+# forms the grid now, which is history worth keeping.
+_CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"fed_by_device_type"})
+_FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"feeds_role"})
+_SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"data_model_version"})
+
+
 def _grid_forming_device_name(snapshot: SpanPanelSnapshot) -> str | None:
     """Return the forming device's readable name, when the library knows it.
 
@@ -319,6 +332,12 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
 class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, SpanPanelSnapshot]):
     """Span Panel hardware status sensor entity."""
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES
+    )
+
     _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.data_model_version",)
     """The data model version, read for an attribute rather than by the `value_fn`.
 
@@ -563,6 +582,12 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
     with it.
     """
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelPowerSensor._unrecorded_attributes | _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
+
     _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.lugs_fed_by_device_type",)
     """The feeding device's class, read for an attribute rather than by the `value_fn`.
 
@@ -600,6 +625,13 @@ class SpanPanelFeedthroughPowerSensor(SpanPanelPowerSensor):
     Its own class for the reason `SpanPanelCurrentPowerSensor` is: the role
     qualifies this sensor's reading and no other's.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelPowerSensor._unrecorded_attributes
+        | _FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
