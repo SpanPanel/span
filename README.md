@@ -191,19 +191,16 @@ They read 0 W only when the panel reports 0 W, so an automation or template that
 
 A panel that reports solar gets a **Solar** device holding PV Power, the panel's total solar output, PV Panel Link, and the sensors below.
 
-| Sensor                | Device Class | Unit | Notes                                                                                                    |
-| --------------------- | ------------ | ---- | -------------------------------------------------------------------------------------------------------- |
-| PV Vendor             | —            | —    | PV inverter vendor (e.g., "Enphase", "Other")                                                            |
-| PV Product            | —            | —    | PV inverter product (e.g., "IQ8+")                                                                       |
-| PV Nameplate Capacity | —            | W    | DC array size recorded at installation; informational, never a limit. Off by default                     |
-| Units                 | —            | —    | How many physical units the panel says stand behind the inverter, such as microinverters. Off by default |
+| Sensor                | Device Class | Unit | Notes                                                                                                                                                                                             |
+| --------------------- | ------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PV Vendor             | —            | —    | PV inverter vendor (e.g., "Enphase", "Other")                                                                                                                                                     |
+| PV Product            | —            | —    | PV inverter product (e.g., "IQ8+")                                                                                                                                                                |
+| PV Nameplate Capacity | —            | W    | DC array size recorded at installation; informational, never a limit. Its `unit_count` attribute gives the number of units, such as microinverters, where the panel publishes one. Off by default |
 
 - **When it appears:** the panel reports a PV power reading (0 W counts), a solar inverter, or, on panels other than MAIN 32, a circuit marked as a solar feed.
 - **More than one inverter:** each additional inverter gets a **Solar Inverter** device, named after the circuit that feeds it where one does, with its own PV
-  Vendor, PV Product and PV Nameplate Capacity, PV Panel Link where the panel reports one, and Units where the panel declares a count. The Solar device's
-  sensors describe the first inverter the integration found, or all inverters together when the panel cannot tell them apart, such as behind a Tesla Gateway.
-- **Units:** created where the connection naming the inverter declares a count, and unknown until the panel publishes one. A Solar device describing several
-  inverters together has none.
+  Vendor, PV Product and PV Nameplate Capacity, and PV Panel Link where the panel reports one. The Solar device's sensors describe the first inverter the
+  integration found, or all inverters together when the panel cannot tell them apart, such as behind a Tesla Gateway.
 - **Inverter power:** each inverter's power is the power of the circuit that feeds it. An inverter upstream of the panel counts toward PV Power only.
 - **Solar circuits:** a circuit marked as a solar feed reports its Power and Net Energy as generation.
 - **Solar without an inverter**, such as solar DC-coupled into a battery: PV Power still reports it, and PV Vendor, PV Product and PV Nameplate Capacity are
@@ -242,10 +239,10 @@ Applies to Current Power, Feed Through Power, Battery Power, PV Power, Grid Powe
 
 **Current Power** carries two more, because whether it reads grid flow depends on the wiring:
 
-| Attribute             | Type    | Notes                                                                                                                       |
-| --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `at_service_entrance` | boolean | Whether this panel's upstream lugs are where the utility actually connects                                                  |
-| `fed_by_device_type`  | string  | The kind of device feeding the upstream lugs, such as `bess` or `distribution-enclosure`. Only where the panel publishes it |
+| Attribute             | Type    | Notes                                                                                                                      |
+| --------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `at_service_entrance` | boolean | Whether this panel's upstream lugs are where the utility actually connects                                                 |
+| `fed_by_device_type`  | string  | What feeds this panel: `bess` for a battery, `distribution-enclosure` for another panel. Only where the panel publishes it |
 
 Current Power reads the upstream lugs. That is grid flow when those lugs are the utility connection point, which is the ordinary case. Put a battery between the
 utility and your main lugs, or feed this panel from another panel, and the same reading becomes **this panel's** supply while **Grid Power** stays the
@@ -256,14 +253,14 @@ whole-site figure — so the two legitimately disagree. When `at_service_entranc
 
 | Attribute    | Type   | Notes                                                                                                                        |
 | ------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `feeds_role` | string | What the feedthrough feeds, such as `LOADS`, or `UNUSED` where nothing is connected to it. Only where the panel publishes it |
+| `feeds_role` | string | What the feedthrough lugs supply, such as `LOADS`, or `UNUSED` where nothing is connected. Only where the panel publishes it |
 
 ### Software Version Sensor Attributes
 
-| Attribute            | Type   | Notes                                                                              |
-| -------------------- | ------ | ---------------------------------------------------------------------------------- |
-| `panel_size`         | int    | Total breaker spaces (e.g., 32, 40)                                                |
-| `data_model_version` | string | The eBus data model version the panel publishes. Only where the panel publishes it |
+| Attribute            | Type   | Notes                                                                                                                                 |
+| -------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `panel_size`         | int    | Total breaker spaces (e.g., 32, 40)                                                                                                   |
+| `data_model_version` | string | The eBus data model version the panel's firmware follows; worth including when you report an issue. Only where the panel publishes it |
 
 ### Grid Forming Entity Sensor Attributes
 
@@ -349,33 +346,25 @@ unavailable while the panel has not published the commissioned maximum that boun
 When a Battery Energy Storage System (BESS) is commissioned, the integration creates a separate BESS sub-device linked to the panel via `via_device`. The BESS
 device uses manufacturer, model, serial number, and software version from battery metadata as device info attributes.
 
-- **More than one battery:** each additional battery gets a **Battery** device of its own, named after the circuit that feeds it where one does, else its model,
-  else a number. It carries that battery's Battery Level, the BESS metadata sensors, Meter Power and Communication State where the battery reports them, Units
-  where the panel declares a count, and BESS Connected. Battery Power, the panel's own battery flow, stays on the first Battery device. That device's other
-  sensors describe the first battery the integration found, or all batteries together when it found several at once. Each of these devices follows its battery:
-  a battery that publishes its serial number late, or a replacement unit the panel reports under the same panel-assigned identity, keeps its device, entity IDs
-  and history, and the device shows the new serial number after the next restart. A battery the panel moves to another identity keeps its device by its serial
-  number.
+- **More than one battery:** each additional battery gets its own **Battery** device, named after the circuit that feeds it, else its model, else a number.
+  Battery Power, the panel's own battery flow, stays on the first Battery device. Each Battery device stays with its battery, keeping its entity IDs and
+  history.
 
 #### BESS Sensors
 
-| Sensor              | Device Class   | Unit | Notes                                                                                                                     |
-| ------------------- | -------------- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
-| Battery Level       | Battery        | %    | State of energy as percentage                                                                                             |
-| Battery Power       | Power          | W    | Same entity as Power Flow Battery Power, shown on BESS sub-device                                                         |
-| Meter Power         | Power          | W    | The BESS's own meter (**+discharging, −charging**), agreeing with Battery Power                                           |
-| Communication State | —              | —    | The BESS's report of its own link health (diagnostic, disabled by default)                                                |
-| BESS Vendor         | —              | —    | Battery system vendor (diagnostic)                                                                                        |
-| BESS Model          | —              | —    | Battery system model (diagnostic)                                                                                         |
-| BESS Part Number    | —              | —    | Battery system part number (diagnostic, **off by default**)                                                               |
-| BESS Serial Number  | —              | —    | Battery system serial number (diagnostic)                                                                                 |
-| BESS Firmware       | —              | —    | Battery system firmware (diagnostic)                                                                                      |
-| Nameplate Capacity  | Energy Storage | kWh  | Rated battery capacity (diagnostic, **off by default**)                                                                   |
-| Units               | —              | —    | How many physical units the panel says stand behind the battery, such as battery modules (diagnostic, **off by default**) |
-| Stored Energy       | Energy Storage | kWh  | Current stored energy (diagnostic)                                                                                        |
-
-Units is created where the connection naming the battery declares a count, and reads unknown until the panel publishes one. A Battery device describing several
-batteries together has none.
+| Sensor              | Device Class   | Unit | Notes                                                                                                                                                 |
+| ------------------- | -------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Battery Level       | Battery        | %    | State of energy as percentage                                                                                                                         |
+| Battery Power       | Power          | W    | Same entity as Power Flow Battery Power, shown on BESS sub-device                                                                                     |
+| Meter Power         | Power          | W    | The BESS's own meter (**+discharging, −charging**), agreeing with Battery Power                                                                       |
+| Communication State | —              | —    | The BESS's report of its own link health (diagnostic, disabled by default)                                                                            |
+| BESS Vendor         | —              | —    | Battery system vendor (diagnostic)                                                                                                                    |
+| BESS Model          | —              | —    | Battery system model (diagnostic)                                                                                                                     |
+| BESS Part Number    | —              | —    | Battery system part number (diagnostic, **off by default**)                                                                                           |
+| BESS Serial Number  | —              | —    | Battery system serial number (diagnostic)                                                                                                             |
+| BESS Firmware       | —              | —    | Battery system firmware (diagnostic)                                                                                                                  |
+| Nameplate Capacity  | Energy Storage | kWh  | Rated battery capacity. Its `unit_count` attribute gives the number of battery modules where the panel publishes one (diagnostic, **off by default**) |
+| Stored Energy       | Energy Storage | kWh  | Current stored energy (diagnostic)                                                                                                                    |
 
 #### BESS Binary Sensors
 
@@ -421,11 +410,11 @@ describes how its entities' IDs are built.
 | `pcs_managed`          | bool   | Whether the panel's Power Control System manages this circuit. Present only when the circuit reports it and its relay is controllable                                                    |
 | `pcs_priority`         | int    | This circuit's shed order under an active import limit — distinct from `shed_priority`, which is the backup tier. Present only when the circuit reports it and its relay is controllable |
 | `protection_functions` | list   | The protections the circuit's breaker provides: OVERCURRENT, SHORT_CIRCUIT, GROUND_FAULT, ARC_FAULT. Present only where the breaker lists them                                           |
-| `tags`                 | list   | The kinds of load the circuit serves, such as HEAT_STRIP or OVEN, in the order the panel lists them. Present only where the circuit publishes them                                       |
-| `locations`            | list   | Where in the home the circuit's loads are, such as BEDROOM or KITCHEN, in the order the panel lists them. Present only where the circuit publishes them                                  |
-| `dedicated`            | bool   | Whether the circuit serves a single load. Present only where the circuit publishes it                                                                                                    |
-| `poles`                | int    | The number of poles of the circuit's breaker. Present only where the circuit publishes it                                                                                                |
-| `connection_point`     | string | BRANCH for a circuit in one of the panel's breaker spaces, MONITORED for one the panel only measures. Present only where the circuit publishes it                                        |
+| `tags`                 | list   | The kinds of load the circuit serves, such as HEAT_STRIP or OVEN. Present only where the circuit publishes them                                                                          |
+| `locations`            | list   | Where in the home the circuit's loads are, such as BEDROOM or KITCHEN. Present only where the circuit publishes them                                                                     |
+| `dedicated`            | bool   | Whether the circuit serves a single appliance. Present only where the circuit publishes it                                                                                               |
+| `poles`                | int    | The breaker's pole count: 1 for a 120 V circuit, 2 for a 240 V one. Present only where the circuit publishes it                                                                          |
+| `connection_point`     | string | BRANCH for a circuit on one of the panel's own breakers, MONITORED for one the panel only measures. Present only where the circuit publishes it                                          |
 | `meter_shared_with`    | list   | Names of the other circuits measured by this circuit's meter. Present only where the circuit declares the list                                                                           |
 | `relay_shared_with`    | list   | Names of the other circuits switched by this circuit's relay. Present only where the circuit declares the list                                                                           |
 
