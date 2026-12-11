@@ -3,6 +3,8 @@
     "circuit-1": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-1334-066e8_circuit_circuit-1",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,10 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM",
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom, Kitchen / Lights",
@@ -25,6 +31,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +41,14 @@
       "tabs": [
         3
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-2": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-1334-066e8_circuit_circuit-2",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +64,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "OFFICE"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Office / Outlets",
@@ -61,6 +74,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -70,11 +84,14 @@
       "tabs": [
         11
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-3": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "xg-1334-066e8_circuit_circuit-3",
       "device_type": "circuit",
       "entities": {
@@ -90,6 +107,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "UTILITY_ROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Utility room / Lights & Outlets",
@@ -97,6 +117,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -106,11 +127,14 @@
       "tabs": [
         19
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-4": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "xg-1334-066e8_circuit_circuit-4",
       "device_type": "circuit",
       "entities": {
@@ -126,6 +150,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "Electric oven",
@@ -133,6 +158,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -143,11 +169,16 @@
         14,
         16
       ],
+      "tags": [
+        "OVEN"
+      ],
       "voltage": 240.0
     },
     "circuit-5": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "xg-1334-066e8_circuit_circuit-5",
       "device_type": "evse",
       "entities": {
@@ -163,6 +194,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "FLEX⁺",
@@ -170,6 +202,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -180,11 +213,16 @@
         22,
         24
       ],
+      "tags": [
+        "EVSE"
+      ],
       "voltage": 240.0
     },
     "circuit-8": {
       "always_on": true,
       "breaker_rating_a": 40.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "xg-1334-066e8_circuit_circuit-8",
       "device_type": "circuit",
       "entities": {
@@ -198,6 +236,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 40.0,
       "monitoring_rating_user_set": false,
       "name": "Lucid charger",
@@ -205,6 +244,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "OPEN",
@@ -215,11 +255,16 @@
         13,
         15
       ],
+      "tags": [
+        "EVSE"
+      ],
       "voltage": 240.0
     },
     "circuit-9": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-1334-066e8_circuit_circuit-9",
       "device_type": "circuit",
       "entities": {
@@ -235,6 +280,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Neutral forming transformer (NFT)",
@@ -242,6 +288,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -252,6 +299,7 @@
         6,
         8
       ],
+      "tags": null,
       "voltage": 240.0
     }
   },

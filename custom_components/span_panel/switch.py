@@ -56,11 +56,13 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
     # Read in entity code rather than through a description: this platform
     # has no entity description at all. `relay_state` is the switch's own
     # state (`_update_is_on`); `name` and `tabs` name its circuit's device and
-    # build its id base (`__init__`).
+    # build its id base (`__init__`); `poles` is what the `voltage` attribute
+    # is inferred from where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.relay_state",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(

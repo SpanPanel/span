@@ -434,6 +434,7 @@ def test_circuit_power_sensor_extra_attributes_include_circuit_metadata(
         "relay_requester": "USER",
         "shed_priority": "SOC_THRESHOLD",
         "is_sheddable": True,
+        "poles": 2,
     }
 
 

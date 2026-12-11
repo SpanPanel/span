@@ -3,6 +3,8 @@
     "266eb903e50116147fb212879e812cd7": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Attic-Back-Outlet",
@@ -25,6 +28,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +38,14 @@
       "tabs": [
         5
       ],
+      "tags": null,
       "voltage": 120
     },
     "31f1d56b0926276e04c84360b1a31a6c": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +61,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "HVAC-Air-Handler",
@@ -61,6 +69,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -71,11 +80,14 @@
         13,
         15
       ],
+      "tags": null,
       "voltage": 240
     },
     "390351d21af25d6409aba2b210928f7f": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
       "device_type": "circuit",
       "entities": {
@@ -91,6 +103,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Clothes-Dryer",
@@ -98,6 +111,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -108,11 +122,14 @@
         2,
         4
       ],
+      "tags": null,
       "voltage": 240
     },
     "48c572b0051eaddaf85e1c26ef0f52be": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
       "device_type": "circuit",
       "entities": {
@@ -128,6 +145,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Espresso-Machine",
@@ -135,6 +153,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -145,11 +164,14 @@
         22,
         24
       ],
+      "tags": null,
       "voltage": 240
     },
     "56def60d3bbd177fc8856cca8713c05a": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
       "device_type": "circuit",
       "entities": {
@@ -165,6 +187,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Shed-240VAC-Outlet",
@@ -172,6 +195,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -182,11 +206,14 @@
         26,
         28
       ],
+      "tags": null,
       "voltage": 240
     },
     "704b457f76e9451eb44fbc8287e67f9f": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
       "device_type": "circuit",
       "entities": {
@@ -202,6 +229,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Future-240VAC-1",
@@ -209,6 +237,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -219,11 +248,14 @@
         21,
         23
       ],
+      "tags": null,
       "voltage": 240
     },
     "8a562bd10fb843842670080af2bbb983": {
       "always_on": true,
       "breaker_rating_a": null,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
       "device_type": "pv",
       "entities": {
@@ -236,6 +268,7 @@
       "is_generation": true,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": null,
       "monitoring_rating_user_set": false,
       "name": "Commissioned PV System",
@@ -243,6 +276,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -253,11 +287,14 @@
         29,
         31
       ],
+      "tags": null,
       "voltage": 240
     },
     "9498a44c930374d2ea1e9508c3def44e": {
       "always_on": false,
       "breaker_rating_a": 50.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
       "device_type": "circuit",
       "entities": {
@@ -273,6 +310,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 50.0,
       "monitoring_rating_user_set": false,
       "name": "Cooktop/Stove",
@@ -280,6 +318,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -290,11 +329,14 @@
         18,
         20
       ],
+      "tags": null,
       "voltage": 240
     },
     "a6f39ecc6a8bf3453b9487dba9581b2c": {
       "always_on": false,
       "breaker_rating_a": 50.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
       "device_type": "circuit",
       "entities": {
@@ -310,6 +352,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 50.0,
       "monitoring_rating_user_set": false,
       "name": "HVAC-Heat-Pump",
@@ -317,6 +360,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -327,11 +371,14 @@
         10,
         12
       ],
+      "tags": null,
       "voltage": 240
     },
     "aa47c5f799def01ce9ed945a4200b544": {
       "always_on": false,
       "breaker_rating_a": 50.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
       "device_type": "circuit",
       "entities": {
@@ -347,6 +394,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 50.0,
       "monitoring_rating_user_set": false,
       "name": "Ovens",
@@ -354,6 +402,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -364,11 +413,14 @@
         14,
         16
       ],
+      "tags": null,
       "voltage": 240
     },
     "c00a7e2e5d468da627d084071177d865": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
       "device_type": "circuit",
       "entities": {
@@ -384,6 +436,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Studio-HVAC",
@@ -391,6 +444,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -401,11 +455,14 @@
         17,
         19
       ],
+      "tags": null,
       "voltage": 240
     },
     "c0161381e50e069b9fd063a0ca1df808": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
       "device_type": "circuit",
       "entities": {
@@ -421,6 +478,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Future-240VAC-2",
@@ -428,6 +486,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -438,11 +497,14 @@
         25,
         27
       ],
+      "tags": null,
       "voltage": 240
     },
     "caff3023f569495b2a36bf9354a8cd38": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
       "device_type": "circuit",
       "entities": {
@@ -458,6 +520,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen-Outlets-1 & Outlets-2",
@@ -465,6 +528,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -475,11 +539,14 @@
         1,
         3
       ],
+      "tags": null,
       "voltage": 240
     },
     "cb26f4260adebb7b71de48682618db0a": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
       "device_type": "circuit",
       "entities": {
@@ -495,6 +562,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Wine Refrigerator",
@@ -502,6 +570,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -511,11 +580,14 @@
       "tabs": [
         7
       ],
+      "tags": null,
       "voltage": 120
     },
     "f66769009923287a83be6740bd0bbfbd": {
       "always_on": false,
       "breaker_rating_a": 45.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
       "device_type": "circuit",
       "entities": {
@@ -531,6 +603,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 45.0,
       "monitoring_rating_user_set": false,
       "name": "HVAC-Heating-Coil",
@@ -538,6 +611,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -548,11 +622,14 @@
         6,
         8
       ],
+      "tags": null,
       "voltage": 240
     },
     "f84ad966ee15cec0c359d151af8157e2": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
       "device_type": "circuit",
       "entities": {
@@ -568,6 +645,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Water-Heater",
@@ -575,6 +653,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -585,6 +664,7 @@
         9,
         11
       ],
+      "tags": null,
       "voltage": 240
     }
   },

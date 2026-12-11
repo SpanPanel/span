@@ -1,5 +1,4 @@
 {
-  "circuit/breaker/poles": "reaches circuit.is_240v and stops there; the voltage attribute is derived from the tab count instead, so no entity or attribute reads the field",
   "circuit/connection/count": "declared and never published by this panel, and no adapter maps it: it counts the physical units aggregated downstream (microinverters, packs), which nothing here models",
   "circuit/connection/feeds-device-id": "declared and never published on this firmware: no circuit says which device it feeds, so the probe names a device that does not exist and dereferences to nothing. Where it is published it places the inverter on its circuit",
   "circuit/connection/feeds-device-status": "declared and never published on this firmware; a circuit's link status is read only for the device its feeds-device-id names, and no circuit names one here",

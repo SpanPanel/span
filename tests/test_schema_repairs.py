@@ -1003,6 +1003,7 @@ async def test_a_platform_with_no_description_still_registers_its_residuals(
             "circuit.relay_state": expected,
             "circuit.name": expected,
             "circuit.tabs": expected,
+            "circuit.poles": expected,
         }
     finally:
         await _stop_scheduling(coordinator)
@@ -1089,10 +1090,12 @@ async def test_a_dead_circuit_attribute_names_the_power_sensors(hass) -> None:
             # Identity, read outside any value_fn.
             "circuit.name": expected,
             "circuit.tabs": expected,
-            # Republished as state attributes.
+            # Republished as state attributes, `poles` also as the source the
+            # voltage attribute is inferred from.
             "circuit.relay_state": expected,
             "circuit.relay_requester": expected,
             "circuit.priority": expected,
+            "circuit.poles": expected,
         }
     finally:
         await _stop_scheduling(coordinator)

@@ -292,6 +292,16 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # power sensor.
         "circuit.nominal_voltage_v": Producibility.UNMAPPED,
         "circuit.protection_functions": Producibility.UNMAPPED,
+        # What a circuit says about itself, attributes of its power sensor and
+        # fields of its topology record beside `poles` (`helpers.circuit_facts`).
+        # The adapter maps a row for each where a panel declares the property,
+        # and its reference payload declares none of them. `poles` is not here:
+        # the reference payload declares `breaker/poles`, so that read is a
+        # residual of every entity carrying the `voltage` attribute.
+        "circuit.tags": Producibility.UNMAPPED,
+        "circuit.locations": Producibility.UNMAPPED,
+        "circuit.dedicated": Producibility.UNMAPPED,
+        "circuit.connection_point": Producibility.UNMAPPED,
         # Panel readings created only where the panel declares them, each read by
         # a `NO_SOURCE_FIELD` description: the adapter's reference payload
         # declares none of them. The upstream protection rating is also the

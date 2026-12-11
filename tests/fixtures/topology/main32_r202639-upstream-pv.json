@@ -3,6 +3,8 @@
     "00a83a811e6cc85aa17d188efdb3840a": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_00a83a811e6cc85aa17d188efdb3840a",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 4",
@@ -25,6 +28,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +38,14 @@
       "tabs": [
         6
       ],
+      "tags": null,
       "voltage": 120
     },
     "032d7bdbfa381a805d7728ebbfefa785": {
       "always_on": false,
       "breaker_rating_a": 50.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_032d7bdbfa381a805d7728ebbfefa785",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +61,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 50.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 2",
@@ -61,6 +69,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -71,11 +80,14 @@
         2,
         4
       ],
+      "tags": null,
       "voltage": 240
     },
     "06cee5432249bd55786f52ccb5ce8896": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_06cee5432249bd55786f52ccb5ce8896",
       "device_type": "circuit",
       "entities": {
@@ -91,6 +103,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 22",
@@ -98,6 +111,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -107,11 +121,14 @@
       "tabs": [
         29
       ],
+      "tags": null,
       "voltage": 120
     },
     "0b19d9ada0e374b4d390e7177f6bcf52": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_0b19d9ada0e374b4d390e7177f6bcf52",
       "device_type": "circuit",
       "entities": {
@@ -127,6 +144,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 25",
@@ -134,6 +152,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -143,11 +162,14 @@
       "tabs": [
         32
       ],
+      "tags": null,
       "voltage": 120
     },
     "1b0fc123f2e772403a50a1dd67a91342": {
       "always_on": true,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_1b0fc123f2e772403a50a1dd67a91342",
       "device_type": "circuit",
       "entities": {
@@ -161,6 +183,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 16",
@@ -168,6 +191,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -177,11 +201,14 @@
       "tabs": [
         23
       ],
+      "tags": null,
       "voltage": 120
     },
     "3b6031f45584f7dcba15ce0ce4236467": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_3b6031f45584f7dcba15ce0ce4236467",
       "device_type": "circuit",
       "entities": {
@@ -197,6 +224,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 14",
@@ -204,6 +232,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -213,11 +242,14 @@
       "tabs": [
         21
       ],
+      "tags": null,
       "voltage": 120
     },
     "3f284de3782f282b15663594abb3ecc6": {
       "always_on": false,
       "breaker_rating_a": 50.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_3f284de3782f282b15663594abb3ecc6",
       "device_type": "circuit",
       "entities": {
@@ -233,6 +265,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 50.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 9",
@@ -240,6 +273,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -250,11 +284,14 @@
         13,
         15
       ],
+      "tags": null,
       "voltage": 240
     },
     "4e822045df563d484b44dd09bfbaa91e": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_4e822045df563d484b44dd09bfbaa91e",
       "device_type": "circuit",
       "entities": {
@@ -270,6 +307,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 19",
@@ -277,6 +315,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -286,11 +325,14 @@
       "tabs": [
         26
       ],
+      "tags": null,
       "voltage": 120
     },
     "55e03b46051b230dc3405b0320cfb3c7": {
       "always_on": false,
       "breaker_rating_a": 40.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_55e03b46051b230dc3405b0320cfb3c7",
       "device_type": "circuit",
       "entities": {
@@ -306,6 +348,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 40.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 1",
@@ -313,6 +356,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -323,11 +367,14 @@
         1,
         3
       ],
+      "tags": null,
       "voltage": 240
     },
     "57cfe7d2a854a7b2e817500d7dc768ec": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_57cfe7d2a854a7b2e817500d7dc768ec",
       "device_type": "circuit",
       "entities": {
@@ -343,6 +390,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 12",
@@ -350,6 +398,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -359,11 +408,14 @@
       "tabs": [
         19
       ],
+      "tags": null,
       "voltage": 120
     },
     "58859e3997c3b0b03fd0a2faf4e98e17": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_58859e3997c3b0b03fd0a2faf4e98e17",
       "device_type": "circuit",
       "entities": {
@@ -379,6 +431,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 6",
@@ -386,6 +439,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -396,11 +450,14 @@
         9,
         11
       ],
+      "tags": null,
       "voltage": 240
     },
     "5c08fb0c6bbc4cbd03817bc6cf795899": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_5c08fb0c6bbc4cbd03817bc6cf795899",
       "device_type": "circuit",
       "entities": {
@@ -416,6 +473,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 21",
@@ -423,6 +481,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -432,11 +491,14 @@
       "tabs": [
         28
       ],
+      "tags": null,
       "voltage": 120
     },
     "6d299387d00ffb189d7330c34fd3d452": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_6d299387d00ffb189d7330c34fd3d452",
       "device_type": "circuit",
       "entities": {
@@ -452,6 +514,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 23",
@@ -459,6 +522,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -468,11 +532,14 @@
       "tabs": [
         30
       ],
+      "tags": null,
       "voltage": 120
     },
     "823c3f0a46b658d3fa3996d2b4541d7b": {
       "always_on": true,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_823c3f0a46b658d3fa3996d2b4541d7b",
       "device_type": "circuit",
       "entities": {
@@ -486,6 +553,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 5",
@@ -493,6 +561,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -502,11 +571,14 @@
       "tabs": [
         8
       ],
+      "tags": null,
       "voltage": 120
     },
     "82e30b207a78d788afc5281d8d57cfc7": {
       "always_on": false,
       "breaker_rating_a": 70.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_82e30b207a78d788afc5281d8d57cfc7",
       "device_type": "circuit",
       "entities": {
@@ -522,6 +594,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 70.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 8",
@@ -529,6 +602,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -539,11 +613,14 @@
         12,
         14
       ],
+      "tags": null,
       "voltage": 240
     },
     "86f6b4ccd3079d2527e89798c49a87c3": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_86f6b4ccd3079d2527e89798c49a87c3",
       "device_type": "circuit",
       "entities": {
@@ -559,6 +636,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 13",
@@ -566,6 +644,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -575,11 +654,14 @@
       "tabs": [
         20
       ],
+      "tags": null,
       "voltage": 120
     },
     "9b42477ea229b1d251ed546c33b1e2f9": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_9b42477ea229b1d251ed546c33b1e2f9",
       "device_type": "circuit",
       "entities": {
@@ -595,6 +677,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 7",
@@ -602,6 +685,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -611,11 +695,14 @@
       "tabs": [
         10
       ],
+      "tags": null,
       "voltage": 120
     },
     "aea7d087cf568c52aa9042f4d7bf8efd": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_aea7d087cf568c52aa9042f4d7bf8efd",
       "device_type": "circuit",
       "entities": {
@@ -631,6 +718,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 18",
@@ -638,6 +726,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -647,11 +736,14 @@
       "tabs": [
         25
       ],
+      "tags": null,
       "voltage": 120
     },
     "aedf9e74390600b34bd42cdb5def5c06": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_aedf9e74390600b34bd42cdb5def5c06",
       "device_type": "circuit",
       "entities": {
@@ -667,6 +759,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 20",
@@ -674,6 +767,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -683,11 +777,14 @@
       "tabs": [
         27
       ],
+      "tags": null,
       "voltage": 120
     },
     "c3d9b9c7e6320276f9ff6c5529e27dd8": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_c3d9b9c7e6320276f9ff6c5529e27dd8",
       "device_type": "circuit",
       "entities": {
@@ -703,6 +800,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 11",
@@ -710,6 +808,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -719,11 +818,14 @@
       "tabs": [
         17
       ],
+      "tags": null,
       "voltage": 120
     },
     "c9da62d617e2857e314daaf03e04d2ff": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_c9da62d617e2857e314daaf03e04d2ff",
       "device_type": "circuit",
       "entities": {
@@ -739,6 +841,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 15",
@@ -746,6 +849,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -755,11 +859,14 @@
       "tabs": [
         22
       ],
+      "tags": null,
       "voltage": 120
     },
     "d016864aa8b237dbe188b71d91909d49": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_d016864aa8b237dbe188b71d91909d49",
       "device_type": "circuit",
       "entities": {
@@ -775,6 +882,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 10",
@@ -782,6 +890,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -792,11 +901,14 @@
         16,
         18
       ],
+      "tags": null,
       "voltage": 240
     },
     "dd6704a4b735d36c01eb7ba79f4e7a0e": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_dd6704a4b735d36c01eb7ba79f4e7a0e",
       "device_type": "circuit",
       "entities": {
@@ -812,6 +924,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 24",
@@ -819,6 +932,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -828,11 +942,14 @@
       "tabs": [
         31
       ],
+      "tags": null,
       "voltage": 120
     },
     "eff88cce483df576101417f59502d6a9": {
       "always_on": false,
       "breaker_rating_a": 90.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_eff88cce483df576101417f59502d6a9",
       "device_type": "circuit",
       "entities": {
@@ -848,6 +965,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 90.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 3",
@@ -855,6 +973,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -865,11 +984,14 @@
         5,
         7
       ],
+      "tags": null,
       "voltage": 240
     },
     "f423243b27b5dbabf3bbffbdad92c43f": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-9622-d9wa6_circuit_f423243b27b5dbabf3bbffbdad92c43f",
       "device_type": "circuit",
       "entities": {
@@ -885,6 +1007,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 17",
@@ -892,6 +1015,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -901,6 +1025,7 @@
       "tabs": [
         24
       ],
+      "tags": null,
       "voltage": 120
     }
   },

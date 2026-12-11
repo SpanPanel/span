@@ -3,6 +3,8 @@
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1": {
       "always_on": true,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
       "device_type": "circuit",
       "entities": {
@@ -16,6 +18,10 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": [
+        "LIVING_ROOM",
+        "MASTER_BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Living room, Primary bedroom / Lights",
@@ -23,6 +29,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -32,11 +39,14 @@
       "tabs": [
         9
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
       "device_type": "circuit",
       "entities": {
@@ -52,6 +62,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "outlet",
@@ -59,6 +70,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -69,11 +81,17 @@
         18,
         20
       ],
+      "tags": [
+        "HEAT_STRIP",
+        "OVEN"
+      ],
       "voltage": 240.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
       "always_on": false,
       "breaker_rating_a": 40.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11",
       "device_type": "evse",
       "entities": {
@@ -89,6 +107,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 40.0,
       "monitoring_rating_user_set": false,
       "name": "SPAN Drive",
@@ -96,6 +115,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -106,11 +126,16 @@
         22,
         24
       ],
+      "tags": [
+        "EVSE"
+      ],
       "voltage": 240.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
       "device_type": "circuit",
       "entities": {
@@ -126,6 +151,11 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM",
+        "MASTER_BEDROOM",
+        "MASTER_BATHROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom, Primary bedroom, Primary bathro",
@@ -133,6 +163,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -142,11 +173,14 @@
       "tabs": [
         11
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3": {
       "always_on": true,
       "breaker_rating_a": 25.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
       "device_type": "circuit",
       "entities": {
@@ -160,6 +194,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 25.0,
       "monitoring_rating_user_set": false,
       "name": "Furnace",
@@ -167,6 +202,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -177,11 +213,16 @@
         10,
         12
       ],
+      "tags": [
+        "FURNACE"
+      ],
       "voltage": 240.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4": {
       "always_on": false,
       "breaker_rating_a": 25.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
       "device_type": "circuit",
       "entities": {
@@ -196,6 +237,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 25.0,
       "monitoring_rating_user_set": false,
       "name": "Air handler",
@@ -203,6 +245,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -213,11 +256,16 @@
         14,
         16
       ],
+      "tags": [
+        "AIR_HANDLER"
+      ],
       "voltage": 240.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
       "device_type": "circuit",
       "entities": {
@@ -233,6 +281,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bathroom / Lights & Outlets",
@@ -240,6 +291,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -249,11 +301,14 @@
       "tabs": [
         13
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6": {
       "always_on": false,
       "breaker_rating_a": 25.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
       "device_type": "circuit",
       "entities": {
@@ -269,6 +324,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 25.0,
       "monitoring_rating_user_set": false,
       "name": "HVAC",
@@ -276,6 +332,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -285,11 +342,16 @@
       "tabs": [
         15
       ],
+      "tags": [
+        "HVAC"
+      ],
       "voltage": 120.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
       "device_type": "circuit",
       "entities": {
@@ -305,6 +367,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Ventilation fan",
@@ -312,6 +375,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -322,11 +386,16 @@
         17,
         19
       ],
+      "tags": [
+        "VENTILATION_FAN"
+      ],
       "voltage": 240.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
       "device_type": "circuit",
       "entities": {
@@ -342,6 +411,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "DINING_ROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Dining room / Lights",
@@ -349,6 +421,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -358,11 +431,14 @@
       "tabs": [
         21
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
       "device_type": "circuit",
       "entities": {
@@ -378,6 +454,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Mini-split AC/HP",
@@ -385,6 +462,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -393,6 +471,9 @@
       "shared_relay_group": null,
       "tabs": [
         23
+      ],
+      "tags": [
+        "MINI_SPLIT_AC_HP"
       ],
       "voltage": 120.0
     }

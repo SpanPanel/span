@@ -3,6 +3,8 @@
     "0b7e92e2a54c0a14cca4aab9c406f997": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_0b7e92e2a54c0a14cca4aab9c406f997",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "EV-Charger-Circuit-1",
@@ -25,6 +28,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -35,11 +39,14 @@
         25,
         27
       ],
+      "tags": null,
       "voltage": 240
     },
     "0d857f004c9dc27c671bf4d2520d3768": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_0d857f004c9dc27c671bf4d2520d3768",
       "device_type": "circuit",
       "entities": {
@@ -55,6 +62,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "AV-Rack-2 & Spare",
@@ -62,6 +70,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -72,11 +81,14 @@
         14,
         16
       ],
+      "tags": null,
       "voltage": 240
     },
     "17b4ff245f55b8a5e5eef2b3d9b641bf": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_17b4ff245f55b8a5e5eef2b3d9b641bf",
       "device_type": "circuit",
       "entities": {
@@ -92,6 +104,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Driveway-Outlet & Spare",
@@ -99,6 +112,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -109,11 +123,14 @@
         17,
         19
       ],
+      "tags": null,
       "voltage": 240
     },
     "26709e5a7f3598ecf71d86b6d8d5746a": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_26709e5a7f3598ecf71d86b6d8d5746a",
       "device_type": "circuit",
       "entities": {
@@ -129,6 +146,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "AV-Rack-1 & Spare",
@@ -136,6 +154,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -146,11 +165,14 @@
         10,
         12
       ],
+      "tags": null,
       "voltage": 240
     },
     "292dd3427ba6fa86e584927ef8594659": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_292dd3427ba6fa86e584927ef8594659",
       "device_type": "circuit",
       "entities": {
@@ -166,6 +188,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Attic-Back-1 & Spare",
@@ -173,6 +196,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -183,11 +207,14 @@
         22,
         24
       ],
+      "tags": null,
       "voltage": 240
     },
     "661854f34330b97d27299a3d1cd2021c": {
       "always_on": true,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_661854f34330b97d27299a3d1cd2021c",
       "device_type": "circuit",
       "entities": {
@@ -201,6 +228,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Server-Rack-1 & Spare",
@@ -208,6 +236,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -218,11 +247,14 @@
         2,
         4
       ],
+      "tags": null,
       "voltage": 240
     },
     "721b50ef400bed34fa90c2f71a692b1e": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_721b50ef400bed34fa90c2f71a692b1e",
       "device_type": "circuit",
       "entities": {
@@ -238,6 +270,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Attic-Back-2 & Spare",
@@ -245,6 +278,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -255,11 +289,14 @@
         26,
         28
       ],
+      "tags": null,
       "voltage": 240
     },
     "75a826b26bc378199e173abb692debbb": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_75a826b26bc378199e173abb692debbb",
       "device_type": "circuit",
       "entities": {
@@ -275,6 +312,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Basement-Ventilation-Fan",
@@ -282,6 +320,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -291,11 +330,14 @@
       "tabs": [
         1
       ],
+      "tags": null,
       "voltage": 120
     },
     "ac563ae05f32870bb92d55e05463390e": {
       "always_on": true,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_ac563ae05f32870bb92d55e05463390e",
       "device_type": "circuit",
       "entities": {
@@ -309,6 +351,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Smoke-Detectors",
@@ -316,6 +359,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "one_space",
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -325,11 +369,14 @@
       "tabs": [
         3
       ],
+      "tags": null,
       "voltage": 120
     },
     "bc2c77195807e922a30c60eba827a9be": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_bc2c77195807e922a30c60eba827a9be",
       "device_type": "circuit",
       "entities": {
@@ -345,6 +392,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Server-Rack-2 & Spare",
@@ -352,6 +400,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -362,11 +411,14 @@
         6,
         8
       ],
+      "tags": null,
       "voltage": 240
     },
     "f15a1af17eec67d34079a1d3e3635c3d": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "nt-6854-b816w_circuit_f15a1af17eec67d34079a1d3e3635c3d",
       "device_type": "circuit",
       "entities": {
@@ -382,6 +434,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Attic-Front & Spare",
@@ -389,6 +442,7 @@
       "package_ratings_a": null,
       "package_ratings_form": "two_spaces",
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -399,6 +453,7 @@
         18,
         20
       ],
+      "tags": null,
       "voltage": 240
     }
   },

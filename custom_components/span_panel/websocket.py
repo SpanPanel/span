@@ -20,6 +20,7 @@ from .energy_orientation import circuit_is_generation
 from .entity_resolver import entity_id_in_entry
 from .helpers import (
     build_panel_unique_id,
+    circuit_facts,
     circuit_has_a_breaker_switch,
     circuit_has_a_priority_select,
     construct_voltage_attribute,
@@ -232,6 +233,11 @@ async def handle_panel_topology(
             # null says so rather than the previous 120, which this branch
             # returned for every circuit that was not exactly two-pole.
             "voltage": construct_voltage_attribute(circuit),
+            # What the circuit says about itself -- `tags`, `locations`,
+            # `dedicated`, `poles` and `connection_point` -- under the names its
+            # power sensor's attributes carry them by. Each is null where the
+            # circuit has not published it; the attribute is omitted there.
+            **circuit_facts(circuit),
             "device_type": circuit.device_type,
             "relay_state": circuit.relay_state,
             "relay_state_target": circuit.relay_state_target,

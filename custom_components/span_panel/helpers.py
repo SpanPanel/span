@@ -8,10 +8,11 @@ from dataclasses import replace
 from hashlib import sha256
 import logging
 import re
-from typing import Final
+from typing import Final, TypedDict
 
 from homeassistant.helpers import entity_registry as er
 from span_panel_api import (
+    ConnectionPoint,
     SpanCircuitSnapshot,
     SpanPanelSnapshot,
     SpanPVSnapshot,
@@ -65,6 +66,7 @@ __all__ = [
     "CIRCUIT_SUFFIX_MAPPING",
     "PANEL_ENTITY_SUFFIX_MAPPING",
     "PANEL_SUFFIX_MAPPING",
+    "CircuitFacts",
     "adopted_capability_tokens",
     "build_bess_unique_id",
     "build_mid_unique_id",
@@ -83,6 +85,7 @@ __all__ = [
     "build_switch_unique_id",
     "build_switch_unique_id_for_entry",
     "circuit_device_name",
+    "circuit_facts",
     "circuit_has_a_breaker_switch",
     "circuit_has_a_priority_select",
     "circuit_has_a_relay",
@@ -459,24 +462,53 @@ def construct_voltage_attribute(circuit: SpanCircuitSnapshot) -> float | None:
     rather than publish a guess.
 
     Args:
-        circuit: SpanCircuitSnapshot object with tabs information
+        circuit: SpanCircuitSnapshot object with its declared nominal voltage
+            and its breaker's pole count
 
     Returns:
         The declared nominal voltage where there is one; otherwise 120 for a
-        single-pole circuit, 240 for a two-pole one, or None when there is no
-        tab information or the pole count does not determine it
+        single-pole circuit, 240 for a two-pole one, or None when the circuit
+        publishes no pole count or one that does not determine it
 
     """
     if circuit.nominal_voltage_v is not None:
         return circuit.nominal_voltage_v
-    if not circuit.tabs:
-        return None
-
-    if len(circuit.tabs) == 1:
+    if circuit.poles == 1:
         return 120
-    if len(circuit.tabs) == 2:
+    if circuit.poles == 2:
         return 240
     return None
+
+
+class CircuitFacts(TypedDict):
+    """What a circuit publishes about itself, by the name each is presented under.
+
+    Each is None where the circuit has not published it. Lists rather than the
+    snapshot's tuples, because a state attribute and a websocket payload both
+    present a sequence as a list.
+    """
+
+    tags: list[str] | None
+    locations: list[str] | None
+    dedicated: bool | None
+    poles: int | None
+    connection_point: ConnectionPoint | None
+
+
+def circuit_facts(circuit: SpanCircuitSnapshot) -> CircuitFacts:
+    """Return the circuit's tags, locations, dedication, pole count and connection point.
+
+    The one place these are named, so a circuit's power sensor and its topology
+    record present the same facts under the same names: the sensor omits a
+    None, and the topology carries it as null.
+    """
+    return CircuitFacts(
+        tags=None if circuit.tags is None else list(circuit.tags),
+        locations=None if circuit.locations is None else list(circuit.locations),
+        dedicated=circuit.dedicated,
+        poles=circuit.poles,
+        connection_point=circuit.connection_point,
+    )
 
 
 def has_bess(snapshot: SpanPanelSnapshot) -> bool:

@@ -53,52 +53,45 @@ _MAIN32_CAPTURES: Final = _Recorded(
     unread=frozenset(
         {
             "circuit.is_240v",
-            "circuit.poles",
             "panel.data_model_version",
             "panel.lugs_fed_by_device_type",
         }
     )
 )
-"""The `main32_*` captures: nothing unresolved, no unit disagreement, four fields produced and unread.
+"""The `main32_*` captures: nothing unresolved, no unit disagreement, three fields produced and unread.
 
-`circuit.is_240v` predates library 3.10.0. The other three are fields 3.10.0
-added, each filled from a property these captures declare: `breaker/poles`, the
-enclosure's `info/data-model-version` and the upstream lugs'
-`connection/fed-by-device-type`. Nothing renders them yet.
+`circuit.is_240v` predates library 3.10.0. The other two are fields 3.10.0
+added, each filled from a property these captures declare: the enclosure's
+`info/data-model-version` and the upstream lugs' `connection/fed-by-device-type`.
+Nothing renders them yet. `circuit.poles`, from `breaker/poles`, is read by the
+`voltage` and `poles` attributes.
 """
 
 _R202639_CAPTURES: Final = _Recorded(
     unread=_MAIN32_CAPTURES.unread
     | {
-        "circuit.dedicated",
-        "circuit.locations",
-        "circuit.tags",
         "panel.feedthrough_feeds_role",
         "panel.service_rating_a",
     }
 )
-"""The `r202639-*` captures: the `main32_*` four and five more fields library 3.10.0 added.
+"""The `r202639-*` captures: the `main32_*` three and two more fields library 3.10.0 added.
 
-These captures also declare a circuit's `info/dedicated`, `info/locations` and
-`info/tags`, the upstream lugs' `connection/service-rating`, and downstream lugs
-whose `connection/feeds-role` fills `panel.feedthrough_feeds_role`.
+These captures also declare the upstream lugs' `connection/service-rating`, and
+downstream lugs whose `connection/feeds-role` fills
+`panel.feedthrough_feeds_role`. The circuits' `info/dedicated`,
+`info/locations` and `info/tags`, which they declare too, are read as
+attributes of each circuit's power sensor.
 """
 
 _R202645_CAPTURES: Final = _Recorded(
-    unread=_MAIN32_CAPTURES.unread
-    | {
-        "circuit.connection_point",
-        "circuit.dedicated",
-        "circuit.locations",
-        "circuit.tags",
-        "panel.service_rating_a",
-    }
+    unread=_MAIN32_CAPTURES.unread | {"panel.service_rating_a"},
 )
-"""The `r202645-*` captures: as `r202639-*`, with `circuit.connection_point` and no feedthrough role.
+"""The `r202645-*` captures: as `r202639-*`, with no feedthrough role.
 
-r202645 declares `connection/connection-point` on each circuit. These captures
-have upstream lugs only, so no downstream `connection/feeds-role` fills
-`panel.feedthrough_feeds_role`.
+These captures have upstream lugs only, so no downstream `connection/feeds-role`
+fills `panel.feedthrough_feeds_role`. The `connection/connection-point` r202645
+declares on each circuit is read as an attribute of its power sensor, beside the
+circuit facts `r202639-*` declares.
 """
 
 _RECORDED: Final[Mapping[str, _Recorded]] = {

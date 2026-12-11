@@ -17,6 +17,7 @@ from .counter_plausibility import exceeds_lifetime_bound
 from .energy_orientation import CircuitMeter, EnergyBinding
 from .helpers import (
     circuit_device_name,
+    circuit_facts,
     circuit_has_a_relay,
     construct_circuit_identifier_from_tabs,
     construct_circuit_unique_id_for_entry,
@@ -258,13 +259,15 @@ class SpanCircuitPowerSensor(SpanCircuitSensorBase):
     # Beyond the value the description declares: `name` and `tabs` build the
     # entity's identity -- its device's name and its id base -- and `tabs`,
     # `relay_state`, `relay_requester` and `priority` are republished as state
-    # attributes (`extra_state_attributes`).
+    # attributes (`extra_state_attributes`), as is `poles`, which the `voltage`
+    # attribute is also inferred from.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.name",
         "circuit.tabs",
         "circuit.relay_state",
         "circuit.relay_requester",
         "circuit.priority",
+        "circuit.poles",
     )
 
     @property
@@ -281,7 +284,7 @@ class SpanCircuitPowerSensor(SpanCircuitSensorBase):
         if tabs_result is not None:
             attributes["tabs"] = tabs_result
 
-        # Voltage derived from tab count
+        # Voltage: the declared nominal voltage, else inferred from the pole count
         voltage = construct_voltage_attribute(circuit)
         if voltage is not None:
             attributes["voltage"] = voltage
@@ -351,6 +354,15 @@ class SpanCircuitPowerSensor(SpanCircuitSensorBase):
         if circuit.protection_functions is not None:
             attributes["protection_functions"] = list(circuit.protection_functions)
 
+        # What the circuit says about itself -- the kinds of load it serves,
+        # where they are, whether it serves one load, its breaker's poles and
+        # whether the enclosure hosts it or only measures it -- by the same
+        # rule: a fact the circuit has not published is omitted, never shown as
+        # an empty list or `False`, which would each be a claim it never made.
+        attributes.update(
+            (name, value) for name, value in circuit_facts(circuit).items() if value is not None
+        )
+
         attributes.update(construct_shared_with_attributes(self.coordinator.data, circuit))
         return attributes
 
@@ -361,8 +373,14 @@ class SpanCircuitEnergySensor(
 ):
     """Circuit energy sensor with grace period tracking."""
 
-    # Naming only; this sensor publishes no circuit attributes.
-    _residual_field_paths: ClassVar[tuple[str, ...]] = ("circuit.name", "circuit.tabs")
+    # `name` and `tabs` build the entity's identity; `tabs` is also republished
+    # as a state attribute, and `poles` is what the `voltage` attribute is
+    # inferred from where the circuit declares no nominal voltage.
+    _residual_field_paths: ClassVar[tuple[str, ...]] = (
+        "circuit.name",
+        "circuit.tabs",
+        "circuit.poles",
+    )
 
     def __init__(
         self,

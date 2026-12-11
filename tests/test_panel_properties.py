@@ -120,19 +120,19 @@ def test_the_advertised_current_is_created_only_where_declared(
 
 
 @pytest.mark.parametrize(
-    ("nominal", "tabs", "expected"),
+    ("nominal", "poles", "expected"),
     [
-        (208.0, [1, 3], 208.0),
-        (120.0, [], 120.0),
-        (None, [1, 3], 240),
-        (None, [1], 120),
-        (None, [], None),
+        (208.0, 2, 208.0),
+        (120.0, None, 120.0),
+        (None, 2, 240),
+        (None, 1, 120),
+        (None, None, None),
     ],
 )
 def test_the_declared_nominal_voltage_comes_first(
-    nominal: float | None, tabs: list[int], expected: float | None
+    nominal: float | None, poles: int | None, expected: float | None
 ) -> None:
-    circuit = replace(SpanCircuitSnapshotFactory.create(tabs=tabs), nominal_voltage_v=nominal)
+    circuit = replace(SpanCircuitSnapshotFactory.create(), nominal_voltage_v=nominal, poles=poles)
 
     assert construct_voltage_attribute(circuit) == expected
 

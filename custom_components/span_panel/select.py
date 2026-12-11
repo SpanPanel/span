@@ -88,11 +88,13 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
     # class is not a frozen dataclass description, so it cannot carry the
     # declaration. `priority` is the selected option (`current_option_fn`);
     # `name` and `tabs` name its circuit's device and build its id base
-    # (`__init__`).
+    # (`__init__`); `poles` is what the `voltage` attribute is inferred from
+    # where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.priority",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(

@@ -395,6 +395,11 @@ describes how its entities' IDs are built.
 | `pcs_managed`          | bool   | Whether the panel's Power Control System manages this circuit. Present only when the circuit reports it and its relay is controllable                                                    |
 | `pcs_priority`         | int    | This circuit's shed order under an active import limit — distinct from `shed_priority`, which is the backup tier. Present only when the circuit reports it and its relay is controllable |
 | `protection_functions` | list   | The protections the circuit's breaker provides: OVERCURRENT, SHORT_CIRCUIT, GROUND_FAULT, ARC_FAULT. Present only where the breaker lists them                                           |
+| `tags`                 | list   | The kinds of load the circuit serves, such as HEAT_STRIP or OVEN, in the order the panel lists them. Present only where the circuit publishes them                                       |
+| `locations`            | list   | Where in the home the circuit's loads are, such as BEDROOM or KITCHEN, in the order the panel lists them. Present only where the circuit publishes them                                  |
+| `dedicated`            | bool   | Whether the circuit serves a single load. Present only where the circuit publishes it                                                                                                    |
+| `poles`                | int    | The number of poles of the circuit's breaker. Present only where the circuit publishes it                                                                                                |
+| `connection_point`     | string | BRANCH for a circuit in one of the panel's breaker spaces, MONITORED for one the panel only measures. Present only where the circuit publishes it                                        |
 | `meter_shared_with`    | list   | Names of the other circuits measured by this circuit's meter. Present only where the circuit declares the list                                                                           |
 | `relay_shared_with`    | list   | Names of the other circuits switched by this circuit's relay. Present only where the circuit declares the list                                                                           |
 
