@@ -489,8 +489,12 @@ async def test_the_topology_reader_calls_the_new_card_a_pv(hass: HomeAssistant) 
 
     device = _pv_device(hass, entry)
     assert device is not None
-    assert _classify_sub_device(device) == SUB_DEVICE_PV
-    assert classify_sub_device_identifier(f"{entry.unique_id}_{SUB_DEVICE_PV}") == SUB_DEVICE_PV
+    assert entry.unique_id is not None
+    assert _classify_sub_device(device, entry.unique_id) == SUB_DEVICE_PV
+    assert (
+        classify_sub_device_identifier(f"{entry.unique_id}_{SUB_DEVICE_PV}", entry.unique_id)
+        == SUB_DEVICE_PV
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -668,7 +672,7 @@ async def test_the_migration_leaves_no_duplicate_and_no_orphan(
         candidate
         for candidate in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
         if any(
-            classify_sub_device_identifier(name) == SUB_DEVICE_PV
+            classify_sub_device_identifier(name, entry.unique_id or "") == SUB_DEVICE_PV
             for _domain, name in candidate.identifiers
         )
     ]
@@ -821,9 +825,9 @@ def test_the_kind_vocabulary_is_closed() -> None:
     derived from the constants.
     """
     assert [
-        classify_sub_device_identifier("panel-serial_bess"),
-        classify_sub_device_identifier("panel-serial_mid"),
-        classify_sub_device_identifier("panel-serial_evse_node"),
-        classify_sub_device_identifier("panel-serial_pv"),
-        classify_sub_device_identifier("panel-serial"),
+        classify_sub_device_identifier("panel-serial_bess", "panel-serial"),
+        classify_sub_device_identifier("panel-serial_mid", "panel-serial"),
+        classify_sub_device_identifier("panel-serial_evse_node", "panel-serial"),
+        classify_sub_device_identifier("panel-serial_pv", "panel-serial"),
+        classify_sub_device_identifier("panel-serial", "panel-serial"),
     ] == ["bess", "mid", "evse", SUB_DEVICE_PV, None]

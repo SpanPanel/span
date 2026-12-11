@@ -325,18 +325,23 @@ def extension_unique_id_prefix(serial: str, scope: str) -> str:
     return f"span_{serial}_{ADOPTED_IDENTIFIER_TOKEN}_{scope}/"
 
 
+_REKEYED_KINDS: Final = ("circuit", "pv", "battery")
+"""The subject kinds whose instance key can be a circuit's id: a circuit, and an inverter or a battery a circuit feeds."""
+
+
 def rekeyed_scopes(mapping: Mapping[str, str]) -> dict[str, str]:
     """Return the scope each re-keyed circuit id's extensions move to, old scope to new.
 
     A circuit's own extensions are scoped by its id, and so are an inverter's
-    on a panel with several where a circuit feeds it: that inverter's key is
-    the feeding circuit's id. Built with `extension_scope`, so the segments are
-    the ones `extension_unique_id` and `extension_curation_key` build, for the
-    old id and for the new.
+    on a panel with several where a circuit feeds it, and a battery's with a
+    card of its own where a circuit feeds it and no serial names it: that
+    device's key is the feeding circuit's id. Built with `extension_scope`, so
+    the segments are the ones `extension_unique_id` and `extension_curation_key`
+    build, for the old id and for the new.
     """
     scopes: dict[str, str] = {}
     for old_id, new_id in mapping.items():
-        for kind in ("circuit", "pv"):
+        for kind in _REKEYED_KINDS:
             old_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=old_id))
             new_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=new_id))
             if old_scope is not None and new_scope is not None:
@@ -959,9 +964,6 @@ _OVERFLOW_NOTICE: Final = "extension_overflow"
 
 _DECLINED_ENTRY: Final = re.compile(r"(?P<key>.+) \((?P<count>[0-9]+)\)")
 """One device of the rendered overflow, `{subject key} ({count})`, as `_render_declined` writes it."""
-
-_REKEYED_KINDS: Final = frozenset({"circuit", "pv"})
-"""The subject kinds whose instance key can be a circuit's id: a circuit, and an inverter a circuit feeds."""
 
 
 def _render_declined(declined: Mapping[str, int]) -> str:

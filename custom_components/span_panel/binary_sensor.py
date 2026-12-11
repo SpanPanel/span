@@ -23,6 +23,7 @@ from span_panel_api import SpanBatterySnapshot, SpanEvseSnapshot, SpanPanelSnaps
 from .adoption import create_adopted_binary_sensors
 from .bess_binding import OwnBatteryCard, own_battery_cards
 from .const import (
+    BESS_CONNECTED_KEY,
     CONF_DEVICE_NAME,
     PANEL_STATUS,
     PV_PANEL_LINK_KEY,
@@ -174,7 +175,7 @@ GRID_ISLANDABLE_SENSOR = SpanPanelBinarySensorEntityDescription(
 )
 
 BESS_CONNECTED_SENSOR = SpanPanelBinarySensorEntityDescription(
-    key="bess_connected",
+    key=BESS_CONNECTED_KEY,
     # Named although the reason is `NO_SOURCE_FIELD`: the library takes the
     # field from the panel-side owner's connection record and maps no row for
     # it. See `DerivedReason.NO_SOURCE_FIELD` for what naming it obliges.
@@ -705,7 +706,7 @@ class SpanBessBinarySensorEntityDescription(
 
 
 BESS_UNIT_CONNECTED_SENSOR = SpanBessBinarySensorEntityDescription(
-    key=BESS_CONNECTED_SENSOR.key,
+    key=BESS_CONNECTED_KEY,
     field_path="battery.connected",
     derived=DerivedReason.NO_SOURCE_FIELD,
     translation_key=BESS_CONNECTED_SENSOR.translation_key,

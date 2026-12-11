@@ -4,13 +4,15 @@
 re-keys, once, everything this integration keys by a circuit's id, so an
 install keeps every entity, device and setting it had, with no visible step:
 
-1. **Devices**, in place: each circuit's own child device and, on a panel with
-   several inverters, each inverter's card a circuit feeds. The registry id,
-   name, area and the rest of the user's customisations stay.
+1. **Devices**, in place: each circuit's own child device; on a panel with
+   several inverters, each inverter's card a circuit feeds; and each battery's
+   own card a circuit feeds, where no serial names the battery. The registry
+   id, name, area and the rest of the user's customisations stay.
 2. **Entities**, in place: every unique id built for the old id, built again for
    the new one with the same builder (`id_builder.circuit_entity_unique_ids`,
-   `pv_binding.inverter_card_unique_ids`, `extension.extension_unique_id_prefix`),
-   never parsed. The `entity_id`, history, statistics and customisations stay.
+   `pv_binding.inverter_card_unique_ids`, `bess_binding.own_card_unique_ids`,
+   `extension.extension_unique_id_prefix`), never parsed. The `entity_id`,
+   history, statistics and customisations stay.
 3. **Stores and notices**: each module that owns a circuit-keyed store re-keys
    it, by its own shape, before anything loads it.
 
@@ -52,8 +54,8 @@ which the coordinator's guard asks for as soon as the missing circuits arrive
 returns after the pairing. On a panel on the new ids the pairing is never
 empty, so every setup looks again, and writes only what is still left to move:
 
-- the registries: each pair's circuit device and inverter card are looked up
-  by identifier, every unique id built for its old id is looked up, and this
+- the registries: each pair's circuit device, inverter card and battery card
+  are looked up by identifier, every unique id built for its old id is looked up, and this
   entry's entity rows are scanned once for extension prefixes;
 - the stores: each circuit-keyed store is read from disk, and saved only when
   a value in it moved; the settings file is read under its lock;
@@ -98,6 +100,7 @@ from span_panel_api import SpanPanelSnapshot
 
 from . import (
     additions,
+    bess_binding,
     conversion_repairs,
     curation,
     current_monitor,
@@ -113,7 +116,7 @@ from .entity_resolver import entity_id_in_entry
 from .helpers import circuit_device_name
 from .id_builder import build_circuit_device_identifier, circuit_entity_unique_ids
 from .runtime import SpanPanelConfigEntry
-from .util import circuit_device, pv_inverter_device_identifier
+from .util import bess_unit_device_identifier, circuit_device, pv_inverter_device_identifier
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -160,7 +163,11 @@ class _UniqueIds:
         """Build both answers for each pair of `mapping`."""
         built: list[tuple[str, str, str]] = []
         for old_id, new_id in mapping.items():
-            for builders in (circuit_entity_unique_ids, pv_binding.inverter_card_unique_ids):
+            for builders in (
+                circuit_entity_unique_ids,
+                pv_binding.inverter_card_unique_ids,
+                bess_binding.own_card_unique_ids,
+            ):
                 old_ids, new_ids = builders(serial, old_id), builders(serial, new_id)
                 built.extend(
                     (domain, old_unique_id, new_ids[domain, key])
@@ -262,7 +269,8 @@ def holds_old_ids(
     """Whether this entry still holds a row or a device under an old id of `mapping`.
 
     What the migration would move for those pairs in the registries: a
-    circuit's own device, the card of an inverter it feeds, or any row whose
+    circuit's own device, the card of an inverter or a battery it feeds, or any
+    row whose
     unique id is built for the old id. A row counts wherever it sits, so an
     install from before circuit devices, whose rows are on the panel's
     device, counts too. Built with the migration's own look-ups, never by
@@ -276,7 +284,10 @@ def holds_old_ids(
     device_registry = dr.async_get(hass)
     if any(
         circuit_device(device_registry, serial, old_id, config_entry_id=entry_id) is not None
-        or _inverter_card(device_registry, entry_id, serial, old_id) is not None
+        or any(
+            _fed_card(device_registry, entry_id, identifier) is not None
+            for identifier in _fed_card_identifiers(serial, old_id)
+        )
         for old_id in mapping
     ):
         return True
@@ -351,7 +362,7 @@ def _rekey_devices(
     serial: str,
     mapping: Mapping[str, str],
 ) -> _Moved:
-    """Re-key each circuit's own device and each inverter card a circuit feeds, in place.
+    """Re-key each circuit's own device and each inverter or battery card a circuit feeds, in place.
 
     Where a device already holds the new identifier and the original exists
     too, the newer one gives way: its entities and then the device are
@@ -379,29 +390,46 @@ def _rekey_devices(
             )
             moved += 1
 
-        card = _inverter_card(device_registry, entry_id, serial, old_id)
-        if card is not None:
-            newer_card = _inverter_card(device_registry, entry_id, serial, new_id)
+        for old_identifier, new_card_identifier in zip(
+            _fed_card_identifiers(serial, old_id),
+            _fed_card_identifiers(serial, new_id),
+            strict=True,
+        ):
+            card = _fed_card(device_registry, entry_id, old_identifier)
+            if card is None:
+                continue
+            newer_card = _fed_card(device_registry, entry_id, new_card_identifier)
             if newer_card is not None:
                 entities_removed += _remove_device(
                     hass, device_registry, entity_registry, entry_id, newer_card.id
                 )
                 devices_removed += 1
             device_registry.async_update_device(
-                card.id,
-                new_identifiers={(DOMAIN, pv_inverter_device_identifier(serial, new_id))},
+                card.id, new_identifiers={(DOMAIN, new_card_identifier)}
             )
             moved += 1
     return _Moved(moved, devices_removed, entities_removed)
 
 
-def _inverter_card(
-    device_registry: dr.DeviceRegistry, entry_id: str, serial: str, circuit_id: str
-) -> dr.DeviceEntry | None:
-    """Return the card of the inverter `circuit_id` feeds, on a panel with several, or None."""
-    return device_registry.async_get_device_by_identifier(
-        (DOMAIN, pv_inverter_device_identifier(serial, circuit_id)), entry_id
+def _fed_card_identifiers(serial: str, circuit_id: str) -> tuple[str, str]:
+    """Return the identifiers of the cards keyed by the circuit feeding them: an inverter's, then a battery's.
+
+    Each is the card of a device the circuit feeds where the library keys that
+    device by its circuit: an inverter on a panel with several, and a battery
+    the battery card does not read and no serial names. Built by each card's
+    one builder, for the old id and for the new one alike.
+    """
+    return (
+        pv_inverter_device_identifier(serial, circuit_id),
+        bess_unit_device_identifier(serial, circuit_id),
     )
+
+
+def _fed_card(
+    device_registry: dr.DeviceRegistry, entry_id: str, identifier: str
+) -> dr.DeviceEntry | None:
+    """Return this entry's card registered under `identifier`, or None."""
+    return device_registry.async_get_device_by_identifier((DOMAIN, identifier), entry_id)
 
 
 def _remove_device(

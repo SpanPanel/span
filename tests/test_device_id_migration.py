@@ -7,8 +7,8 @@ stores -- over SPAN's reference captures of the same panel before and after
 (`r202639-e` and `r202645-e`, and `r202639-a` and `r202645-a`, whose remote CT
 is the first captured on r202645), over a recommissioned pair (`r202639-c`,
 `r202645-c`), and over trees derived from the captures where no capture shows
-the case: an inverter a circuit feeds, a vendor extension on a circuit, a
-partial tree, collisions an earlier release left, and a registry from before
+the case: an inverter or a battery a circuit feeds, a vendor extension on a
+circuit, a partial tree, collisions an earlier release left, and a registry from before
 circuits had devices. The vendored captures are never edited; a derived
 tree is built in memory by `captures_replay.renamed_devices`.
 
@@ -60,6 +60,7 @@ from custom_components.span_panel.device_id_migration import (
 )
 from custom_components.span_panel.device_id_rekey import async_migrate_device_ids, holds_old_ids
 from custom_components.span_panel.entry_reloads import async_request_rebuild
+from custom_components.span_panel.extension import rekey_overflow_fingerprint, rekeyed_scopes
 from custom_components.span_panel.frontend import async_get_favorites
 from custom_components.span_panel.helpers import outside_meter_label
 from custom_components.span_panel.id_builder import (
@@ -69,7 +70,10 @@ from custom_components.span_panel.id_builder import (
     circuit_entity_unique_ids,
 )
 from custom_components.span_panel.notices import async_raise as raise_notice, is_standing
-from custom_components.span_panel.util import pv_inverter_device_identifier
+from custom_components.span_panel.util import (
+    bess_unit_device_identifier,
+    pv_inverter_device_identifier,
+)
 
 from .captures_replay import (
     RetainedTree,
@@ -87,6 +91,13 @@ from .captures_replay import (
 )
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
 from .replayed_panel import FRESH_INSTALL_OPTIONS, PANEL_NAME, Panel, replayed_panels
+from .test_battery_units import (
+    VENDOR_PATH,
+    circuit_keyed_second_battery,
+    fed_by_a_circuit,
+    with_vendor_reading,
+)
+from .test_bess_binding import legacy_device, one_battery, second_device, without_serial
 
 BEFORE: Final = "r202639-e"
 AFTER: Final = "r202645-e"
@@ -922,6 +933,15 @@ class TestHoldsOldIds:
         dr.async_get(hass).async_get_or_create(
             config_entry_id=entry.entry_id,
             identifiers={(DOMAIN, pv_inverter_device_identifier(_SERIAL, "circuit-12"))},
+        )
+        assert holds_old_ids(hass, entry.entry_id, _SERIAL, _LATE_PAIR)
+
+    async def test_the_card_of_a_battery_it_feeds(self, hass: HomeAssistant) -> None:
+        """A battery's own card keyed by the feeding circuit's id counts, as the migration re-keys it."""
+        entry, _ = self.entry(hass)
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, bess_unit_device_identifier(_SERIAL, "circuit-12"))},
         )
         assert holds_old_ids(hass, entry.entry_id, _SERIAL, _LATE_PAIR)
 
@@ -2395,3 +2415,121 @@ async def test_a_refused_pairing_is_warned_of_once_a_session(
     assert setups.call_count >= 1
     assert settled == 1 + setups.call_count
     assert len(conflicts(caplog)) == settled
+
+
+def test_a_battery_s_scope_and_overflow_key_follow_its_circuit() -> None:
+    """A battery keyed by its feeding circuit: its extension scope and its overflow key move with the circuit."""
+    mapping = {"circuit-12": "nt-1-0123456789abcdef-1-16-12"}
+    assert rekeyed_scopes(mapping)["bess_circuit-12"] == "bess_nt-1-0123456789abcdef-1-16-12"
+    assert (
+        rekey_overflow_fingerprint("battery:circuit-12 (2), circuit:circuit-12 (1)", mapping)
+        == "battery:nt-1-0123456789abcdef-1-16-12 (2), circuit:nt-1-0123456789abcdef-1-16-12 (1)"
+    )
+
+
+def battery_trees_on_new_ids(
+    before: RetainedTree, *more: RetainedTree
+) -> tuple[dict[str, str], dict[str, str], list[RetainedTree], RetainedTree]:
+    """Return the circuits' names on r202639 and their ids on r202645, the trees before, and the last after.
+
+    Every circuit of `before` is renamed `circuit-<lowest space>`, as the PV
+    case renames them, and each of `more` the same way; the last of them, or
+    `before`, is then re-ided as r202645 ids them.
+    """
+    replayed = snapshot(before)
+    root = panel_device_id(before)
+    names = {cid: f"circuit-{min(circuit.tabs)}" for cid, circuit in replayed.circuits.items()}
+    renamed = [renamed_devices(tree, names) for tree in (before, *more)]
+    after_ids = {
+        old: f"{root}-{DERIVED_HEX}-1-16-{old.removeprefix('circuit-')}" for old in names.values()
+    }
+    return names, after_ids, renamed, on_new_ids(renamed[-1], after_ids)
+
+
+async def test_a_battery_a_circuit_feeds_follows_its_circuit(
+    panels: Callable[..., Panel], hass_storage: dict[str, object]
+) -> None:
+    """A second battery no serial names is keyed by its feeding circuit; its card follows the circuit.
+
+    The card is re-keyed in place, its entities -- a vendor reading among them
+    -- keep their entity ids under ids built for the new key, and its curated
+    extension key moves, as an inverter's card does
+    (`test_an_inverter_a_circuit_feeds_follows_its_circuit`). Fails when
+    battery cards are not re-keyed in place, `bess_binding.own_card_unique_ids`
+    is not among the migration's builders, or the battery's scope is not in
+    `extension.rekeyed_scopes`.
+    """
+    one, fed, circuit_id = circuit_keyed_second_battery()
+    fed = with_vendor_reading(fed, second_device(one), "12.5")
+    names, after_ids, (before_one, before_two), after_two = battery_trees_on_new_ids(one, fed)
+    carded = names[circuit_id]
+    node, prop = VENDOR_PATH
+
+    panel = panels(before_one)
+    entry_id = panel.entry.entry_id
+    hass_storage[f"{DOMAIN}.curation.{entry_id}"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.curation.{entry_id}",
+        "data": {"records": {f"bess_{carded}/{node}/{prop}": {"entity_category": "none"}}},
+    }
+    await panel.set_up(before_one)
+    await panel.restart_on(before_two)
+    # Its vendor reading joins the card at the setup after the one that registers it.
+    await panel.restart_on(before_two)
+    bound = panel.runtime.bess_binding.bound_key
+    devices = dr.async_get(panel.hass)
+    card = devices.async_get_device_by_identifier(
+        (DOMAIN, bess_unit_device_identifier(panel.serial, carded)), entry_id
+    )
+    assert card is not None
+    entities = er.async_get(panel.hass)
+    card_rows = {
+        row.id: row.entity_id for row in er.async_entries_for_device(entities, card.id, True)
+    }
+    vendor = f"span_{panel.serial}_adopted_bess_{carded}/{node}/{prop}"
+    assert entities.async_get_entity_id("sensor", DOMAIN, vendor) in card_rows.values()
+
+    await panel.restart_on(after_two)
+
+    new_key = after_ids[carded]
+    moved = devices.async_get_device_by_identifier(
+        (DOMAIN, bess_unit_device_identifier(panel.serial, new_key)), entry_id
+    )
+    assert moved is not None and moved.id == card.id
+    rows = er.async_entries_for_device(entities, moved.id, True)
+    assert {row.id: row.entity_id for row in rows} == card_rows
+    assert all(new_key in row.unique_id and carded not in row.unique_id for row in rows)
+    assert panel.runtime.curation.as_dicts() == {
+        f"bess_{new_key}/{node}/{prop}": {"entity_category": "none"}
+    }
+    assert panel.runtime.bess_binding.bound_key == bound
+    await assert_a_second_migration_writes_nothing(panel)
+
+
+async def test_the_bound_battery_a_circuit_feeds_follows_its_circuit(
+    panels: Callable[..., Panel],
+) -> None:
+    """The battery the battery card reads, keyed by its circuit: the record follows it and no card of its own appears.
+
+    The record keeps the battery's device id, which the update does not change,
+    so the setup after the migration finds the battery under its new key
+    (`bess_binding._followed`) rather than reading a battery that has gone.
+    """
+    one = one_battery()
+    fed, circuit_id = fed_by_a_circuit(without_serial(one, legacy_device(one)), legacy_device(one))
+    names, after_ids, (before,), after = battery_trees_on_new_ids(fed)
+    panel = panels(before)
+    await panel.set_up(before)
+    assert panel.runtime.bess_binding.bound_key == names[circuit_id]
+
+    await panel.restart_on(after)
+
+    assert panel.runtime.bess_binding.bound_key == after_ids[names[circuit_id]]
+    registered = dr.async_entries_for_config_entry(dr.async_get(panel.hass), panel.entry.entry_id)
+    assert not [
+        device
+        for device in registered
+        for _, identifier in device.identifiers
+        if identifier.startswith(f"{panel.serial}_bess_")
+    ]
+    await assert_a_second_migration_writes_nothing(panel)

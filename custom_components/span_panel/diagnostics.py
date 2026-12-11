@@ -105,7 +105,7 @@ def _entity_registry_rows(
     it is on.
     """
     registry = er.async_get(hass)
-    card_keys = _own_battery_card_keys(hass, entry)
+    card_keys = _own_battery_card_keys(hass, entry, snapshot.serial_number)
 
     def unique_id_shown(registry_entry: er.RegistryEntry) -> str:
         key = None if registry_entry.device_id is None else card_keys.get(registry_entry.device_id)
@@ -436,12 +436,18 @@ def _shown_battery_key(snapshot: SpanPanelSnapshot, key: str) -> str:
     return identity_digest(key)
 
 
-def _own_battery_card_keys(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> dict[str, str]:
+def _own_battery_card_keys(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, panel_identifier: str
+) -> dict[str, str]:
     """`{registry device id: battery key}` for every battery's own card this entry registers, current or not."""
     keys: dict[str, str] = {}
     for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         for domain, identifier in device.identifiers:
-            key = battery_key_of_device_identifier(identifier) if domain == DOMAIN else None
+            key = (
+                battery_key_of_device_identifier(panel_identifier, identifier)
+                if domain == DOMAIN
+                else None
+            )
             if key is not None:
                 keys[device.id] = key
     return keys

@@ -36,12 +36,14 @@ _LOGGER = logging.getLogger(__name__)
 # no caller with an absence to handle.
 
 # A sub-device's registry identifier is `{panel serial}_{kind}`, with EVSE
-# carrying its node id after the kind because a panel can have several. PV takes
+# carrying its key after the kind because a panel can have several. PV takes
 # both shapes: `{panel serial}_pv` for the panel's solar card, and
 # `{panel serial}_pv_{inverter key}` for each inverter on a panel with more than
 # one. So does the battery: `{panel serial}_bess` for the panel's battery card,
 # and `{panel serial}_bess_{battery key}` for each battery that card does not
-# read.
+# read. The kind is always the token directly after the panel's identifier, and
+# whatever follows it is a key, read whole: a charger's key is its serial and a
+# battery's usually its vendor's, free text that can spell any kind's token.
 #
 # Named here, beside the builders that construct them, because the topology
 # WebSocket command has to read the grammar back. It used to restate it, and the
@@ -91,55 +93,49 @@ ADOPTED_IDENTIFIER_TOKEN: Final = "adopted"
 
 An adopted device is `{panel serial}_adopted_{anchor}`, where the anchor is
 whatever the device was first seen under. Kept here beside the curated kinds
-because the two namespaces have to be readable apart, and the reading end below
-is what would otherwise mistake one for the other: a vendor device whose id
-happens to end in `pv` would classify as the solar sub-device under a suffix
-rule that had never heard of adoption.
+because the two namespaces share the panel's prefix and have to be readable
+apart: the token after it says which, and `classify_sub_device_identifier`
+names no kind for this one, whatever the anchor spells. A vendor device whose
+id ends in `pv` once classified as the solar sub-device under a suffix rule
+that had never heard of adoption.
 """
 
 
-def classify_sub_device_identifier(identifier: str) -> str | None:
-    """Return the kind of sub-device an identifier names, or None if it names none.
+def classify_sub_device_identifier(identifier: str, panel_identifier: str) -> str | None:
+    """Return the kind of sub-device an identifier names on this panel, or None if it names none.
 
     None rather than an "unknown" string: the caller knows whether it is looking
     at something that must be a sub-device, and a sentinel that reads like a kind
     is what let an unclassified device render as a device with no type.
 
-    **Most specific first.** EVSE is the one kind whose token is an infix rather
-    than a suffix, and a suffix test cannot tell `..._evse_inverter_pv` from a PV
-    identifier. Testing the infix first makes the charger's node id opaque to the
-    suffix rules below, which is the only ordering that stays right whatever a
-    panel names its nodes.
+    **Anchored on the panel's identifier**, as `pv_device_ref` is: the kind is
+    the token directly after `{panel_identifier}_`, and every card is read back
+    through the one builder of its identifier. What follows the kind is a key
+    and is never read for a kind. That is the only reading that stays right
+    whatever a key holds: a charger's key is its serial and a battery's usually
+    its vendor's, and either can contain `_bess_`, `_evse_`, `_pv_` or
+    `_adopted_`. An adopted device's `{panel serial}_adopted_{anchor}`, a
+    circuit's `{panel serial}_circuit_{circuit id}`, the panel's own identifier
+    and another panel's cards name no kind.
     """
-    # Adopted devices are not a curated kind and must not be read as one. Tested
-    # before every suffix rule below, because the anchor that follows the token
-    # is vendor vocabulary: a device id ending in `pv` would otherwise classify
-    # as the panel's solar sub-device.
-    if f"_{ADOPTED_IDENTIFIER_TOKEN}_" in identifier:
-        return None
-
-    # A battery's own card, whose key follows the kind. Before the charger and
-    # inverter infixes because only this key can contain one of their tokens:
-    # a charger's node id and an inverter's key are Homie ids, which hold no
-    # `_`, and a battery's key is usually its vendor's serial, which may.
-    if battery_key_of_device_identifier(identifier) is not None:
+    if identifier == bess_device_identifier(panel_identifier) or (
+        battery_key_of_device_identifier(panel_identifier, identifier) is not None
+    ):
         return SUB_DEVICE_BESS
-    # Infix, not suffix: the node id follows, and it is what distinguishes one
-    # charger from another on the same panel.
-    if f"_{SUB_DEVICE_EVSE}_" in identifier:
-        return SUB_DEVICE_EVSE
-    # An inverter's own card, whose key follows the kind as a charger's does.
-    # After the EVSE test for the same reason the suffix rules are: a charger's
-    # node id is opaque, whatever it contains.
-    if f"_{SUB_DEVICE_PV}_" in identifier:
-        return SUB_DEVICE_PV
-    if identifier.endswith(f"_{SUB_DEVICE_BESS}"):
-        return SUB_DEVICE_BESS
-    if identifier.endswith(f"_{SUB_DEVICE_MID}"):
+    if identifier == mid_device_identifier(panel_identifier):
         return SUB_DEVICE_MID
-    if identifier.endswith(f"_{SUB_DEVICE_PV}"):
+    if _key_after(_charger_identifier_prefix(panel_identifier), identifier) is not None:
+        return SUB_DEVICE_EVSE
+    if pv_device_ref(identifier, panel_identifier) is not None:
         return SUB_DEVICE_PV
     return None
+
+
+def _key_after(prefix: str, identifier: str) -> str | None:
+    """Return what follows `prefix` in `identifier`, whole, where it starts with it and that is not empty."""
+    if not identifier.startswith(prefix):
+        return None
+    return identifier[len(prefix) :] or None
 
 
 @dataclass(frozen=True, slots=True)
@@ -231,10 +227,16 @@ def evse_device_identifier(panel_identifier: str, node_id: str) -> str:
 
     The one builder of it, for `evse_device_info` and for an extension that
     joins the card (`extension.extension_device_identifier`), whose subject's
-    instance key is the charger's node id. `classify_sub_device_identifier`
-    reads its kind back by the `_evse_` infix.
+    instance key is the charger's node id, its serial where it publishes one.
+    `classify_sub_device_identifier` reads its kind back by the prefix
+    `_charger_identifier_prefix` gives, and nothing after it.
     """
-    return f"{panel_identifier}_{SUB_DEVICE_EVSE}_{node_id}"
+    return f"{_charger_identifier_prefix(panel_identifier)}{node_id}"
+
+
+def _charger_identifier_prefix(panel_identifier: str) -> str:
+    """Return what every charger card's identifier on this panel starts with: `{panel serial}_evse_`."""
+    return f"{panel_identifier}_{SUB_DEVICE_EVSE}_"
 
 
 def bess_device_info(
@@ -278,23 +280,33 @@ def bess_unit_device_identifier(panel_identifier: str, key: str) -> str:
     ask here, and `battery_key_of_device_identifier` reads it back. `key` is the
     battery's `batteries` key at the setup that registers the card, taken whole.
     """
-    return f"{bess_device_identifier(panel_identifier)}_{key}"
+    return f"{_battery_unit_identifier_prefix(panel_identifier)}{key}"
 
 
-def battery_key_of_device_identifier(identifier: str) -> str | None:
-    """Return the battery key a battery's own card's identifier carries, or None.
+def _battery_unit_identifier_prefix(panel_identifier: str) -> str:
+    """Return what every battery's own card's identifier on this panel starts with: `{panel serial}_bess_`."""
+    return f"{bess_device_identifier(panel_identifier)}_"
 
-    The reading end of `bess_unit_device_identifier`: everything after the
-    first `_bess_`, whole, where that is not empty. Not anchored on a panel, so
-    `classify_sub_device_identifier` can ask it, and so read from the first
-    token: a panel serial holds no `_bess_`, and the key, a vendor's serial,
-    may. An adopted device's identifier answers None whatever its anchor
-    holds, as the classifier rules it out first.
+
+def battery_key_of_device_identifier(panel_identifier: str, identifier: str) -> str | None:
+    """Return the battery key a battery's own card's identifier carries on this panel, or None.
+
+    The reading end of `bess_unit_device_identifier`, sharing its spelling, as
+    `inverter_key_of_device_identifier` is of an inverter's. It answers only
+    for an identifier of exactly that form, with this panel's identifier as
+    given and a non-empty key, and returns the key whole.
+
+    Nothing in the key is read. A serial holding `_adopted_`, `_evse_` or
+    `_pv_` is still a battery's key, because the kind is the token after the
+    panel's identifier; and an adopted device or a charger whose serial holds
+    `_bess_` is never a battery's card, because its kind token comes first. A
+    key holding `/` is carried whole too, into the card's extension scope,
+    `bess_{key}`: the readers of an extension unique id or a curation key
+    split it from the right, where the node and the property, Homie ids, hold
+    no `/` (`diagnostics._curation_shown`), or take the scope up to the first
+    `/` only to find a circuit id's scope (`curation.async_rekey_scopes`).
     """
-    if f"_{ADOPTED_IDENTIFIER_TOKEN}_" in identifier:
-        return None
-    _, token, key = identifier.partition(f"_{SUB_DEVICE_BESS}_")
-    return key if token and key else None
+    return _key_after(_battery_unit_identifier_prefix(panel_identifier), identifier)
 
 
 def bess_unit_device_info(

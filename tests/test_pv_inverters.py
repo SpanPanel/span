@@ -219,7 +219,7 @@ async def test_each_inverter_gets_a_card_and_entities_keyed_by_its_circuit(
         }
         assert expected <= set(unique_ids)
         card = _device(hass, entry, f"{serial}_{SUB_DEVICE_PV}_{key}")
-        assert _classify_sub_device(card) == SUB_DEVICE_PV
+        assert _classify_sub_device(card, serial) == SUB_DEVICE_PV
         for uid in expected:
             assert _device_of(hass, unique_ids, uid).id == card.id
 
@@ -281,11 +281,15 @@ def test_every_inverter_is_a_capability_so_a_new_key_reloads() -> None:
 
 
 def test_the_identifier_grammar_reads_both_shapes() -> None:
-    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}") == SUB_DEVICE_PV
+    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}", "serial") == SUB_DEVICE_PV
     assert (
-        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{SOLAR_CIRCUIT}") == SUB_DEVICE_PV
+        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{SOLAR_CIRCUIT}", "serial")
+        == SUB_DEVICE_PV
     )
-    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{UNFED_PV}") == SUB_DEVICE_PV
+    assert (
+        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{UNFED_PV}", "serial")
+        == SUB_DEVICE_PV
+    )
 
 
 # ---------------------------------------------------------------------------

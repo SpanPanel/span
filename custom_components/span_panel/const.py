@@ -78,6 +78,12 @@ Here rather than only on the description in `binary_sensor`, because
 `pv_binding` builds the per-inverter link sensors' unique ids from it and must
 not import a platform module to learn its key.
 """
+BESS_CONNECTED_KEY = "bess_connected"
+"""The battery link sensor's key, on the battery card and on each battery's own card.
+
+Here for the reason `PV_PANEL_LINK_KEY` is: `bess_binding` builds the own
+cards' unique ids from it for the device-id migration.
+"""
 
 USE_DEVICE_PREFIX = "use_device_prefix"
 USE_CIRCUIT_NUMBERS = "use_circuit_numbers"

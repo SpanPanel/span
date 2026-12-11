@@ -265,25 +265,25 @@ class TestClassifySubDevice:
         """Classify battery sub-devices from their identifiers."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_bess")}
-        assert _classify_sub_device(device) == "bess"
+        assert _classify_sub_device(device, "sp3-242424-001") == "bess"
 
     def test_evse(self):
         """Classify EVSE sub-devices from their identifiers."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_evse_0")}
-        assert _classify_sub_device(device) == "evse"
+        assert _classify_sub_device(device, "sp3-242424-001") == "evse"
 
     def test_pv(self):
         """Classify the solar inverter sub-device from its identifier."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_pv")}
-        assert _classify_sub_device(device) == "pv"
+        assert _classify_sub_device(device, "sp3-242424-001") == "pv"
 
     def test_unknown(self):
         """Treat the panel device itself as an unknown sub-device type."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001")}
-        assert _classify_sub_device(device) == "unknown"
+        assert _classify_sub_device(device, "sp3-242424-001") == "unknown"
 
 
 class TestBuildCircuitEntityMap:

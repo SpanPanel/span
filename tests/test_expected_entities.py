@@ -469,12 +469,14 @@ async def test_a_reading_the_panel_did_not_publish_reads_unknown(hass: HomeAssis
 
 async def test_a_panel_without_a_battery_gets_no_battery_entity(hass: HomeAssistant) -> None:
     """On every line, a panel with no battery gets no battery card and no entity on one."""
-    entry = await install_replay(hass, _no_battery(), f"{R202639_CAPTURE}-no-battery")
+    tree = _no_battery()
+    entry = await install_replay(hass, tree, f"{R202639_CAPTURE}-no-battery")
+    serial = snapshot(tree).serial_number
 
     battery_cards = {
         device.id
         for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-        if classify_sub_device_identifier(_device_identifier(device)) == SUB_DEVICE_BESS
+        if classify_sub_device_identifier(_device_identifier(device), serial) == SUB_DEVICE_BESS
     }
     on_a_battery_card = [
         entity.entity_id

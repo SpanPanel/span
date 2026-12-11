@@ -11,7 +11,10 @@ import pytest
 
 from custom_components.span_panel.helpers import match_circuit_id as reexported
 from custom_components.span_panel.id_builder import (
+    build_bess_unique_id,
+    build_bess_unit_unique_id,
     build_circuit_unique_id,
+    build_pv_inverter_unique_id,
     build_switch_unique_id,
     match_circuit_id,
 )
@@ -74,3 +77,24 @@ def test_every_id_the_builders_mint_resolves_to_its_circuit() -> None:
 
 def test_helpers_re_exports_the_matcher() -> None:
     assert reexported is match_circuit_id
+
+
+@pytest.mark.parametrize("circuit_id", ["b-7", "c-1", HEX])
+def test_a_battery_s_own_card_names_no_circuit_even_when_keyed_by_one(circuit_id: str) -> None:
+    """A battery no serial names is keyed by the circuit feeding it; its card is still not that circuit's.
+
+    Otherwise its `meter_power` would take the circuit's `power` role in the
+    topology, and a service naming it would act on the circuit.
+    """
+    ids = {"b-7", "c-1", HEX}
+    for key in ("meter_power", "battery_level", "soe_kwh", "bess_connected"):
+        unique_id = build_bess_unit_unique_id("NT-0000-TEST1", circuit_id, key)
+        assert match_circuit_id(unique_id, ids) is None
+    # The battery card's own ids name no circuit either, as before.
+    assert match_circuit_id(build_bess_unique_id("NT-0000-TEST1", "soe_kwh"), ids) is None
+
+
+def test_an_inverter_card_keyed_by_its_circuit_still_matches_it() -> None:
+    """Unchanged for PV: an inverter's card keyed by its feeding circuit resolves to that circuit."""
+    unique_id = build_pv_inverter_unique_id("NT-0000-TEST1", HEX, "pv_vendor")
+    assert match_circuit_id(unique_id, {HEX}) == HEX

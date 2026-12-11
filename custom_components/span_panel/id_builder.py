@@ -225,6 +225,14 @@ def match_circuit_id(unique_id: str, circuit_ids: Collection[str]) -> str | None
     Skipping the prefix means a serial can never be read as a circuit id. Ids
     without the prefix are searched whole.
 
+    **A battery's id names no circuit.** Every id whose first segment after the
+    prefix is `BESS_UNIQUE_ID_TOKEN` is a battery's (`build_bess_unique_id`,
+    `build_bess_unit_unique_id`), and a battery's own card is keyed by the
+    circuit feeding it where no serial names the battery. Read as a circuit's,
+    its `meter_power` would take that circuit's `power` role in the topology,
+    and a service or a favorite naming it would reach the circuit. An inverter's
+    card keyed by its feeding circuit still matches it, as it always has.
+
     The device-id migration does not match ids it re-keys: it builds every old
     one with `circuit_entity_unique_ids`, from the circuit's old id.
     """
@@ -233,6 +241,8 @@ def match_circuit_id(unique_id: str, circuit_ids: Collection[str]) -> str | None
     segments = unique_id.split("_")
     if segments[0] == "span" and len(segments) > 2:
         segments = segments[2:]
+        if segments[0] == BESS_UNIQUE_ID_TOKEN and len(segments) > 1:
+            return None
     best: str | None = None
     for start in range(len(segments)):
         for end in range(start + 1, len(segments) + 1):
@@ -341,12 +351,22 @@ def build_select_unique_id(serial: str, select_id: str) -> str:
     return f"span_{serial}_select_{select_id}"
 
 
+BESS_UNIQUE_ID_TOKEN: Final = "bess"
+"""The segment after `span_{serial}_` in every battery entity's unique id, the card's and each battery's own.
+
+Written by `build_bess_unique_id` and `build_bess_unit_unique_id`, and read by
+`match_circuit_id`, which names no circuit for an id carrying it. The same
+word as `util.SUB_DEVICE_BESS`, the device identifiers' token, but a unique
+id's: `util` imports this module, so the one cannot be built from the other.
+"""
+
+
 def build_bess_unique_id(serial: str, description_key: str) -> str:
     """Build unique ID for BESS sensor entities (pure function).
 
     Returns: "span_{serial}_bess_{description_key}"
     """
-    return f"span_{serial}_bess_{description_key}"
+    return f"span_{serial}_{BESS_UNIQUE_ID_TOKEN}_{description_key}"
 
 
 def build_bess_unit_unique_id(serial: str, key: str, description_key: str) -> str:
@@ -363,7 +383,7 @@ def build_bess_unit_unique_id(serial: str, key: str, description_key: str) -> st
     them ends in `_` followed by a description key an own card is built with.
     The battery card's own entities keep the ids they have always had.
     """
-    return f"span_{serial}_bess_{key}_{description_key}"
+    return f"span_{serial}_{BESS_UNIQUE_ID_TOKEN}_{key}_{description_key}"
 
 
 def build_mid_unique_id(serial: str, description_key: str) -> str:
@@ -541,9 +561,10 @@ def construct_select_unique_id(snapshot: SpanPanelSnapshot, select_id: str) -> s
 CIRCUIT_DEVICE_TOKEN: Final = "circuit"
 """The infix marking a device identifier as a circuit's own: `{panel serial}_circuit_{circuit id}`.
 
-Clear of every token `util.classify_sub_device_identifier` reserves (`_adopted_`,
-`_bess_`, `_evse_`, `_pv_`, and the endings `_bess`, `_mid` and `_pv`), so the token
-never makes a circuit's device read as a sub-device. Changing it re-creates
+Distinct from every token `util.classify_sub_device_identifier` reads directly
+after the panel's identifier (`bess`, `mid`, `evse` and `pv`, and `adopted`, which
+names no kind), so the token never makes a circuit's device read as a
+sub-device. Changing it re-creates
 every circuit device without the name and area a user gave it.
 """
 

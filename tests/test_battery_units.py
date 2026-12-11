@@ -31,20 +31,30 @@ from custom_components.span_panel.bess_binding import (
     UNDECIDED_BESS_BINDING,
     BessBinding,
     async_forget_bess_binding,
+    own_card_unique_ids,
 )
-from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.const import BESS_CONNECTED_KEY, DOMAIN
 from custom_components.span_panel.curation import CurationRecord, async_save_record
 from custom_components.span_panel.diagnostics import async_get_config_entry_diagnostics
+from custom_components.span_panel.entity_resolver import resolve_circuit_id
 from custom_components.span_panel.extension import (
     battery_subject,
     extension_curation_key,
     extension_device_identifier,
     extension_unique_id,
 )
+from custom_components.span_panel.frontend import async_get_favorites
 from custom_components.span_panel.helpers import resolve_battery_display_suffixes
 from custom_components.span_panel.id_builder import (
+    build_bess_unique_id,
     build_bess_unit_unique_id,
+    build_binary_sensor_unique_id,
+    build_circuit_unique_id,
     build_panel_unique_id,
+)
+from custom_components.span_panel.sensor_definitions import (
+    BESS_METADATA_SENSORS,
+    BESS_TELEMETRY_SENSORS,
 )
 from custom_components.span_panel.util import (
     SUB_DEVICE_BESS,
@@ -52,6 +62,7 @@ from custom_components.span_panel.util import (
     bess_device_identifier,
     bess_unit_device_identifier,
     classify_sub_device_identifier,
+    evse_device_identifier,
 )
 
 from .captures_replay import (
@@ -88,6 +99,8 @@ UNIT_DESCRIPTIONS: Final = (
 """Every sensor an own card carries where its battery publishes telemetry, by description key."""
 
 BATTERY_POWER: Final = "batteryPowerW"
+
+BESS_TYPE: Final = "energy.ebus.device.bess"
 
 VENDOR_NODE: Final = "acme-pack"
 VENDOR_PATH: Final = (VENDOR_NODE, "cell-temperature")
@@ -126,11 +139,15 @@ def legacy_card_device(hass: HomeAssistant, panel: Panel) -> dr.DeviceEntry:
 
 def own_cards(hass: HomeAssistant, entry_id: str) -> set[str]:
     """Return the battery key of every own battery card the entry registers."""
+    entry = hass.config_entries.async_get_entry(entry_id)
+    assert entry is not None and entry.unique_id is not None
+    serial = entry.unique_id
     return {
         key
         for entry in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id)
         for domain, identifier in entry.identifiers
-        if domain == DOMAIN and (key := battery_key_of_device_identifier(identifier)) is not None
+        if domain == DOMAIN
+        and (key := battery_key_of_device_identifier(serial, identifier)) is not None
     }
 
 
@@ -164,6 +181,35 @@ def with_vendor_reading(tree: RetainedTree, device_id: str, value: str) -> Retai
     result[device_id]["$description"] = json.dumps(parsed)
     result[device_id][f"{node}/{prop}"] = value
     return result
+
+
+def fed_by_a_circuit(tree: RetainedTree, device_id: str) -> tuple[RetainedTree, str]:
+    """Return the tree with a hosted circuit feeding battery `device_id`, and that circuit's id.
+
+    Fed as a panel states it, on the circuit (`connection/feeds-device-*`),
+    which every circuit of the capture already declares. The circuit is the
+    one in the lowest breaker space, so the choice does not depend on order.
+    """
+    replayed = snapshot_of(tree)
+    circuit_id = min(
+        (cid for cid, circuit in replayed.circuits.items() if circuit.tabs),
+        key=lambda cid: min(replayed.circuits[cid].tabs),
+    )
+    result = {other: dict(topics) for other, topics in tree.items()}
+    result[circuit_id]["connection/feeds-device-id"] = device_id
+    result[circuit_id]["connection/feeds-device-status"] = "OK"
+    result[circuit_id]["connection/feeds-device-type"] = BESS_TYPE
+    return result, circuit_id
+
+
+def circuit_keyed_second_battery() -> tuple[RetainedTree, RetainedTree, str]:
+    """One battery, and the same panel with a second one no serial names, keyed by its feeding circuit."""
+    one = one_battery()
+    fed, circuit_id = fed_by_a_circuit(
+        without_serial(two_batteries(one), second_device(one)), second_device(one)
+    )
+    assert circuit_id in snapshot_of(fed).batteries, "the second battery is not keyed by it"
+    return one, fed, circuit_id
 
 
 # ---------------------------------------------------------------------------
@@ -531,22 +577,91 @@ async def test_a_moved_key_reads_on_and_names_a_new_card_at_the_next_setup(
 # ---------------------------------------------------------------------------
 
 
+def _battery_card_ids(serial: str) -> set[str]:
+    """Every unique id the battery card's own entities can carry in the `span_{serial}_bess_` family."""
+    return {
+        *(
+            build_bess_unique_id(serial, description.key)
+            for description in (*BESS_METADATA_SENSORS, *BESS_TELEMETRY_SENSORS)
+        ),
+        build_binary_sensor_unique_id(serial, BESS_CONNECTED_KEY),
+    }
+
+
+async def test_no_own_card_id_can_be_a_battery_card_id(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """An own card's `span_{serial}_bess_{key}_{d}` never equals a battery card id, whatever the key.
+
+    A battery card id is `span_{serial}_bess_{s}` for a fixed set of `s`,
+    `connected` (from `bess_connected`) among them. One equals an own card's id
+    exactly when `s` is `{key}_{d}` for a key that is not empty, so the test is
+    whether any `s` ends in `_` and an own card's description key. The set is
+    checked to be complete against what a battery card registers.
+    """
+    one = one_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    family = f"span_{panel.serial}_bess_"
+    registered = {
+        unique_id
+        for unique_id in entities_on(hass, legacy_card_device(hass, panel))
+        if unique_id.startswith(family)
+    }
+    card_ids = _battery_card_ids(panel.serial)
+    assert registered and registered <= card_ids
+
+    suffixes = {unique_id.removeprefix(family) for unique_id in card_ids}
+    assert "connected" in suffixes
+    unit_keys = {key for _domain, key in own_card_unique_ids(panel.serial, "k")}
+    assert [
+        (suffix, key) for suffix in suffixes for key in unit_keys if suffix.endswith(f"_{key}")
+    ] == []
+
+
+async def test_the_migration_builds_every_id_an_own_card_carries(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """`own_card_unique_ids` is the closed set the platforms build an own card from, telemetry included."""
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(two)
+
+    on_card = entities_on(hass, own_card(hass, panel, SECOND_SERIAL))
+    built = own_card_unique_ids(panel.serial, SECOND_SERIAL)
+    assert set(on_card) == set(built.values())
+    assert {
+        (on_card[unique_id].domain, key) for (_domain, key), unique_id in built.items()
+    } == set(built)
+
+
 def test_a_battery_unit_identifier_classifies_as_a_battery() -> None:
     """The key is opaque: a serial holding another kind's token is still a battery's."""
-    for key in ("TG-12_ab", "x_evse_y", "x_pv_y", "x_pv", "x_mid", "x_bess"):
+    for key in ("TG-12_ab", "x_evse_y", "x_pv_y", "x_pv", "x_mid", "x_bess", "x_adopted_y", "a/b"):
         identifier = bess_unit_device_identifier("serial", key)
         assert identifier == f"serial_{SUB_DEVICE_BESS}_{key}"
-        assert classify_sub_device_identifier(identifier) == SUB_DEVICE_BESS
-        assert battery_key_of_device_identifier(identifier) == key
+        assert classify_sub_device_identifier(identifier, "serial") == SUB_DEVICE_BESS
+        assert battery_key_of_device_identifier("serial", identifier) == key
 
     # The battery card's own identifier carries no key.
-    assert classify_sub_device_identifier(bess_device_identifier("serial")) == SUB_DEVICE_BESS
-    assert battery_key_of_device_identifier(bess_device_identifier("serial")) is None
-    assert battery_key_of_device_identifier("serial_bess_") is None
+    assert (
+        classify_sub_device_identifier(bess_device_identifier("serial"), "serial")
+        == SUB_DEVICE_BESS
+    )
+    assert battery_key_of_device_identifier("serial", bess_device_identifier("serial")) is None
+    assert battery_key_of_device_identifier("serial", "serial_bess_") is None
     # An adopted device is not a battery card, whatever its anchor holds.
     adopted = adopted_identifier("serial", "vendor_bess_thing")
-    assert classify_sub_device_identifier(adopted) is None
-    assert battery_key_of_device_identifier(adopted) is None
+    assert classify_sub_device_identifier(adopted, "serial") is None
+    assert battery_key_of_device_identifier("serial", adopted) is None
+    # Nor is a charger, whatever its serial holds.
+    charger = evse_device_identifier("serial", "DRV_bess_7")
+    assert battery_key_of_device_identifier("serial", charger) is None
+    # Nor another panel's battery card.
+    other_panel = bess_unit_device_identifier("other", "k")
+    assert battery_key_of_device_identifier("serial", other_panel) is None
 
 
 async def test_one_battery_creates_no_unit_card_on_any_capture(hass: HomeAssistant) -> None:
@@ -702,3 +817,41 @@ async def test_diagnostics_show_no_battery_serial(
     assert len(diagnostics["adopted_curation"]) == 2
     own_rows = [row for row in diagnostics["entities"] if "_bess_" in row["unique_id"]]
     assert len(own_rows) >= 2 * len(UNIT_DESCRIPTIONS)
+
+
+async def test_a_circuit_keyed_battery_s_card_takes_nothing_of_its_circuit(
+    hass: HomeAssistant, panels: Callable[..., Panel], hass_ws_client: WebSocketGenerator
+) -> None:
+    """Its card's ids carry the circuit's id, but name the battery: not the circuit's power, favorite or target."""
+    one, fed, circuit_id = circuit_keyed_second_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(fed)
+
+    card = own_card(hass, panel, circuit_id)
+    meter_power = panel.entity_id(
+        "sensor", build_bess_unit_unique_id(panel.serial, circuit_id, "meter_power")
+    )
+    circuit_power = panel.entity_id(
+        "sensor", build_circuit_unique_id(panel.serial, circuit_id, "instantPowerW")
+    )
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "span_panel/panel_topology", "device_id": panel.runtime.panel_device_id}
+    )
+    response = await client.receive_json()
+    assert response["success"], response
+    roles = response["result"]["circuits"][circuit_id]["entities"]
+    assert roles["power"] == circuit_power
+    assert meter_power not in roles.values()
+    assert response["result"]["sub_devices"][card.id]["type"] == SUB_DEVICE_BESS
+
+    assert (
+        resolve_circuit_id(hass, meter_power, panel.runtime.coordinator.data, service="s")
+        != circuit_id
+    )
+
+    await panel.call("add_favorite", entity_id=meter_power)
+    favorites = (await async_get_favorites(hass))[panel.runtime.panel_device_id]
+    assert favorites == {"circuits": [], "sub_devices": [card.id]}

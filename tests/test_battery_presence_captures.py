@@ -29,12 +29,13 @@ def expected_lingering_timers() -> bool:
 CIRCUIT_FED = [c for c in CAPTURES if snapshot(c.tree()).battery.feed_circuit_id is not None]
 
 
-def _battery_devices(hass: HomeAssistant, entry_id: str) -> list[dr.DeviceEntry]:
+def _battery_devices(hass: HomeAssistant, entry_id: str, serial: str) -> list[dr.DeviceEntry]:
     return [
         device
         for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id)
         for domain, identifier in device.identifiers
-        if domain == DOMAIN and classify_sub_device_identifier(identifier) == SUB_DEVICE_BESS
+        if domain == DOMAIN
+        and classify_sub_device_identifier(identifier, serial) == SUB_DEVICE_BESS
     ]
 
 
@@ -46,7 +47,7 @@ async def test_a_battery_device_exists_exactly_where_one_is_declared(
     replayed = snapshot(tree)
     declared = bool(devices_of_type(tree, BATTERY_TYPE))
     entry = await install_replay(hass, tree, captured.name)
-    batteries = _battery_devices(hass, entry.entry_id)
+    batteries = _battery_devices(hass, entry.entry_id, replayed.serial_number)
 
     assert len(batteries) == (1 if declared else 0)
     if not declared:
@@ -82,7 +83,7 @@ async def test_a_circuit_fed_battery_reports_its_connection(
     replayed = snapshot(tree)
     assert replayed.battery.connected is True
     entry = await install_replay(hass, tree, captured.name)
-    (battery,) = _battery_devices(hass, entry.entry_id)
+    (battery,) = _battery_devices(hass, entry.entry_id, replayed.serial_number)
     connected = [
         entity
         for entity in er.async_entries_for_device(er.async_get(hass), battery.id)

@@ -644,8 +644,9 @@ and keeps whichever already exists. Both drift in practice:
 Either move reads to Home Assistant as a device **replacement**, taking the entities and their history. The device registry is the memory, so this needs no new
 persistence.
 
-`classify_sub_device_identifier` returns `None` for any identifier carrying the `adopted` token, tested before its suffix rules — the anchor is vendor
-vocabulary, and a device id ending in `pv` would otherwise classify as the panel's solar sub-device.
+`classify_sub_device_identifier` reads a sub-device's kind from the token directly after the panel's identifier, and `adopted` names no kind. The anchor after
+it is vendor vocabulary and is never read, so a device id ending in `pv` does not classify as the panel's solar sub-device. A charger's serial and a battery's
+key after their kind token are read the same way.
 
 ### Controls
 

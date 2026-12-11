@@ -25,11 +25,14 @@ recorded beside the key finds the battery in the running session
 (`battery_for`), and the next setup rewrites the record to the battery's new
 key.
 
-Where this differs from `pv_binding`: no circuit-keyed record, no refinement of
-an unbound record, nothing withheld, and nothing re-keyed by the device-id
-migration. A battery publishes its serial on every panel seen, so its key is a
-serial rather than a circuit id that migration moves; one keyed by its circuit
-is found by its device id, as any battery whose key moved is.
+Where this differs from `pv_binding`: no refinement of an unbound record and
+nothing withheld, and the record is not re-keyed by the device-id migration. A
+battery publishes its serial on every panel seen, so its key is rarely a
+circuit id that migration moves; a bound battery keyed by its circuit is found
+by its device id, which the update leaves as it was, and the record follows it
+to the new key (`_followed`), as it follows any battery whose key moved. A
+battery's own card keyed by its circuit is re-keyed in place by the migration,
+as an inverter's is (`own_card_unique_ids`).
 """
 
 from __future__ import annotations
@@ -41,8 +44,14 @@ from typing import TYPE_CHECKING, Final, Literal, TypedDict
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import BESS_CONNECTED_KEY, DOMAIN
 from .helpers import resolve_battery_display_suffixes
+from .id_builder import build_bess_unit_unique_id
+from .sensor_definitions import (
+    BESS_METADATA_SENSORS,
+    BESS_TELEMETRY_SENSORS,
+    BESS_UNIT_BATTERY_SENSOR,
+)
 from .util import EMPTY_BATTERY, bess_device_identifier, bess_unit_device_info
 
 if TYPE_CHECKING:
@@ -54,6 +63,14 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _STORE_VERSION: Final = 1
+
+_CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
+    ("sensor", BESS_UNIT_BATTERY_SENSOR.key),
+    *(("sensor", description.key) for description in BESS_METADATA_SENSORS),
+    *(("sensor", description.key) for description in BESS_TELEMETRY_SENSORS),
+    ("binary_sensor", BESS_CONNECTED_KEY),
+)
+"""`(domain, description key)` of every entity a battery's own card can carry, its telemetry included."""
 
 
 type BessBindingMode = Literal["battery", "unbound", "undecided"]
@@ -178,6 +195,22 @@ def own_battery_cards(
         for key, battery in snapshot.batteries.items()
         if binding.has_own_card(key)
     ]
+
+
+def own_card_unique_ids(serial: str, key: str) -> dict[tuple[str, str], str]:
+    """Return the unique id of every entity battery `key`'s own card can carry, by domain and description key.
+
+    Built with `build_bess_unit_unique_id`, as `SpanBessUnitSensor` and
+    `SpanBessUnitBinarySensor` build theirs, over the closed set those two are
+    built from (`_CARD_ENTITIES`), as `pv_binding.inverter_card_unique_ids` is
+    for an inverter's card. Where `key` is the circuit that feeds the battery,
+    the device-id migration asks this for the circuit's old id and its new one
+    and pairs the answers key by key.
+    """
+    return {
+        (domain, description_key): build_bess_unit_unique_id(serial, key, description_key)
+        for domain, description_key in _CARD_ENTITIES
+    }
 
 
 def read_record(stored: object) -> StoredBessBinding | None:

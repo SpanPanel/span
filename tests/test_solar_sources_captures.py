@@ -67,12 +67,14 @@ def expected_lingering_timers() -> bool:
     return True
 
 
-def _solar_devices(hass: HomeAssistant, entry: MockConfigEntry) -> list[dr.DeviceEntry]:
+def _solar_devices(
+    hass: HomeAssistant, entry: MockConfigEntry, serial: str
+) -> list[dr.DeviceEntry]:
     return [
         device
         for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
         for domain, identifier in device.identifiers
-        if domain == DOMAIN and classify_sub_device_identifier(identifier) == SUB_DEVICE_PV
+        if domain == DOMAIN and classify_sub_device_identifier(identifier, serial) == SUB_DEVICE_PV
     ]
 
 
@@ -108,7 +110,7 @@ async def test_the_solar_device_follows_the_published_pv_flow(
 
     entry = await install_replay(hass, tree, captured.name)
 
-    assert bool(_solar_devices(hass, entry)) is expected
+    assert bool(_solar_devices(hass, entry, replayed.serial_number)) is expected
     assert (_pv_power_entity_id(hass, replayed) is not None) is expected
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
