@@ -1339,6 +1339,8 @@ async def test_reauth_v2_success_updates_entry(hass: HomeAssistant) -> None:
 
         assert result2["type"] == FlowResultType.ABORT
         assert result2["reason"] == "reauth_successful"
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert entry.data[CONF_ACCESS_TOKEN] == "v2-token-abc"
     assert entry.data[CONF_EBUS_BROKER_USERNAME] == "span-user"
@@ -1447,6 +1449,8 @@ async def test_reauth_of_an_unpinned_entry_pins_before_the_passphrase_is_sent(
         result2 = await hass.config_entries.flow.async_configure(
             result1["flow_id"], {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE}
         )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert result2["type"] == FlowResultType.ABORT
     assert result2["reason"] == "reauth_successful"
@@ -1510,7 +1514,7 @@ async def test_replacing_an_unusable_stored_anchor_says_what_it_is_now_pinned_to
             "custom_components.span_panel.config_flow.validate_v2_passphrase",
             return_value=MOCK_V2_AUTH,
         ),
-        patch.object(hass.config_entries, "async_reload", return_value=True),
+        patch.object(hass.config_entries, "async_reload", return_value=True) as reload,
         caplog.at_level(logging.WARNING),
     ):
         menu = await entry.start_reauth_flow(hass)
@@ -1520,7 +1524,11 @@ async def test_replacing_an_unusable_stored_anchor_says_what_it_is_now_pinned_to
         done = await hass.config_entries.flow.async_configure(
             form["flow_id"], {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE}
         )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
+    # The reload ran against the patch, so no real reload outlives the test.
+    reload.assert_called_once_with(entry.entry_id)
     assert done["reason"] == "reauth_successful"
     assert entry.data[CONF_PANEL_CA_PEM] == FAKE_CA_PEM
     assert "Replaced the stored certificate authority" in caplog.text
@@ -1592,6 +1600,8 @@ async def test_reauth_by_proximity_also_registers_over_the_pin(
         done = await hass.config_entries.flow.async_configure(
             proximity["flow_id"], {"next_step_id": "auth_proximity_confirm"}
         )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert done["reason"] == "reauth_successful"
     assert captured["ssl_context"] is not None
@@ -1698,6 +1708,8 @@ async def test_a_full_reauth_leaves_a_pinned_entry_pinned_to_the_same_thing(
         done = await hass.config_entries.flow.async_configure(
             form["flow_id"], {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE}
         )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert done["reason"] == "reauth_successful"
     # Credentials moved on; the anchor and its port did not.
@@ -1751,6 +1763,8 @@ async def test_reauth_asks_where_a_moved_panel_serves_tls_and_keeps_the_answer(
         done = await hass.config_entries.flow.async_configure(
             form["flow_id"], {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE}
         )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert done["reason"] == "reauth_successful"
     # Checked on the port the user named, and stored so the pin keeps pointing there.
@@ -2256,6 +2270,8 @@ async def test_reauth_keeps_the_stored_password_when_none_comes_back(
             result = await hass.config_entries.flow.async_configure(
                 result["flow_id"], {"next_step_id": "auth_proximity_confirm"}
             )
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert result["type"] == FlowResultType.FORM
     assert result["errors"] == {"base": "passphrase_unavailable"}
@@ -3190,6 +3206,8 @@ async def test_reauth_v2_proximity_success(hass: HomeAssistant) -> None:
 
         assert result3["type"] == FlowResultType.ABORT
         assert result3["reason"] == "reauth_successful"
+        # Let the reload the flow requested run while `async_reload` is still patched.
+        await hass.async_block_till_done()
 
     assert entry.data[CONF_ACCESS_TOKEN] == "v2-token-abc"
     assert entry.data[CONF_EBUS_BROKER_USERNAME] == "span-user"
