@@ -435,7 +435,7 @@ def mapped_snapshot(tree: RetainedTree) -> SpanPanelSnapshot:
 
 
 def _unregister() -> None:
-    """What every `register_*_callback` hands back; a replay never fires them."""
+    """What every `register_*_callback` a replay never fires hands back."""
 
 
 class ReplayClient:
@@ -445,14 +445,17 @@ class ReplayClient:
     fails here by name instead of answering with a truthy mock. The tree is
     static until a test says otherwise: it can `serve` another tree, which the
     next poll reads, or `push` one, which the snapshot callback the coordinator
-    registered receives as the library's stream would deliver it. Nothing
-    reconnects or changes schema, and no other callback fires. Commands are not
-    supported, because nothing that reads a capture sends one.
+    registered receives as the library's stream would deliver it. It can also
+    `report_connection`, which the connection callback the coordinator
+    registered receives as the library reports the broker dropping or coming
+    back. Nothing reconnects or changes schema, and no other callback fires.
+    Commands are not supported, because nothing that reads a capture sends one.
     """
 
     def __init__(self, adapter: SchemaAdapter) -> None:
         self._adapter = adapter
         self._snapshot_callback: Callable[[SpanPanelSnapshot], Awaitable[None]] | None = None
+        self._connection_callback: Callable[[bool], None] | None = None
         self.interceptor: ControlInterceptor | None = None
 
     def serve(self, adapter: SchemaAdapter) -> None:
@@ -509,8 +512,21 @@ class ReplayClient:
     ) -> Callable[[], None]:
         return _unregister
 
-    def register_connection_callback(self, _callback: Callable[[bool], None]) -> Callable[[], None]:
-        return _unregister
+    def report_connection(self, connected: bool) -> None:
+        """Report the broker connection lost or back, as the library calls the connection callback on each edge."""
+        callback = self._connection_callback
+        assert callback is not None, "nothing registered for connection edges"
+        callback(connected)
+
+    def register_connection_callback(self, callback: Callable[[bool], None]) -> Callable[[], None]:
+        """Record the callback `report_connection` calls; unregistering forgets it."""
+        self._connection_callback = callback
+
+        def _forget() -> None:
+            if self._connection_callback is callback:
+                self._connection_callback = None
+
+        return _forget
 
     def register_schema_change_callback(
         self, _callback: Callable[[str | None, str | None], None]

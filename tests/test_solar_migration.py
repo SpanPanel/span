@@ -22,12 +22,19 @@ from typing import Final
 
 from homeassistant.components.persistent_notification import async_dismiss
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.const import CONF_API_VERSION, DOMAIN
 from custom_components.span_panel.id_builder import build_circuit_unique_id
+from custom_components.span_panel.migrations import (
+    CURRENT_CONFIG_MINOR_VERSION,
+    CURRENT_CONFIG_VERSION,
+    async_migrate_entry,
+)
 from custom_components.span_panel.notices import read_translations
 
 from .captures_replay import RetainedTree, capture, description, devices_of_type, snapshot
@@ -250,6 +257,52 @@ def assert_says_nothing_needs_doing(hass: HomeAssistant, panel: Panel, case: str
     assert notice(hass, panel) == (english["title"], english[case])
     assert "Nothing needs doing" in english[case]
     assert "reconfigure" not in english[case].lower()
+
+
+# ---------------------------------------------------------------------------
+# The flag
+# ---------------------------------------------------------------------------
+
+V1_SOLAR_OPTIONS: Final[Mapping[str, object]] = {"leg1": 30, "leg2": 32}
+"""The two tabs release 1 summed, under the options it kept them in."""
+
+V1_RETRY_OPTIONS: Final[Mapping[str, object]] = {
+    "api_retries": 3,
+    "api_retry_timeout": 0.5,
+    "api_retry_backoff_multiplier": 2,
+}
+"""Release 1's REST retry options, which nothing reads any more."""
+
+
+@pytest.mark.parametrize("solar", [True, False], ids=["solar-enabled", "solar-disabled"])
+async def test_the_v3_migration_latches_the_flag_only_where_solar_was_enabled(
+    hass: HomeAssistant, solar: bool
+) -> None:
+    """The flag is what the first setup to see the panel moves the rows by; the release 1 options go.
+
+    Latched where the entry enabled the solar circuit and nowhere else: an
+    entry that never had the rows has nothing to move.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=3,
+        minor_version=1,
+        title="Span Panel",
+        data={CONF_HOST: "192.0.2.10", CONF_API_VERSION: "v1"},
+        options={"enable_solar_circuit": solar, **V1_SOLAR_OPTIONS, **V1_RETRY_OPTIONS},
+        unique_id="synthetic-v3-serial",
+    )
+    entry.add_to_hass(hass)
+
+    await async_migrate_entry(hass, entry)
+
+    assert (entry.version, entry.minor_version) == (
+        CURRENT_CONFIG_VERSION,
+        CURRENT_CONFIG_MINOR_VERSION,
+    )
+    assert entry.data.get(PENDING) is (True if solar else None)
+    retired = {"enable_solar_circuit", *V1_SOLAR_OPTIONS, *V1_RETRY_OPTIONS}
+    assert retired.isdisjoint(entry.options)
 
 
 # ---------------------------------------------------------------------------

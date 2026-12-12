@@ -46,7 +46,7 @@ from custom_components.span_panel.extension import (
     extension_unique_id,
 )
 from custom_components.span_panel.frontend import async_get_favorites
-from custom_components.span_panel.helpers import resolve_battery_display_suffixes
+from custom_components.span_panel.helpers import identity_digest, resolve_battery_display_suffixes
 from custom_components.span_panel.id_builder import (
     build_bess_unique_id,
     build_bess_unit_unique_id,
@@ -112,6 +112,9 @@ BESS_TYPE: Final = "energy.ebus.device.bess"
 
 VENDOR_NODE: Final = "acme-pack"
 VENDOR_PATH: Final = (VENDOR_NODE, "cell-temperature")
+
+OTHER_INTEGRATION: Final = "another_integration"
+"""The domain of an identifier another integration put on one of this entry's devices."""
 
 
 @pytest.fixture(autouse=True)
@@ -298,6 +301,29 @@ async def test_an_own_card_has_only_the_telemetry_its_battery_publishes(
         build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, "communication_state")
         not in on_card
     )
+
+
+async def test_an_own_card_s_link_reads_unknown_while_the_panel_is_offline(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Neither the last reading held nor off while the broker is lost, and the battery's own once it is back."""
+    one, fed, circuit_id = circuit_keyed_second_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    await panel.restart_on(fed)
+    link = panel.entity_id(
+        "binary_sensor", build_bess_unit_unique_id(panel.serial, circuit_id, BESS_CONNECTED_KEY)
+    )
+    # Its feeding circuit reports the link, so there is a reading to hold.
+    assert state_of(hass, link) == "on"
+
+    await panel.report_connection(False)
+    assert panel.runtime.coordinator.panel_offline is True
+    assert state_of(hass, link) == "unknown"
+
+    await panel.report_connection(True)
+    assert panel.runtime.coordinator.panel_offline is False
+    assert state_of(hass, link) == "on"
 
 
 async def test_an_upgrade_with_two_batteries_gives_the_other_its_own_card(
@@ -1179,6 +1205,65 @@ async def test_diagnostics_show_no_battery_serial(
     assert len(diagnostics["adopted_curation"]) == 2
     own_rows = [row for row in diagnostics["entities"] if "_bess_" in row["unique_id"]]
     assert len(own_rows) >= 2 * len(UNIT_DESCRIPTIONS)
+
+
+async def test_diagnostics_read_no_other_integration_s_identifier_as_a_card(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Only this integration's identifiers say which card a device is.
+
+    Core keeps any integration's identifiers on a device this entry owns: a
+    device split in 2026.8 from one several config entries shared keeps a copy
+    of all of theirs until this integration registers it again, which it never
+    does for a card it no longer builds, and any integration can add one.
+    Here the identifier merged onto the battery card spells, under the other
+    integration's domain, what reads as the own card of a battery keyed
+    `connected`. Read as this integration's, it would show the battery card's
+    link sensor as that battery's.
+    """
+    two = two_batteries(one_battery())
+    panel = panels(two)
+    await panel.set_up(two)
+    card = legacy_card_device(hass, panel)
+    dr.async_get(hass).async_update_device(
+        card.id,
+        new_identifiers={
+            *card.identifiers,
+            (OTHER_INTEGRATION, bess_unit_device_identifier(panel.serial, "connected")),
+        },
+    )
+    link = build_binary_sensor_unique_id(panel.serial, BESS_CONNECTED_KEY)
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, panel.entry)
+
+    shown = {row["entity_id"]: row["unique_id"] for row in diagnostics["entities"]}
+    assert shown[panel.entity_id("binary_sensor", link)] == link
+
+
+async def test_diagnostics_name_the_one_battery_an_unbound_card_reads(
+    hass: HomeAssistant, panels: Callable[..., Panel]
+) -> None:
+    """Unbound at a first setup with two batteries, the card stays unbound when one departs, and reads the other.
+
+    The stored record wins over the battery count, so the card reads
+    `snapshot.battery`, which is the one battery left; diagnostics name it by
+    its masked key rather than as no battery or the batteries together.
+    """
+    one = one_battery()
+    two = two_batteries(one)
+    panel = panels(two)
+    await panel.set_up(two)
+    await panel.restart_on(without_device(two, second_device(one)))
+    remaining = legacy_serial(one)
+    assert panel.runtime.bess_binding == BessBinding("unbound", None, None)
+    assert list(panel.snapshot.batteries) == [remaining]
+
+    diagnostics = await async_get_config_entry_diagnostics(hass, panel.entry)
+
+    block = diagnostics["battery"]
+    assert block["card_reads"] == identity_digest(remaining)
+    assert block["bound_key"] is None
+    assert block["soe_percentage"] == panel.snapshot.batteries[remaining].soe_percentage
 
 
 async def test_a_circuit_keyed_battery_s_card_takes_nothing_of_its_circuit(
