@@ -247,6 +247,20 @@ def adopted_identifier(panel_serial: str, anchor: str) -> str:
     return f"{panel_serial}_{ADOPTED_IDENTIFIER_TOKEN}_{anchor}"
 
 
+def published_adopted_identifiers(snapshot: SpanPanelSnapshot) -> frozenset[str]:
+    """Return every identifier a device the panel publishes now can be registered under: by its device id and by its serial.
+
+    The candidates `resolve_identifier` chooses between, so a card registered
+    under either spelling is found.
+    """
+    return frozenset(
+        adopted_identifier(snapshot.serial_number, candidate)
+        for device in snapshot.adopted_devices
+        for candidate in (device.device_id, device.serial_number)
+        if candidate is not None
+    )
+
+
 def resolve_identifier(
     registry: DeviceRegistry,
     panel_serial: str,

@@ -572,12 +572,28 @@ and the changed-serial rule above writes the new unit's identity onto it. A char
 **A battery replaced under a new device id is not followed, by choice.** The battery card reads the battery recorded at the first setup that saw one, by its key
 and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches
 neither, so the record is kept as a departed battery's: the battery card's readings of the battery itself (level, state of energy, vendor, model, serial,
-firmware, connected) read unknown or unavailable at every setup from then on, while a value the panel measures itself, the battery's power, keeps reading. Its
-identity rows keep the departed unit's, since a card that reads no battery publishes nothing to change them. The new unit is another battery to the binding, so
-it gets a card of its own, "Battery (suffix)", with its own entity ids. Deleting the old battery card does not rebind it: the next setup builds the card again
-from the record, reading nothing. The record is dropped only with the entry (`async_forget_bess_binding`), so the battery card reads the new unit only after the
-panel's entry is removed and added again, which drops the entry's other stored settings too. Whether a real BESS replacement keeps its device id has not been
-observed; where it does, the replacement is followed in place, and the changed-serial rule above gives the card the new unit's identity.
+firmware, connected) read unknown or unavailable, while a value the panel measures itself, the battery's power, keeps reading. Its identity rows keep the
+departed unit's, since a card that reads no battery publishes nothing to change them. The new unit is another battery to the binding, so it gets a card of its
+own, "Battery (suffix)", with its own entity ids, and the two are never linked. The old card also carries the panel's own battery power, so its owner cannot
+delete it while the panel publishes any battery (below). Whether a real BESS replacement keeps its device id has not been observed; where it does, the
+replacement is followed in place, and the changed-serial rule above gives the card the new unit's identity.
+
+## Deleting a sub-device's card
+
+The owner deletes a card from its device page, which asks `async_remove_config_entry_device` first; `sub_device_removal` answers for every sub-device card, by
+two rules.
+
+- **A card whose unit the panel still publishes is refused**, as a live circuit's device is: the next setup would build it again. The unit is what the card
+  reads, judged against `coordinator.data`: a battery's or a charger's own unit found by the device id recorded for its card (so a key that moved in the session
+  still counts), an inverter, the MID, or an adopted device under either identifier spelling. The battery card and the Solar card carry the panel's own
+  `battery_power` and `pv_power` and are built at every setup that sees any battery or any solar, so each is refused while `has_bess` or `has_pv` holds.
+- **A card whose unit has gone is deleted, and stays deleted.** What would build it again is dropped first: a battery's own card and a charger's card are
+  dropped from the record that re-keys them (`bess_binding.async_forget_own_card`, `charger_cards.async_forget_card`). The battery card, the Solar card, the
+  MID, an inverter's card and an adopted device are built only from what the panel publishes, so nothing records them.
+
+A unit that returns under the identifiers its deleted card had is built under the same identifier and unique ids, so Home Assistant restores the device and its
+entity ids from the registry's deleted entries. The curation and announced-entity records build no device and are kept, so a card that returns keeps its
+curation and is not announced again. A deletion while the entry is not loaded is allowed and records nothing, as before.
 
 ## Adopting a device this integration models nothing for
 

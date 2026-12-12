@@ -41,7 +41,8 @@ the card in place before the platforms build it (`own_card_moves`, carried out
 by `device_id_rekey.async_rekey_battery_cards`): its device, entity ids,
 history and settings stay. A device id that changes under an unchanged key
 only rewrites the record. A departed battery's entry is kept, so a battery
-that returns under a new key still finds its card.
+that returns under a new key still finds its card, until its owner deletes the
+card (`async_forget_own_card`).
 
 Where this differs from `pv_binding`: no refinement of an unbound record and
 nothing withheld, and the record is not re-keyed by the device-id migration. A
@@ -74,9 +75,10 @@ from .sensor_definitions import (
 from .util import EMPTY_BATTERY, SubDeviceInfo, bess_device_identifier, bess_unit_device_info
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
     from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
+
+    from .runtime import SpanPanelConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -409,12 +411,14 @@ def resolve(
     return BessBinding("battery", record["battery_key"], record["device_id"]), record
 
 
-def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store[StoredBatteries]:
+def store_for(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> Store[StoredBatteries]:
     """Per entry. A `Store`, not config entry data: writing entry data during setup fires the update listener."""
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.bess_binding.{entry.entry_id}")
 
 
-def legacy_card_registered(hass: HomeAssistant, entry: ConfigEntry, panel_identifier: str) -> bool:
+def legacy_card_registered(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, panel_identifier: str
+) -> bool:
     """Whether this entry already registers the panel's battery card, `{panel serial}_bess`.
 
     Scoped to the entry: another entry's card says nothing about this one.
@@ -430,7 +434,7 @@ def legacy_card_registered(hass: HomeAssistant, entry: ConfigEntry, panel_identi
 
 async def async_resolve_bess_binding(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: SpanPanelConfigEntry,
     snapshot: SpanPanelSnapshot,
     rekey_own_cards: RekeyOwnCards,
 ) -> BessBinding:
@@ -455,11 +459,7 @@ async def async_resolve_bess_binding(
     moves = own_card_moves(snapshot, binding, own_cards)
     if moves:
         await rekey_own_cards(moves)
-    after = StoredBatteries(
-        battery_key=kept["battery_key"],
-        device_id=kept["device_id"],
-        own_cards=own_cards_after(snapshot, binding, own_cards),
-    )
+    after = _stored(kept, own_cards_after(snapshot, binding, own_cards))
     if after != stored:
         await store.async_save(after)
     if kept != record:
@@ -467,6 +467,43 @@ async def async_resolve_bess_binding(
     return binding
 
 
-async def async_forget_bess_binding(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _stored(record: StoredBessBinding, own_cards: dict[str, str]) -> StoredBatteries:
+    """Return what the store holds: the binding as recorded, and the own cards."""
+    return StoredBatteries(
+        battery_key=record["battery_key"], device_id=record["device_id"], own_cards=own_cards
+    )
+
+
+def own_card_battery(
+    snapshot: SpanPanelSnapshot, key: str, own_cards: Mapping[str, str]
+) -> SpanBatterySnapshot:
+    """Return the battery the own card built under `key` reads, by the device id recorded for it; the empty snapshot if it is gone."""
+    device_id = next((device for device, card in own_cards.items() if card == key), None)
+    return battery_for(snapshot, key, device_id)
+
+
+async def async_load_own_cards(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> dict[str, str]:
+    """Return the recorded own cards, as the last setup wrote them."""
+    return read_own_cards(await store_for(hass, entry).async_load())
+
+
+async def async_forget_own_card(hass: HomeAssistant, entry: SpanPanelConfigEntry, key: str) -> None:
+    """Drop battery `key`'s own card from the record, as its owner deleted it: no later setup re-keys it.
+
+    Nothing is written where there is no binding to keep beside it: the next
+    setup decides the binding again, and records the cards it builds.
+    """
+    store = store_for(hass, entry)
+    stored = await store.async_load()
+    record = read_record(stored)
+    if record is None:
+        return
+    own_cards = read_own_cards(stored)
+    kept = {device_id: card for device_id, card in own_cards.items() if card != key}
+    if kept != own_cards:
+        await store.async_save(_stored(record, kept))
+
+
+async def async_forget_bess_binding(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> None:
     """Drop the record with the entry, as `pv_binding.async_forget_pv_binding` drops its own."""
     await store_for(hass, entry).async_remove()

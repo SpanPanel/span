@@ -23,7 +23,8 @@ A charger replaced under the same device id is followed as a battery is: its
 card and entity ids carry on, and the changed-serial rule (`card_identity`)
 writes the new unit's identity onto the card. One under a new device id is
 another charger, with a card of its own. A
-departed charger's entry is kept, so a charger that returns finds its card.
+departed charger's entry is kept, so a charger that returns finds its card,
+until its owner deletes the card (`async_forget_card`).
 
 **An install upgrading to this release** has no record yet. Where its charger
 is now keyed by a serial and the entry already has a card under the charger's
@@ -42,7 +43,7 @@ from typing import TYPE_CHECKING, Final, TypedDict
 
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
-from span_panel_api import SpanPanelSnapshot
+from span_panel_api import SpanEvseSnapshot, SpanPanelSnapshot
 
 from .const import (
     DOMAIN,
@@ -182,6 +183,14 @@ def cards_after(snapshot: SpanPanelSnapshot, cards: Mapping[str, str]) -> dict[s
     return {**departed, **built}
 
 
+def card_charger(
+    snapshot: SpanPanelSnapshot, key: str, cards: Mapping[str, str]
+) -> SpanEvseSnapshot:
+    """Return the charger the card built under `key` reads, by the device id recorded for it; `EMPTY_EVSE` if it is gone."""
+    device_id = next((device for device, card in cards.items() if card == key), None)
+    return charger_for(snapshot, key, device_id)
+
+
 def store_for(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> Store[StoredChargerCards]:
     """Per entry. A `Store`, not config entry data: writing entry data during setup fires the update listener."""
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.charger_cards.{entry.entry_id}")
@@ -217,6 +226,20 @@ async def async_resolve_charger_cards(
     after = cards_after(snapshot, cards)
     if after != recorded:
         await store.async_save(StoredChargerCards(cards=after))
+
+
+async def async_load_cards(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> dict[str, str]:
+    """Return the recorded cards, as the last setup wrote them."""
+    return read_cards(await store_for(hass, entry).async_load())
+
+
+async def async_forget_card(hass: HomeAssistant, entry: SpanPanelConfigEntry, key: str) -> None:
+    """Drop charger `key`'s card from the record, as its owner deleted it: no later setup re-keys it."""
+    store = store_for(hass, entry)
+    cards = read_cards(await store.async_load())
+    kept = {device_id: card for device_id, card in cards.items() if card != key}
+    if kept != cards:
+        await store.async_save(StoredChargerCards(cards=kept))
 
 
 async def async_forget_charger_cards(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> None:

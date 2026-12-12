@@ -178,6 +178,7 @@ from .services import (  # noqa: F401
     rotation_in_progress,
 )
 from .solar_migration import async_migrate_v1_solar_entities
+from .sub_device_removal import async_allow_sub_device_removal
 from .util import circuit_id_of_device, snapshot_to_device_info
 from .websocket import async_register_commands
 
@@ -1208,10 +1209,11 @@ async def async_remove_config_entry_device(
     """Allow manual removal of a device the panel no longer has.
 
     The main panel device cannot be removed, and neither can the device of a
-    circuit the panel still publishes: its entities would go with it, and the
-    next reload would register both again. What the user may remove is what
-    has gone from the panel: a stale sub-device, such as a charger, and the
-    device of a circuit the panel no longer publishes.
+    circuit or a sub-device the panel still publishes: its entities would go
+    with it, and the next reload would register both again. What the user may
+    remove is what has gone from the panel: the device of a circuit the panel
+    no longer publishes, and a sub-device's card whose unit has gone, which
+    `sub_device_removal` keeps from being built again.
     """
     runtime_data = loaded_runtime_data(config_entry)
     if runtime_data is None:
@@ -1233,7 +1235,9 @@ async def async_remove_config_entry_device(
         if identifier == (DOMAIN, panel_identifier):
             return False
 
-    return True
+    return await async_allow_sub_device_removal(
+        hass, config_entry, runtime_data, device_entry.identifiers
+    )
 
 
 async def update_listener(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> None:
