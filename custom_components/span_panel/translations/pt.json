@@ -4,8 +4,6 @@
       "already_configured": "Este SPAN Panel já está configurado.",
       "cannot_connect": "Falha ao ligar ao Painel Span",
       "host_not_set": "Não foi definido nenhum endereço do painel; reinicie a configuração.",
-      "no_host": "Nenhum endereço de anfitrião foi fornecido pelo add-on.",
-      "no_serial": "Não foi possível determinar o número de série do painel.",
       "not_ipv4_address": "O painel foi descoberto num endereço que não é IPv4, e a descoberta só suporta endereços IPv4. Adicione o painel manualmente com o seu endereço IPv4 ou nome de anfitrião.",
       "not_span_panel": "Nenhum painel SPAN com firmware v2 respondeu neste endereço. Verifique se o painel está ligado e acessível.",
       "panel_firmware_flat": "Este painel usa o firmware spanos2, que publica o antigo esquema eBus plano. Atualize o firmware do painel e depois tente novamente.",

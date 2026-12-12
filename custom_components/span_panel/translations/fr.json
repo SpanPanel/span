@@ -4,8 +4,6 @@
       "already_configured": "Ce SPAN Panel est déjà configuré.",
       "cannot_connect": "Échec de la connexion au Span Panel",
       "host_not_set": "Aucune adresse de panneau n'a été définie ; recommencez la configuration.",
-      "no_host": "Aucune adresse d'hôte n'a été fournie par le module complémentaire.",
-      "no_serial": "Impossible de déterminer le numéro de série du panneau.",
       "not_ipv4_address": "Le panneau a été découvert à une adresse qui n'est pas IPv4, et la découverte ne prend en charge que les adresses IPv4. Ajoutez le panneau manuellement avec son adresse IPv4 ou son nom d'hôte.",
       "not_span_panel": "Aucun panneau SPAN doté du micrologiciel v2 n'a répondu à cette adresse. Vérifiez que le panneau est sous tension et joignable.",
       "panel_firmware_flat": "Ce panneau utilise le micrologiciel spanos2, qui publie l'ancien schéma eBus plat. Mettez à jour le micrologiciel du panneau, puis réessayez.",
