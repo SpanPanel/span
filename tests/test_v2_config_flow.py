@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 import dataclasses
 import ipaddress
 import json
@@ -23,7 +22,6 @@ from homeassistant.core import DOMAIN as HOMEASSISTANT_DOMAIN, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import SelectSelector
-from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -3411,472 +3409,11 @@ async def test_reconfigure_recovery_after_error(hass: HomeAssistant) -> None:
     assert entry.data[CONF_HOST] == "192.168.1.200"
 
 
-# ---------- hassio (Supervisor) discovery ----------
-
-
-MOCK_HASSIO_CONFIG = {
-    "host": "192.168.1.50",
-    "port": 9090,
-    "serial": "SPAN-SIM-001",
-}
-
-MOCK_V2_DETECTION_SIM = DetectionResult(
-    api_version="v2",
-    status_info=V2StatusInfo(
-        serial_number="SPAN-SIM-001",
-        firmware_version="2.0.0",
-    ),
-)
-
-
-def _hassio_service_info(config: dict[str, str | int]) -> HassioServiceInfo:
-    """Build a HassioServiceInfo for testing."""
-    return HassioServiceInfo(
-        config=config,
-        name="SPAN Panel Simulator",
-        slug="span_panel_simulator",
-        uuid="test-uuid-1234",
-    )
-
-
-@pytest.mark.asyncio
-async def test_hassio_missing_host_aborts(hass: HomeAssistant) -> None:
-    """Hassio discovery with no host should abort with no_host."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": config_entries.SOURCE_HASSIO},
-        data=_hassio_service_info({"port": 9090, "serial": "SPAN-SIM-001"}),
-    )
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "no_host"
-
-
-@pytest.mark.asyncio
-async def test_hassio_missing_host_empty_string_aborts(hass: HomeAssistant) -> None:
-    """Hassio discovery with empty host string should abort with no_host."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": config_entries.SOURCE_HASSIO},
-        data=_hassio_service_info({"host": "", "port": 9090, "serial": "SPAN-SIM-001"}),
-    )
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "no_host"
-
-
-@pytest.mark.asyncio
-async def test_hassio_not_v2_aborts(hass: HomeAssistant) -> None:
-    """Hassio discovery of a non-v2 panel should abort with not_span_panel."""
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        return_value=MOCK_V1_DETECTION,
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "not_span_panel"
-
-
-@pytest.mark.asyncio
-async def test_hassio_no_serial_aborts(hass: HomeAssistant) -> None:
-    """Hassio discovery where panel returns no serial should abort."""
-    detection_no_serial = DetectionResult(
-        api_version="v2",
-        status_info=V2StatusInfo(
-            serial_number="",
-            firmware_version="2.0.0",
-        ),
-    )
-    config_no_serial = {"host": "192.168.1.50", "port": 9090, "serial": ""}
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        return_value=detection_no_serial,
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(config_no_serial),
-        )
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "no_serial"
-
-
-@pytest.mark.asyncio
-async def test_hassio_discovery_routes_to_confirm(hass: HomeAssistant) -> None:
-    """Successful hassio discovery should route to confirm_discovery."""
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        return_value=MOCK_V2_DETECTION_SIM,
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    assert result["type"] == FlowResultType.FORM
-    assert result["step_id"] == "confirm_discovery"
-
-
-@pytest.mark.parametrize(
-    ("host", "shown_as"),
-    [
-        ("192.168.1.50", "192.168.1.50:9090"),
-        # A literal with colons of its own is bracketed, or the port is lost in it.
-        ("fd00::50", "[fd00::50]:9090"),
-    ],
-)
-@pytest.mark.asyncio
-async def test_hassio_confirmation_names_the_add_on_port(
-    hass: HomeAssistant, host: str, shown_as: str
-) -> None:
-    """The confirmation is shared with zeroconf and follows the same rule.
-
-    The card already tells add-on panels apart by serial; the confirmation named
-    only the add-on's host, which every panel it serves shares.
-    """
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        return_value=MOCK_V2_DETECTION_SIM,
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "host": host}),
-        )
-
-    assert result["description_placeholders"] == {"host": shown_as}
-    flow = hass.config_entries.flow.async_get(result["flow_id"])
-    assert flow["context"]["title_placeholders"] == {CONF_HOST: MOCK_HASSIO_CONFIG["serial"]}
-
-
-@pytest.mark.asyncio
-def _hassio_configured_entry(hass: HomeAssistant, **data: object) -> MockConfigEntry:
-    """Add an entry for the simulator's serial, configured at a host of its own."""
-    entry = MockConfigEntry(
-        version=3,
-        minor_version=1,
-        domain=DOMAIN,
-        title="Span Panel",
-        data={
-            CONF_HOST: "192.168.1.40",
-            CONF_EBUS_BROKER_HOST: "192.168.1.40",
-            CONF_ACCESS_TOKEN: "existing-token",
-            CONF_API_VERSION: "v2",
-            CONF_HTTP_PORT: 80,
-            **data,
-        },
-        source=config_entries.SOURCE_USER,
-        options={},
-        unique_id="SPAN-SIM-001",
-    )
-    entry.add_to_hass(hass)
-    return entry
-
-
-def _detection_by_host(*answering: str) -> Callable[..., DetectionResult]:
-    """Answer as the simulator for the named hosts and as nothing for the rest.
-
-    Keyed by host because that is the whole question here: the discovered host
-    and the configured one are two different addresses, and which of them
-    answers is what decides whether the entry moves.
-    """
-
-    def detect(host: str, **_kwargs: object) -> DetectionResult:
-        if host in answering:
-            return MOCK_V2_DETECTION_SIM
-        return DetectionResult(api_version="v1", probe_failed=True)
-
-    return detect
-
-
-@pytest.mark.asyncio
-async def test_hassio_dedup_by_serial(hass: HomeAssistant) -> None:
-    """A discovery of an already-configured serial aborts rather than adding a second entry."""
-    existing = _hassio_configured_entry(hass)
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
-    assert existing.data[CONF_HTTP_PORT] == 9090
-
-
-@pytest.mark.asyncio
-async def test_hassio_keeps_a_configured_host_that_still_answers(hass: HomeAssistant) -> None:
-    """The defect: an add-on restart overwrote a working host with its own hostname.
-
-    The add-on republishes the container hostname it answers on, which is not a
-    claim that the panel moved and is generally not a name the panel's
-    certificate carries. Writing it over the configured host broke the entry
-    seconds after it was created — every connection afterwards failed
-    verification against the entry's own pin.
-    """
-    existing = _hassio_configured_entry(hass)
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    assert result["reason"] == "already_configured"
-    assert existing.data[CONF_HOST] == "192.168.1.40"
-    assert existing.data[CONF_EBUS_BROKER_HOST] == "192.168.1.40"
-    # The ports are the add-on's own and are taken as published either way.
-    assert existing.data[CONF_HTTP_PORT] == 9090
-
-
-@pytest.mark.asyncio
-async def test_hassio_probes_the_configured_host_on_the_newly_published_port(
-    hass: HomeAssistant,
-) -> None:
-    """A reallocated port on the same machine is the case the ports are unguarded for.
-
-    Probing the configured host on its *stored* port would report it dead every
-    time the add-on moved, which is the move this is meant to prevent.
-    """
-    _hassio_configured_entry(hass)
-    probe = AsyncMock(side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"))
-
-    with patch("custom_components.span_panel.config_flow.detect_api_version", probe):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    probed = [(call.args[0], call.kwargs["port"]) for call in probe.call_args_list]
-    assert ("192.168.1.40", 9090) in probed
-
-
-@pytest.mark.asyncio
-async def test_hassio_moves_host_and_broker_host_together_when_the_old_one_is_dead(
-    hass: HomeAssistant,
-) -> None:
-    """A configured host that has stopped answering is a panel that really moved.
-
-    Both keys move or neither does: they are the same address for the same
-    panel, and moving one without the other left the entry naming two different
-    machines.
-    """
-    existing = _hassio_configured_entry(hass)
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50"),
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    assert result["reason"] == "already_configured"
-    assert existing.data[CONF_HOST] == "192.168.1.50"
-    assert existing.data[CONF_EBUS_BROKER_HOST] == "192.168.1.50"
-    assert existing.data[CONF_HTTP_PORT] == 9090
-
-
-@pytest.mark.asyncio
-async def test_hassio_takes_both_ports_whichever_way_the_host_goes(
-    hass: HomeAssistant,
-) -> None:
-    """The published ports are the add-on's own and are never held to stored values."""
-    kept = _hassio_configured_entry(hass, **{CONF_HTTPS_PORT: 443})
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
-    ):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "https_port": 10090}),
-        )
-
-    assert kept.data[CONF_HOST] == "192.168.1.40"
-    assert kept.data[CONF_HTTP_PORT] == 9090
-    assert kept.data[CONF_HTTPS_PORT] == 10090
-
-
-@pytest.mark.parametrize("raw", (80, 0, -5, 99999))
-@pytest.mark.asyncio
-async def test_hassio_never_stores_an_https_port_that_cannot_be_one(
-    hass: HomeAssistant, raw: int
-) -> None:
-    """The add-on's ports go into the entry unguarded, so they are read with care."""
-    kept = _hassio_configured_entry(hass, **{CONF_HTTPS_PORT: 10090})
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
-    ):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "https_port": raw}),
-        )
-
-    assert kept.data[CONF_HTTP_PORT] == 9090
-    assert kept.data[CONF_HTTPS_PORT] == 10090
-
-
-@pytest.mark.parametrize("raw", (0, -5, 99999))
-@pytest.mark.asyncio
-async def test_hassio_reads_an_impossible_port_as_none_published(
-    hass: HomeAssistant, raw: int
-) -> None:
-    """An add-on port that is not a port is the default, as for one not published."""
-    kept = _hassio_configured_entry(hass, **{CONF_HTTP_PORT: 9090})
-
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
-    ):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "port": raw}),
-        )
-
-    assert kept.data[CONF_HTTP_PORT] == 80
-
-
-@pytest.mark.usefixtures("socket_enabled")
-@pytest.mark.asyncio
-async def test_hassio_end_to_end_entry_creation(hass: HomeAssistant) -> None:
-    """Hassio discovery through confirm -> passphrase -> naming -> entry creation."""
-    with (
-        patch(
-            "custom_components.span_panel.config_flow.detect_api_version",
-            return_value=MOCK_V2_DETECTION_SIM,
-        ),
-        patch(
-            "custom_components.span_panel.config_flow.validate_v2_passphrase",
-            return_value=MOCK_V2_AUTH,
-        ),
-    ):
-        # Step 1: hassio discovery -> confirm
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-        assert result["type"] == FlowResultType.FORM
-        assert result["step_id"] == "confirm_discovery"
-
-        # Step 2: confirm -> HTTPS port (this panel moved its HTTP port) -> CA
-        port_step = await hass.config_entries.flow.async_configure(result["flow_id"], {})
-        assert port_step["step_id"] == "panel_https_port"
-        result2 = await _submit_host_and_pin(hass, port_step["flow_id"], {CONF_HTTPS_PORT: 9443})
-        assert result2["type"] == FlowResultType.MENU
-        assert result2["step_id"] == "choose_v2_auth"
-
-        # Step 3: choose passphrase
-        result3 = await hass.config_entries.flow.async_configure(
-            result2["flow_id"],
-            {"next_step_id": "auth_passphrase"},
-        )
-        assert result3["step_id"] == "auth_passphrase"
-
-        # Step 4: enter passphrase
-        result4 = await hass.config_entries.flow.async_configure(
-            result3["flow_id"],
-            {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE},
-        )
-        # Step 5: accept naming default -> entry created
-        assert result4["step_id"] == "choose_entity_naming_initial"
-        result5 = await hass.config_entries.flow.async_configure(
-            result4["flow_id"],
-            {"entity_naming_pattern": "friendly_names"},
-        )
-        assert result5["type"] == FlowResultType.CREATE_ENTRY
-        assert result5["data"][CONF_API_VERSION] == "v2"
-        assert result5["data"][CONF_HOST] == "192.168.1.50"
-        assert result5["data"][CONF_HTTP_PORT] == 9090
-        assert result5["data"][CONF_HTTPS_PORT] == 9443
-        assert result5["data"][CONF_PANEL_CA_PEM] == FAKE_CA_PEM
-
-
-@pytest.mark.usefixtures("socket_enabled")
-@pytest.mark.asyncio
-async def test_hassio_published_https_port_is_used_without_asking(hass: HomeAssistant) -> None:
-    """A discovery record naming the TLS port skips the prompt and is believed.
-
-    The add-on allocates a TLS port per panel and reallocates it across
-    restarts, so it is the only party that knows the answer. Asking the user
-    for a number they would have to go read out of an add-on log is a question
-    with a worse answer available.
-    """
-    leaf_host = AsyncMock(side_effect=_reached_at_the_host_given)
-    with (
-        patch(
-            "custom_components.span_panel.config_flow.detect_api_version",
-            return_value=MOCK_V2_DETECTION_SIM,
-        ),
-        patch(
-            "custom_components.span_panel.config_flow.validate_v2_passphrase",
-            return_value=MOCK_V2_AUTH,
-        ),
-        patch(
-            "custom_components.span_panel.config_flow.async_panel_leaf_host",
-            new=leaf_host,
-        ),
-    ):
-        result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "https_port": 10090}),
-        )
-        assert result["step_id"] == "confirm_discovery"
-
-        # Confirm goes straight past the port question to the auth menu.
-        result2 = await _submit_host_and_pin(hass, result["flow_id"], {})
-        assert result2["step_id"] == "choose_v2_auth"
-
-        # The published port is the one the CA was checked against, not 443.
-        assert leaf_host.await_args.args[2] == 10090
-
-        result3 = await hass.config_entries.flow.async_configure(
-            result2["flow_id"], {"next_step_id": "auth_passphrase"}
-        )
-        result4 = await hass.config_entries.flow.async_configure(
-            result3["flow_id"], {CONF_HOP_PASSPHRASE: MOCK_PASSPHRASE}
-        )
-        result5 = await hass.config_entries.flow.async_configure(
-            result4["flow_id"], {"entity_naming_pattern": "friendly_names"}
-        )
-
-    assert result5["type"] == FlowResultType.CREATE_ENTRY
-    assert result5["data"][CONF_HTTP_PORT] == 9090
-    assert result5["data"][CONF_HTTPS_PORT] == 10090
-
-
 @pytest.mark.asyncio
 async def test_zeroconf_https_port_txt_record_is_used_without_asking(
     hass: HomeAssistant,
 ) -> None:
-    """The same holds over mDNS, where the panel publishes the port in TXT."""
+    """An announcement naming its TLS port in TXT skips the prompt, and the CA is checked there."""
     discovery_info = ZeroconfServiceInfo(
         ip_address=ipaddress.IPv4Address("192.168.1.200"),
         ip_addresses=[ipaddress.IPv4Address("192.168.1.200")],
@@ -4750,80 +4287,15 @@ async def test_the_https_port_step_refuses_the_plaintext_port(
     assert refused["errors"] == {"base": "https_port_is_plaintext"}
 
 
-@pytest.mark.asyncio
-async def test_hassio_probes_a_pinned_entry_over_its_pin(hass: HomeAssistant) -> None:
-    """The identity read that decides a host move must not travel plaintext under a pin.
-
-    The probe reads the serial out of the status answer, and 3.4.1's warning
-    exemption means nothing in the log says it went unverified — so the probe
-    owes a pinned entry its own transport. On the add-on's newly published TLS
-    port, because a reallocated port is the very case this probe exists for.
-    """
-    _hassio_configured_entry(hass, **{CONF_PANEL_CA_PEM: FAKE_CA_PEM})
-    context = MagicMock(name="pinned-context")
-    probe = AsyncMock(side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"))
-
-    with (
-        patch(
-            "custom_components.span_panel.config_flow_validation.build_panel_ssl_context",
-            return_value=context,
-        ),
-        patch("custom_components.span_panel.config_flow.detect_api_version", probe),
-    ):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info({**MOCK_HASSIO_CONFIG, "https_port": 10090}),
-        )
-
-    call = next(c for c in probe.call_args_list if c.args[0] == "192.168.1.40")
-    assert call.kwargs["ssl_context"] is context
-    assert call.kwargs["port"] == 10090
-
-
-@pytest.mark.asyncio
-async def test_hassio_pinned_probe_takes_the_stored_tls_port_when_none_is_published(
-    hass: HomeAssistant,
-) -> None:
-    """No published TLS port means the entry's own is the only address for the pin."""
-    _hassio_configured_entry(hass, **{CONF_PANEL_CA_PEM: FAKE_CA_PEM, CONF_HTTPS_PORT: 8443})
-    context = MagicMock(name="pinned-context")
-    probe = AsyncMock(side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"))
-
-    with (
-        patch(
-            "custom_components.span_panel.config_flow_validation.build_panel_ssl_context",
-            return_value=context,
-        ),
-        patch("custom_components.span_panel.config_flow.detect_api_version", probe),
-    ):
-        await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
-        )
-
-    call = next(c for c in probe.call_args_list if c.args[0] == "192.168.1.40")
-    assert call.kwargs["ssl_context"] is context
-    assert call.kwargs["port"] == 8443
-
-
 # ---------- the hardware version is setup's to judge ----------
 
 FLOW_SOURCES = (
     config_entries.SOURCE_USER,
     config_entries.SOURCE_ZEROCONF,
-    config_entries.SOURCE_HASSIO,
 )
 
 HARDWARE_PANEL_SERIAL = "SPAN-V2-001"
 HARDWARE_ZEROCONF_HOST = "192.168.1.200"
-HARDWARE_HASSIO_CONFIG: dict[str, str | int] = {
-    "host": "192.168.1.50",
-    "port": 9090,
-    "https_port": 10090,
-    "serial": HARDWARE_PANEL_SERIAL,
-}
 
 ABSENT = "absent"
 """A status body from firmware before r202639, which publishes no `hardwareVersion`."""
@@ -4852,22 +4324,19 @@ async def _start_flow(hass: HomeAssistant, source: str, status: V2StatusInfo) ->
         if source == config_entries.SOURCE_USER:
             form = await flow.async_init(DOMAIN, context={"source": source})
             return await flow.async_configure(form["flow_id"], {CONF_HOST: MOCK_HOST})
-        if source == config_entries.SOURCE_ZEROCONF:
-            return await flow.async_init(
-                DOMAIN,
-                context={"source": source},
-                data=ZeroconfServiceInfo(
-                    ip_address=ipaddress.IPv4Address(HARDWARE_ZEROCONF_HOST),
-                    ip_addresses=[ipaddress.IPv4Address(HARDWARE_ZEROCONF_HOST)],
-                    hostname="span-panel.local.",
-                    name="SPAN Panel._ebus._tcp.local.",
-                    port=8883,
-                    properties={},
-                    type="_ebus._tcp.local.",
-                ),
-            )
+        assert source == config_entries.SOURCE_ZEROCONF, source
         return await flow.async_init(
-            DOMAIN, context={"source": source}, data=_hassio_service_info(HARDWARE_HASSIO_CONFIG)
+            DOMAIN,
+            context={"source": source},
+            data=ZeroconfServiceInfo(
+                ip_address=ipaddress.IPv4Address(HARDWARE_ZEROCONF_HOST),
+                ip_addresses=[ipaddress.IPv4Address(HARDWARE_ZEROCONF_HOST)],
+                hostname="span-panel.local.",
+                name="SPAN Panel._ebus._tcp.local.",
+                port=8883,
+                properties={},
+                type="_ebus._tcp.local.",
+            ),
         )
 
 
@@ -5011,22 +4480,11 @@ async def test_zeroconf_skips_a_flat_panel(hass: HomeAssistant, panel_schema: As
     assert result["reason"] == "panel_firmware_flat"
 
 
-async def test_hassio_skips_a_flat_panel(hass: HomeAssistant, panel_schema: AsyncMock) -> None:
-    """Aborted, and Home Assistant shows no card for an aborted discovery."""
-    panel_schema.return_value = FLAT_PANEL_SCHEMA
-
-    result = await _start_flow(hass, config_entries.SOURCE_HASSIO, FLAT_PANEL_STATUS)
-
-    assert result["type"] == FlowResultType.ABORT
-    assert result["reason"] == "panel_firmware_flat"
-
-
 @pytest.mark.parametrize(
     ("source", "next_step"),
     [
         (config_entries.SOURCE_USER, "choose_v2_auth"),
         (config_entries.SOURCE_ZEROCONF, "confirm_discovery"),
-        (config_entries.SOURCE_HASSIO, "confirm_discovery"),
     ],
 )
 async def test_an_unread_schema_does_not_block_the_flow(
@@ -5062,11 +4520,6 @@ async def test_an_unread_schema_does_not_block_a_reconfigure(
     [
         (config_entries.SOURCE_USER, MOCK_HOST, 80),
         (config_entries.SOURCE_ZEROCONF, HARDWARE_ZEROCONF_HOST, 80),
-        (
-            config_entries.SOURCE_HASSIO,
-            HARDWARE_HASSIO_CONFIG["host"],
-            HARDWARE_HASSIO_CONFIG["port"],
-        ),
     ],
 )
 async def test_the_schema_is_read_from_the_panel_detection_reached(
@@ -5079,6 +4532,32 @@ async def test_the_schema_is_read_from_the_panel_detection_reached(
         await _start_flow(hass, source, VALIDATED_PANEL_STATUS)
 
     panel_schema.assert_awaited_once_with(host, port=port, httpx_client=client, ssl_context=None)
+
+
+async def test_zeroconf_reads_the_schema_on_the_http_port_the_announcement_published(
+    hass: HomeAssistant, panel_schema: AsyncMock
+) -> None:
+    """A panel announced off port 80 is judged on that port, where detection reached it."""
+    client = MagicMock(name="shared-client")
+
+    with (
+        patch(
+            "custom_components.span_panel.config_flow.async_get_http_client", return_value=client
+        ),
+        patch(
+            "custom_components.span_panel.config_flow.detect_api_version",
+            new=AsyncMock(return_value=_status(SERIAL_B)),
+        ),
+        patch("custom_components.span_panel.config_flow.is_ipv4_address", return_value=True),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_announcement(8082)
+        )
+
+    assert result["step_id"] == "confirm_discovery", result
+    panel_schema.assert_awaited_once_with(
+        SHARED_HOST, port=8082, httpx_client=client, ssl_context=None
+    )
 
 
 async def test_reconfigure_reads_the_schema_over_the_entrys_pin(
@@ -5109,31 +4588,32 @@ async def test_reconfigure_reads_the_schema_over_the_entrys_pin(
     }
 
 
-async def test_a_configured_flat_panel_still_takes_the_ports_its_add_on_publishes(
+async def test_a_configured_flat_panel_still_follows_the_port_it_announces(
     hass: HomeAssistant, panel_schema: AsyncMock
 ) -> None:
     """An entry that already has the panel is its own setup's to refuse, as on reauth.
 
-    So discovery still points it at the panel's new ports, without reading the
-    schema at all: an entry left on last run's ports could not reach its panel
-    even after the firmware update its Repair asks for.
+    So discovery still points it at the panel's new port, without reading the
+    schema at all: an entry left on the old port could not reach its panel even
+    after the firmware update its Repair asks for.
     """
-    existing = _hassio_configured_entry(hass)
+    existing = _entry_at_the_shared_host(hass, SERIAL_A, 8081)
     panel_schema.return_value = FLAT_PANEL_SCHEMA
 
-    with patch(
-        "custom_components.span_panel.config_flow.detect_api_version",
-        side_effect=_detection_by_host("192.168.1.50", "192.168.1.40"),
+    with (
+        patch(
+            "custom_components.span_panel.config_flow.detect_api_version",
+            new=AsyncMock(return_value=_status(SERIAL_A)),
+        ),
+        patch("custom_components.span_panel.config_flow.is_ipv4_address", return_value=True),
     ):
         result = await hass.config_entries.flow.async_init(
-            DOMAIN,
-            context={"source": config_entries.SOURCE_HASSIO},
-            data=_hassio_service_info(MOCK_HASSIO_CONFIG),
+            DOMAIN, context={"source": config_entries.SOURCE_ZEROCONF}, data=_announcement(8083)
         )
 
     assert result["type"] == FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert existing.data[CONF_HTTP_PORT] == 9090
+    assert existing.data[CONF_HTTP_PORT] == 8083
     panel_schema.assert_not_awaited()
 
 
