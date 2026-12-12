@@ -32,6 +32,7 @@ from span_panel_api.exceptions import (
     SpanPanelAPIError,
     SpanPanelAuthError,
     SpanPanelConnectionError,
+    SpanPanelFlatSchemaUnsupportedError,
     SpanPanelServerError,
     SpanPanelTimeoutError,
     SpanPanelTLSVerificationError,
@@ -1451,15 +1452,15 @@ async def test_an_unread_schema_never_refuses(hass: HomeAssistant, panel_schema:
     assert _flat_firmware_issue(hass) is None
 
 
-async def test_backstop_refuses_on_a_missing_flat_adapter(
+async def test_backstop_refuses_a_panel_the_library_refuses_as_flat(
     hass: HomeAssistant, panel_schema: AsyncMock
 ) -> None:
-    """With the schema-0 package gone, the library refusing to parse the panel says it is flat."""
+    """The library refusing a panel that publishes no version at connect says it is flat."""
     entry = _installed_entry()
     entry.add_to_hass(hass)
     panel_schema.side_effect = TimeoutError()
     panel = _panel_with_model("MAIN_32")
-    panel.client.connect.side_effect = SpanPanelAdapterMissingError(
+    panel.client.connect.side_effect = SpanPanelFlatSchemaUnsupportedError(
         needed="schema_0", reason="data-model-version absent (flat schema)", available=["schema_1"]
     )
 
@@ -1467,48 +1468,6 @@ async def test_backstop_refuses_on_a_missing_flat_adapter(
 
     _assert_refused_as_flat(hass, entry)
     panel.client.close.assert_awaited_once()
-
-
-async def test_backstop_refuses_on_an_incompatible_flat_adapter(
-    hass: HomeAssistant, panel_schema: AsyncMock
-) -> None:
-    """A leftover schema-0 package the library has outgrown is flat too: retried, not an error."""
-    entry = _installed_entry()
-    entry.add_to_hass(hass)
-    panel_schema.side_effect = TimeoutError()
-    panel = _panel_with_model("MAIN_32")
-    panel.client.connect.side_effect = SpanPanelAdapterIncompatibleError(
-        needed="schema_0",
-        reason="data-model-version absent (flat schema)",
-        defect="it was built against an older adapter contract.",
-    )
-
-    assert await _boot(hass, entry, panel) is False
-
-    _assert_refused_as_flat(hass, entry)
-    panel.client.close.assert_awaited_once()
-
-
-async def test_backstop_refuses_a_leftover_flat_adapter(
-    hass: HomeAssistant, panel_schema: AsyncMock
-) -> None:
-    """A schema-0 package an older install left behind parses the panel, which is refused anyway.
-
-    Setup closes the client itself, since no coordinator exists yet to do it, and
-    refuses before the first refresh, so nothing reads what that adapter made.
-    """
-    entry = _installed_entry()
-    entry.add_to_hass(hass)
-    panel_schema.side_effect = TimeoutError()
-    panel = _panel_with_model("MAIN_32")
-    panel.client.schema_major = "schema_0"
-
-    assert await _boot(hass, entry, panel) is False
-
-    _assert_refused_as_flat(hass, entry)
-    panel.client.close.assert_awaited_once()
-    panel.coordinator.async_config_entry_first_refresh.assert_not_awaited()
-    panel.forward.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

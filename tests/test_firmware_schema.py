@@ -1,4 +1,4 @@
-"""Read whether a panel publishes the flat eBus schema, and name the errors that mean it does.
+"""Read whether a panel publishes the flat eBus schema.
 
 Flat is a schema without a `data_model_version`. The read is fail-open: a schema
 that cannot be read answers "unread", which is never flat, so a panel is never
@@ -13,20 +13,9 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 from span_panel_api import V2HomieSchema
-from span_panel_api.dispatch import select_adapter_key
-from span_panel_api.exceptions import (
-    SpanPanelAdapterIncompatibleError,
-    SpanPanelAdapterMissingError,
-    SpanPanelConnectionError,
-    SpanPanelError,
-)
+from span_panel_api.exceptions import SpanPanelError
 
-from custom_components.span_panel.firmware_schema import (
-    FLAT_ADAPTER_KEY,
-    async_read_schema,
-    is_flat_adapter_error,
-    is_flat_schema,
-)
+from custom_components.span_panel.firmware_schema import async_read_schema, is_flat_schema
 
 _GET_HOMIE_SCHEMA = "custom_components.span_panel.firmware_schema.get_homie_schema"
 
@@ -52,11 +41,6 @@ def test_a_schema_with_one_is_not(data_model_version: str) -> None:
     empty version at connect rather than hand the panel to the flat parser.
     """
     assert is_flat_schema(_schema(data_model_version)) is False
-
-
-def test_the_flat_key_is_the_one_the_library_dispatches_absence_to() -> None:
-    adapter_key, _reason = select_adapter_key(None)
-    assert adapter_key == FLAT_ADAPTER_KEY
 
 
 async def test_read_classifies_flat_and_parent_child() -> None:
@@ -106,17 +90,3 @@ async def test_read_is_unread_on_failure(failure: Exception) -> None:
             await async_read_schema("192.0.2.10", port=80, httpx_client=None, ssl_context=None)
             == "unread"
         )
-
-
-@pytest.mark.parametrize(
-    ("err", "flat"),
-    [
-        (SpanPanelAdapterMissingError(needed="schema_0", reason="r", available=[]), True),
-        (SpanPanelAdapterIncompatibleError(needed="schema_0", reason="r", defect="d"), True),
-        (SpanPanelAdapterMissingError(needed="schema_1", reason="r", available=[]), False),
-        (SpanPanelAdapterIncompatibleError(needed="schema_1", reason="r", defect="d"), False),
-        (SpanPanelConnectionError("x"), False),
-    ],
-)
-def test_only_flat_adapter_errors_mean_flat(err: Exception, flat: bool) -> None:
-    assert is_flat_adapter_error(err) is flat
