@@ -11,7 +11,7 @@ from .coordinator import SpanPanelCoordinator
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
 from .sensor_base import SpanSensorBase
 from .sensor_definitions import SpanEvseSensorEntityDescription
-from .util import EMPTY_EVSE, evse_device_info
+from .util import EMPTY_EVSE, evse_device_info, resolve_sub_device_info
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -42,12 +42,16 @@ class SpanEvseSensor(SpanSensorBase[SpanEvseSensorEntityDescription, SpanEvseSna
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
-        self._attr_device_info = evse_device_info(
-            panel_identifier,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            evse_device_info(
+                panel_identifier,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
 
     def _generate_unique_id(

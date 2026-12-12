@@ -34,7 +34,7 @@ from .entity import SpanPanelEntity
 from .field_paths import FieldPathDeclarationMixin
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
 from .runtime import SpanPanelConfigEntry
-from .util import EMPTY_EVSE, evse_device_info, evse_display_name
+from .util import EMPTY_EVSE, evse_device_info, evse_display_name, resolve_sub_device_info
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -99,12 +99,16 @@ class SpanEvseLock(SpanPanelEntity, LockEntity):
         # Named in the log line of each command; `_evse_id` is the wire's node id.
         self._charger_name = evse_display_name(evse, panel_name, display_suffix)
 
-        self._attr_device_info = evse_device_info(
-            snapshot.serial_number,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            evse_device_info(
+                snapshot.serial_number,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
         self._attr_unique_id = build_evse_unique_id_for_entry(
             data_coordinator,

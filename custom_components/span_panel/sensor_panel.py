@@ -38,7 +38,7 @@ from .sensor_definitions import (
     SpanPVMetadataSensorEntityDescription,
     SpanShedForecastSensorEntityDescription,
 )
-from .util import EMPTY_PV
+from .util import EMPTY_PV, resolve_sub_device_info
 
 if TYPE_CHECKING:
     from .bess_binding import BessBinding, OwnBatteryCard
@@ -824,7 +824,9 @@ class SpanBessUnitSensor(
         # Before the base initializer, which builds the unique id from it.
         self._card = card
         super().__init__(data_coordinator, description, snapshot)
-        self._attr_device_info = card.device_info
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass, data_coordinator.config_entry.entry_id, card.sub_device_info
+        )
         # A typed handle: `SensorEntity` annotates `entity_description` as the
         # base description, as `SpanShedForecastSensor` explains.
         self._metadata = description

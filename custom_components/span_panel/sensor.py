@@ -89,6 +89,7 @@ from .util import (
     mid_device_info,
     pv_device_info,
     pv_inverter_device_info,
+    resolve_sub_device_info,
 )
 
 # Export the sensor classes for backward compatibility with tests
@@ -268,14 +269,17 @@ def _build_evse_device_info_map(
     mapping: dict[str, DeviceInfo] = {}
     for evse in snapshot.evse.values():
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
-        info = evse_device_info(
-            panel_identifier,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+        mapping[evse.feed_circuit_id] = resolve_sub_device_info(
+            coordinator.hass,
+            coordinator.config_entry.entry_id,
+            evse_device_info(
+                panel_identifier,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
-        mapping[evse.feed_circuit_id] = info
 
     return mapping
 
@@ -328,11 +332,15 @@ def _build_bess_device_info(
         or "Span Panel"
     )
 
-    return bess_device_info(
-        snapshot.serial_number,
-        coordinator.config_entry.runtime_data.bess_binding.source(snapshot),
-        panel_name,
-        panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+    return resolve_sub_device_info(
+        coordinator.hass,
+        coordinator.config_entry.entry_id,
+        bess_device_info(
+            snapshot.serial_number,
+            coordinator.config_entry.runtime_data.bess_binding.source(snapshot),
+            panel_name,
+            panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+        ),
     )
 
 
@@ -347,11 +355,15 @@ def _build_mid_device_info(
     mid = snapshot.mid
     if mid is None:
         raise ValueError("cannot build MID device info for a snapshot with no MID")
-    return mid_device_info(
-        snapshot.serial_number,
-        mid,
-        panel_name,
-        panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+    return resolve_sub_device_info(
+        coordinator.hass,
+        coordinator.config_entry.entry_id,
+        mid_device_info(
+            snapshot.serial_number,
+            mid,
+            panel_name,
+            panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+        ),
     )
 
 
@@ -529,11 +541,15 @@ def _build_pv_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
     """DeviceInfo for the Solar card, describing what its PV entities read; see `pv_binding`."""
-    return pv_device_info(
-        snapshot.serial_number,
-        coordinator.config_entry.runtime_data.pv_binding.source(snapshot),
-        _panel_name(coordinator),
-        panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+    return resolve_sub_device_info(
+        coordinator.hass,
+        coordinator.config_entry.entry_id,
+        pv_device_info(
+            snapshot.serial_number,
+            coordinator.config_entry.runtime_data.pv_binding.source(snapshot),
+            _panel_name(coordinator),
+            panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+        ),
     )
 
 
@@ -548,13 +564,17 @@ def create_pv_inverter_sensors(
     for key, inverter in snapshot.pv_inverters.items():
         if not identity.has_own_card(key):
             continue
-        info = pv_inverter_device_info(
-            snapshot.serial_number,
-            key,
-            inverter,
-            _panel_name(coordinator),
-            suffixes[key],
-            panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+        info = resolve_sub_device_info(
+            coordinator.hass,
+            coordinator.config_entry.entry_id,
+            pv_inverter_device_info(
+                snapshot.serial_number,
+                key,
+                inverter,
+                _panel_name(coordinator),
+                suffixes[key],
+                panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
         entities.extend(
             SpanPVInverterSensor(coordinator, description, snapshot, key, info)

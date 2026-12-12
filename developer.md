@@ -513,6 +513,57 @@ raising rather than publishing, and each control reports that refusal as a trans
 in which the `$settable` re-toggle on the runtime re-commissioning path is skipped until the service restarts, which is why the library refuses when _either_
 the declaration or the `relay-controllable` value says no. A stale flag therefore costs a reload rather than a wrong control.
 
+## A sub-device's identity follows the snapshot, without a reload
+
+A sub-device card's manufacturer, model, serial number and versions reach the device registry when a platform adds its entities, from the `DeviceInfo` the
+builders in `util` make out of setup's snapshot. A value published after that snapshot used to stay off the card until a reload read it: a MID's `info/model`
+and `info/serial-number` can land a few messages after the library's readiness gate opens, and the card showed "Unknown" and "Microgrid Interconnect Device"
+until then. `sub_device_identity.async_follow_sub_device_identity` runs on every snapshot, from the coordinator's post-update tasks, and writes those rows with
+`async_update_device`.
+
+What it writes, and what setup writes, is decided in one place, `card_identity`, so a restart and the next snapshot never disagree about a card. For a card the
+entry already has:
+
+- **While the unit is the same, an unpublished value is unknown.** A row the snapshot carries as None or as an empty string leaves the stored value standing,
+  fallback or published: it is never cleared and never replaced by a fallback. A value the panel stops publishing is therefore not cleared at a reload either.
+- **A changed serial is another unit.** Where the card shows a serial, the panel publishes one, the registry stores one, and they differ, the card takes the new
+  unit's identity whole: what it publishes is written and what it does not is cleared, so a battery replaced under the same device id never keeps the old unit's
+  firmware or model. A serial published for a card that stores none is a late value, not a change of unit, and with no serial published the card is kept.
+  Serials are stripped of surrounding whitespace before they are compared or written, as `bess_binding` strips them to key a battery, so a serial republished
+  with a stray space is the same unit.
+- **Only the identity rows the card shows**, as the readers in `card_identity` state them (no serial on the Solar and inverter cards, a hardware revision on the
+  MID's alone). The builders in `util` and the follower both read a card through them, and `test_each_card_follows_exactly_the_values_its_builder_shows` checks
+  on a fully published capture that each builder hands its reader the right snapshot. Never the identifiers or `name_by_user`.
+
+The follower, besides, writes only to a device the entry already has, looked up within the entry by the identifier the card's builder registers; it never
+creates or removes a device, never writes a fallback, never writes a name, and calls the registry only for a row that would change.
+
+Setup gets the rule through the registry's own semantics. Core writes every set `DeviceInfo` field to a device it already has, and a `None` is a value it
+writes, clearing what the device stores; only an unset (UNDEFINED) field leaves it alone. So each builder in `util` returns a `SubDeviceInfo` rather than a
+`DeviceInfo`, and `util.resolve_sub_device_info` makes it one against the device the entry stores for it, if any: a new card gets what the panel publishes and a
+fallback manufacturer and model where it publishes neither; a stored one gets `card_identity`'s rows, UNDEFINED wherever the stored value stands. Every caller
+has to go through it, because a `SubDeviceInfo` is not a `DeviceInfo`. The fallbacks are written only when a card is created, and the first snapshot that
+carries the real values replaces them.
+
+A charger's device name is built from its model (`util.evse_display_name`), with "EV Charger" for a model not yet published. That name is the integration's
+default for the device, not the registry `name` of an entity or the user's `name_by_user`, and it is written only when the charger's card is created or when its
+model is published. A card that exists keeps the name it stores through a setup that reads no model, so a model replayed late does not rename the charger
+between reloads; nothing here sets an `entity_id`, and an entity id composed from the device name is fixed when the entity is created.
+
+A charger is found by the key its card was registered under, its serial or, while it has published none, its device id. A charger whose serial arrives after
+setup is keyed anew in the running session and its card is not found until the next setup: the snapshot carries no device id for a charger to follow it by, as
+`battery_for` follows a battery. Nothing is written to any card meanwhile.
+
+**A battery replaced under a new device id is not followed, by choice.** The battery card reads the battery recorded at the first setup that saw one, by its key
+and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches
+neither, so the record is kept as a departed battery's: the battery card's readings of the battery itself (level, state of energy, vendor, model, serial,
+firmware, connected) read unknown or unavailable at every setup from then on, while a value the panel measures itself, the battery's power, keeps reading. Its
+identity rows keep the departed unit's, since a card that reads no battery publishes nothing to change them. The new unit is another battery to the binding, so
+it gets a card of its own, "Battery (suffix)", with its own entity ids. Deleting the old battery card does not rebind it: the next setup builds the card again
+from the record, reading nothing. The record is dropped only with the entry (`async_forget_bess_binding`), so the battery card reads the new unit only after the
+panel's entry is removed and added again, which drops the entry's other stored settings too. Whether a real BESS replacement keeps its device id has not been
+observed; where it does, the replacement is followed in place, and the changed-serial rule above gives the card the new unit's identity.
+
 ## Adopting a device this integration models nothing for
 
 The section above is about properties on devices we already read. This one is about a device type nobody modeled at all — a vendor's generator, heat pump or

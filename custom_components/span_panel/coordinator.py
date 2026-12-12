@@ -40,6 +40,7 @@ from .package_rating_manager import PackageRatingManager
 from .schema_repairs import async_sync_schema_issues
 from .schema_validation import SchemaFindings, evaluate_field_metadata
 from .sensor_definitions import sensor_descriptions_by_field_path
+from .sub_device_identity import async_follow_sub_device_identity
 
 
 class EnergyOffsetSource(Protocol):
@@ -829,6 +830,12 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         if self._reload_requested:
             self._reload_requested = False
             self._async_schedule_reload()
+
+        # A sub-device's identity published after setup's snapshot reaches its
+        # card now rather than at the next reload; see `sub_device_identity`.
+        # After the reload is scheduled, so nothing here can keep a snapshot
+        # from getting the reload it asked for.
+        async_follow_sub_device_identity(self.hass, self.config_entry, snapshot)
 
     def _reconcile_package_ratings(self, snapshot: SpanPanelSnapshot) -> None:
         """Judge the stored package ratings against a snapshot, before anything reads it.

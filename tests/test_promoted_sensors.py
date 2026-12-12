@@ -40,6 +40,7 @@ from custom_components.span_panel.sensor_definitions import (
 )
 from custom_components.span_panel.util import bess_device_info
 from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.typing import UNDEFINED
 
 from .adapter_fixtures import add_grid_forming_inverter, schema_one_snapshot, schema_one_tree
 from .factories import (
@@ -241,7 +242,7 @@ class TestBessDeviceInfo:
         )
         info = bess_device_info(
             "sp3-242424-001", battery, "My Panel", panel_device_id="panel-device-id"
-        )
+        ).device_info(None)
         assert info.identifiers == {(DOMAIN, "sp3-242424-001_bess")}
         assert info.name == "My Panel Battery"
         assert info.manufacturer == "Tesla"
@@ -251,12 +252,13 @@ class TestBessDeviceInfo:
         assert info.via_device_id == "panel-device-id"
 
     def test_bess_device_info_defaults_when_none(self):
+        """A new card falls back for manufacturer and model, and leaves every other unpublished row unset."""
         battery = SpanBatterySnapshotFactory.create()
-        info = bess_device_info("serial", battery, "Panel", panel_device_id="pd")
+        info = bess_device_info("serial", battery, "Panel", panel_device_id="pd").device_info(None)
         assert info.manufacturer == "Unknown"
         assert info.model == "Battery Storage"
-        assert info.serial_number is None
-        assert info.sw_version is None
+        assert info.serial_number is UNDEFINED
+        assert info.sw_version is UNDEFINED
 
 
 class TestBessMetadataSensorDefinitions:

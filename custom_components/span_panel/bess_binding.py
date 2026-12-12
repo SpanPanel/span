@@ -71,12 +71,11 @@ from .sensor_definitions import (
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
 )
-from .util import EMPTY_BATTERY, bess_device_identifier, bess_unit_device_info
+from .util import EMPTY_BATTERY, SubDeviceInfo, bess_device_identifier, bess_unit_device_info
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.device_registry import DeviceInfo
     from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
 
 _LOGGER = logging.getLogger(__name__)
@@ -197,7 +196,8 @@ class OwnBatteryCard:
     battery: SpanBatterySnapshot
     """The battery at this setup: what decides which of its entities are created."""
 
-    device_info: DeviceInfo
+    sub_device_info: SubDeviceInfo
+    """The card as this setup's snapshot describes it; each entity resolves it with `resolve_sub_device_info`."""
 
     def read(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Return what the card's entities read: this battery, followed by its device id where its key moved.

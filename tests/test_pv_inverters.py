@@ -358,7 +358,7 @@ def test_only_a_suffix_equal_to_the_label_is_dropped(
 
     info = pv_inverter_device_info(
         "serial", SOLAR_CIRCUIT, pv, PANEL_NAME, display_suffix, panel_device_id="panel-device"
-    )
+    ).device_info(None)
 
     assert info.name == expected
 
