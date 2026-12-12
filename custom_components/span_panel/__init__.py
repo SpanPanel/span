@@ -56,6 +56,7 @@ from .ca_repairs import (
     async_raise_ca_unusable,
     async_raise_rest_tls_untrusted,
 )
+from .charger_cards import async_forget_charger_cards, async_resolve_charger_cards
 from .circuit_device_conversion import async_convert_circuit_entities
 from .circuit_object_ids import async_keep_circuit_id_bases_current
 from .config_flow_validation import (
@@ -97,6 +98,7 @@ from .current_monitor import (
 from .device_id_rekey import (
     async_migrate_device_ids,
     battery_card_rekeyer,
+    charger_card_rekeyer,
     entry_holds_old_ids,
 )
 from .entry_issues import async_clear_unlinked_issues, entry_removed
@@ -967,6 +969,12 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         bess_binding = await async_resolve_bess_binding(
             hass, entry, snapshot, battery_card_rekeyer(hass, entry, serial_number)
         )
+        # And each charger's card whose key moved between the charger's device id
+        # and its serial, re-keyed for the same reasons and at the same point.
+        # See `charger_cards`.
+        await async_resolve_charger_cards(
+            hass, entry, snapshot, charger_card_rekeyer(hass, entry, serial_number)
+        )
 
         # Populated here rather than earlier because the panel's registry id is
         # part of it, and that only exists once the device is registered. Nothing
@@ -1178,6 +1186,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
     await async_forget_curation(hass, entry)
     await async_forget_pv_binding(hass, entry)
     await async_forget_bess_binding(hass, entry)
+    await async_forget_charger_cards(hass, entry)
     await async_forget_package_ratings(hass, entry)
     await async_forget_monitoring(hass, entry)
     await async_forget_graph_horizons(hass, entry)

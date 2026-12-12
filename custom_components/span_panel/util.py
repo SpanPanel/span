@@ -483,6 +483,38 @@ never published, which is what the builder below already handles.
 """
 
 
+def charger_for(snapshot: SpanPanelSnapshot, key: str, device_id: str | None) -> SpanEvseSnapshot:
+    """Return the charger a card built under `key` reads now, found by its wire device id where its key moved.
+
+    A charger is keyed by its serial where it publishes one and by its device
+    id otherwise (the library's harmonised key), so the key moves when a serial
+    arrives after the card was built, is withheld from a snapshot after it was
+    published, or changes because another unit was put in under the same
+    device id. Then, as `bess_binding.battery_for` finds a battery:
+
+    1. The charger the key still names, while it does: a serial outlives a
+       change of device id, so a panel that renumbers its chargers leaves the
+       card on its charger.
+    2. Else the charger under `device_id`: a serial that arrived or was
+       withheld, or a replacement under the same device id. The card follows
+       it; `charger_cards` re-keys the card at the next setup, and the
+       changed-serial rule (`card_identity`) gives it a replacement's identity.
+    3. Else none: the charger left.
+
+    `device_id` is None where the card was built from a snapshot that carried
+    none, and then only the key finds the charger.
+    """
+    keyed = snapshot.evse.get(key)
+    if keyed is not None:
+        return keyed
+    if device_id is None:
+        return EMPTY_EVSE
+    at_device = next(
+        (charger for charger in snapshot.evse.values() if charger.device_id == device_id), None
+    )
+    return at_device if at_device is not None else EMPTY_EVSE
+
+
 def evse_display_name(
     evse: SpanEvseSnapshot,
     panel_name: str,

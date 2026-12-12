@@ -25,12 +25,12 @@ publish. Beyond that rule:
 - **Only when it differs** from what the registry stores, so an unchanged
   snapshot writes nothing and fires no registry event.
 
-A charger is found by the key its card was registered under, which the library
-makes its serial, or its device id while it has published no serial. A charger
-whose serial arrives after setup is therefore keyed anew in the running
-session, and its card is not found until the next setup; nothing is written to
-it, or to any other card, meanwhile. The snapshot carries no device id for a
-charger to follow it by, as `battery_for` follows a battery.
+A charger's card is registered under the charger's key at setup, which the
+library makes its serial, or its device id while it has published none. A key
+that moves in the running session, as a serial arriving after setup moves it,
+leaves the card reading its charger by device id (`util.charger_for`), so the
+card keeps following it; the next setup re-keys the card to the new key
+(`charger_cards`).
 """
 
 from __future__ import annotations
@@ -57,6 +57,7 @@ from .runtime import SpanPanelConfigEntry, SpanPanelRuntimeData, loaded_runtime_
 from .util import (
     bess_device_identifier,
     bess_unit_device_identifier,
+    charger_for,
     evse_device_identifier,
     mid_device_identifier,
     pv_device_identifier,
@@ -74,10 +75,11 @@ def _cards(
     Each card reads what its entities read: the battery card and the Solar
     card their binding's source, each battery's own card its battery by the
     key and device id it was built for at this setup (`battery_for`, as
-    `OwnBatteryCard.read`), the MID, each charger and each inverter with a
-    card of its own as the snapshot carries them. A card setup did not build
-    has no device, so the lookup that follows passes it by; so does a charger
-    keyed anew by a late serial (see the module docstring).
+    `OwnBatteryCard.read`), each charger its charger by the key and device id
+    it was built for at this setup (`charger_for`, as its entities read it),
+    the MID and each inverter with a card of its own as the snapshot carries
+    them. A card setup did not build has no device, so the lookup that
+    follows passes it by.
     """
     serial = snapshot.serial_number
     yield (
@@ -92,8 +94,11 @@ def _cards(
             )
     if snapshot.mid is not None:
         yield (DOMAIN, mid_device_identifier(serial)), mid_identity(snapshot.mid)
-    for evse in snapshot.evse.values():
-        yield (DOMAIN, evse_device_identifier(serial, evse.node_id)), evse_identity(evse)
+    for key, charger in runtime.setup_snapshot.evse.items():
+        yield (
+            (DOMAIN, evse_device_identifier(serial, key)),
+            evse_identity(charger_for(snapshot, key, charger.device_id)),
+        )
     yield (DOMAIN, pv_device_identifier(serial)), pv_identity(runtime.pv_binding.source(snapshot))
     for key, inverter in snapshot.pv_inverters.items():
         if runtime.pv_binding.has_own_card(key):

@@ -25,6 +25,9 @@ from .bess_binding import OwnBatteryCard, own_battery_cards
 from .const import (
     BESS_CONNECTED_KEY,
     CONF_DEVICE_NAME,
+    EVSE_CHARGING_KEY,
+    EVSE_EV_CONNECTED_KEY,
+    EVSE_PANEL_LINK_KEY,
     PANEL_STATUS,
     PV_PANEL_LINK_KEY,
     SYSTEM_DOOR_STATE,
@@ -54,6 +57,7 @@ from .util import (
     EMPTY_EVSE,
     EMPTY_PV,
     bess_device_info,
+    charger_for,
     evse_device_info,
     pv_device_info,
     pv_inverter_device_info,
@@ -518,14 +522,14 @@ EVSE_BINARY_SENSORS: tuple[
     SpanEvseBinarySensorEntityDescription,
 ] = (
     SpanEvseBinarySensorEntityDescription(
-        key="evse_charging",
+        key=EVSE_CHARGING_KEY,
         field_path="evse.status",
         translation_key="evse_charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         value_fn=lambda e: (e.status or "") == "CHARGING",
     ),
     SpanEvseBinarySensorEntityDescription(
-        key="evse_ev_connected",
+        key=EVSE_EV_CONNECTED_KEY,
         field_path="evse.status",
         translation_key="evse_ev_connected",
         device_class=BinarySensorDeviceClass.PLUG,
@@ -534,7 +538,7 @@ EVSE_BINARY_SENSORS: tuple[
 )
 
 EVSE_PANEL_LINK_SENSOR = SpanEvseBinarySensorEntityDescription(
-    key="evse_panel_link",
+    key=EVSE_PANEL_LINK_KEY,
     field_path="evse.connected",
     translation_key="evse_panel_link",
     device_class=BinarySensorDeviceClass.CONNECTIVITY,
@@ -591,6 +595,9 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
         panel_identifier = snapshot.serial_number
 
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
+        # Finds the charger again under its other key, should its serial arrive
+        # or vanish in this session (`charger_for`).
+        self._evse_device_id = evse.device_id
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
         self._attr_device_info = resolve_sub_device_info(
@@ -619,7 +626,7 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
             super()._handle_coordinator_update()
             return
 
-        evse = self.coordinator.data.evse.get(self._evse_id, EMPTY_EVSE)
+        evse = charger_for(self.coordinator.data, self._evse_id, self._evse_device_id)
         self._attr_is_on = self._value_fn(evse)
         super()._handle_coordinator_update()
 

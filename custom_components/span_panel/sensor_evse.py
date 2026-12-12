@@ -11,7 +11,7 @@ from .coordinator import SpanPanelCoordinator
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
 from .sensor_base import SpanSensorBase
 from .sensor_definitions import SpanEvseSensorEntityDescription
-from .util import EMPTY_EVSE, evse_device_info, resolve_sub_device_info
+from .util import EMPTY_EVSE, charger_for, evse_device_info, resolve_sub_device_info
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -28,6 +28,10 @@ class SpanEvseSensor(SpanSensorBase[SpanEvseSensorEntityDescription, SpanEvseSna
     ) -> None:
         """Initialize the EVSE sensor."""
         self._evse_id = evse_id
+        # Finds the charger again under its other key, should its serial arrive
+        # or vanish in this session (`charger_for`). Before the base class reads
+        # the data source.
+        self._evse_device_id = snapshot.evse.get(evse_id, EMPTY_EVSE).device_id
         super().__init__(data_coordinator, description, snapshot)
 
         # Override device_info to point to EVSE sub-device instead of panel
@@ -68,4 +72,4 @@ class SpanEvseSensor(SpanSensorBase[SpanEvseSensorEntityDescription, SpanEvseSna
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanEvseSnapshot:
         """Get the EVSE snapshot for this sensor's charger."""
-        return snapshot.evse.get(self._evse_id, EMPTY_EVSE)
+        return charger_for(snapshot, self._evse_id, self._evse_device_id)

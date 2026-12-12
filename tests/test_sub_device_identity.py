@@ -714,8 +714,8 @@ def _sub_device_identifiers(snapshot: SpanPanelSnapshot) -> dict[str, tuple[str,
 
 
 #: The identity each card's device withholds in the late tree. A battery's or a
-#: charger's serial is its key, so withholding it would move the card rather
-#: than leave its identity unpublished. A charger's model also names its card
+#: charger's serial is its key, so withholding it would re-key the card
+#: (`bess_binding`, `charger_cards`) rather than leave its identity unpublished. A charger's model also names its card
 #: (`util.evse_display_name`), so withholding it checks that name too.
 _LATE_AT_RESTART: dict[str, tuple[str, ...]] = {
     BESS_DEVICE: ("info/vendor-name", "info/model", "info/firmware-version"),

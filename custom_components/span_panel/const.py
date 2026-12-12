@@ -91,6 +91,20 @@ BESS_CONNECTED_KEY = "bess_connected"
 Here for the reason `PV_PANEL_LINK_KEY` is: `bess_binding` builds the own
 cards' unique ids from it for the device-id migration.
 """
+# The charger's card's entity keys below are here for the reason
+# `PV_PANEL_LINK_KEY` is: `charger_cards` builds every unique id a charger's
+# card carries from them, with the sensors' own keys, to re-key the card when
+# the charger's key moves, and must not import a platform module to learn them.
+EVSE_CHARGING_KEY: Final = "evse_charging"
+"""A charger's charging sensor's key."""
+EVSE_EV_CONNECTED_KEY: Final = "evse_ev_connected"
+"""A charger's vehicle-plugged-in sensor's key."""
+EVSE_PANEL_LINK_KEY: Final = "evse_panel_link"
+"""A charger's link sensor's key."""
+EVSE_LOCK_KEY: Final = "lock"
+"""A charger's connector lock's key."""
+EVSE_CHARGE_CURRENT_LIMIT_KEY: Final = "evse_charge_current_limit"
+"""A charger's charge-current limit's key."""
 
 USE_DEVICE_PREFIX = "use_device_prefix"
 USE_CIRCUIT_NUMBERS = "use_circuit_numbers"

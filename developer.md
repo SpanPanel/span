@@ -550,9 +550,24 @@ default for the device, not the registry `name` of an entity or the user's `name
 model is published. A card that exists keeps the name it stores through a setup that reads no model, so a model replayed late does not rename the charger
 between reloads; nothing here sets an `entity_id`, and an entity id composed from the device name is fixed when the entity is created.
 
-A charger is found by the key its card was registered under, its serial or, while it has published none, its device id. A charger whose serial arrives after
-setup is keyed anew in the running session and its card is not found until the next setup: the snapshot carries no device id for a charger to follow it by, as
-`battery_for` follows a battery. Nothing is written to any card meanwhile.
+**A charger keeps one card when its key moves.** The library keys a charger by its serial where it publishes one and by its device id otherwise, and the
+charger's card and every entity on it carry that key, so the key moves when a serial arrives after a setup read the charger without one, and moves back when a
+setup reads it before the serial is replayed. Each move used to build a second card, with entity ids ending in `_2`, beside the first. Now the card follows the
+charger as a battery's own card follows its battery:
+
+- **In the running session**, every charger entity and the identity follower read the charger by the key the card was built under, else by its device id
+  (`SpanEvseSnapshot.device_id`, `util.charger_for`), as `battery_for` finds a battery. The connector lock and the charge-current limit address the charger's
+  key as it is now, which the client resolves.
+- **At the next setup**, `charger_cards` finds each charger recorded by its device id and, where its key moved, `device_id_rekey.async_rekey_charger_cards`
+  re-keys the card in place before the platforms build it: the device identifier, every unique id in `charger_cards.charger_card_unique_ids`, the charger's
+  extension rows, and the curation, announced-entity and overflow-notice records. The registry ids, entity ids, history and settings stay. A target already
+  held, such as the second card an earlier release built, moves nothing and logs a warning naming it; setup goes on.
+- **An install upgrading** has no record yet. A card the entry holds under the device id of a charger now keyed by its serial was built while the serial was
+  late, and is recorded so and moved. The other way round cannot be recognised without a record: a card built under a serial and read once without it still gets
+  a second card at that first setup, after which the record covers it.
+
+A charger replaced under the same device id is followed as a battery is: its key moves to the new serial, the card is re-keyed with its entity ids and history,
+and the changed-serial rule above writes the new unit's identity onto it. A charger under a new device id is another charger, with a card of its own.
 
 **A battery replaced under a new device id is not followed, by choice.** The battery card reads the battery recorded at the first setup that saw one, by its key
 and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches

@@ -345,6 +345,9 @@ CIRCUIT_KEYED_KINDS: Final = ("circuit", "pv", "battery")
 BATTERY_KINDS: Final = ("battery",)
 """The subject kind of a battery's own card, whose key moves with the battery's (`bess_binding.own_card_moves`)."""
 
+EVSE_KINDS: Final = ("evse",)
+"""The subject kind of a charger's card, whose key moves with the charger's (`charger_cards.charger_card_moves`)."""
+
 
 def rekeyed_scopes(
     mapping: Mapping[str, str], kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS
