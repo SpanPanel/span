@@ -24,11 +24,11 @@ dev = [
     "pyright==1.1.414",
     "ruff==0.17.6",
     "bandit[toml]==1.9.4",
-    "prek>=0.5.12",
+    "prek>=0.6.1",
     "python-direnv",
     "prettier",
     "radon==6.0.1",
-    "pylint==4.1.4",
+    "pylint==4.1.5",
     # Home Assistant's own test plugin, released in lockstep with Core: each
     # release pins exactly one `homeassistant`, of its own version. So it is
     # pinned exactly, and moves as a pair with the `homeassistant` pin in
