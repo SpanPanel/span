@@ -151,6 +151,11 @@ class Panel:
         await self.clients[-1].push(replay(tree))
         await self.hass.async_block_till_done()
 
+    async def report_connection(self, connected: bool) -> None:
+        """Report the running session's broker connection lost or back, as the library does on each edge."""
+        self.clients[-1].report_connection(connected)
+        await self.hass.async_block_till_done()
+
     async def unload(self) -> None:
         """Unload the entry, as Home Assistant stopping does."""
         assert await self.hass.config_entries.async_unload(self.entry.entry_id) is True
