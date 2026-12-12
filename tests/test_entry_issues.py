@@ -65,6 +65,11 @@ from custom_components.span_panel.hardware_repairs import (
     async_raise_unvalidated_hardware,
 )
 from custom_components.span_panel.leaf_repairs import async_raise_leaf_name_mismatch
+from custom_components.span_panel.power_flow_move import (
+    MovedPowerFlow,
+    PowerFlowsMoved,
+    async_raise_power_flows_notice,
+)
 from custom_components.span_panel.schema_repairs import async_sync_schema_issues
 from custom_components.span_panel.schema_validation import SchemaFindings, UnitMismatch
 
@@ -145,6 +150,7 @@ def test_every_kind_keeps_the_id_it_was_released_with() -> None:
         "REST_TLS_UNTRUSTED": "panel_rest_tls_untrusted_",
         "LEAF_NAME_MISMATCH": "panel_leaf_name_mismatch_",
         "CIRCUIT_DEVICES_CONVERTED": "circuit_devices_converted_",
+        "POWER_FLOWS_MOVED": "power_flows_moved_",
         "RETIRED_EBUS_UPGRADE": "panel_upgraded_to_ebus_v1_",
     }
     assert {family.name: family.value for family in EntryIssueFamily} == {
@@ -235,6 +241,14 @@ async def test_every_kind_raised_is_linked_to_its_entry(hass: HomeAssistant) -> 
             switch_entity_id="switch.kitchen_breaker",
             switch_unique_id="span_sp3-entry-linked_relay_1",
             area_name="Kitchen",
+        ),
+        lambda: async_raise_power_flows_notice(
+            hass,
+            entry,
+            PowerFlowsMoved(
+                (MovedPowerFlow(row.entity_id, "Old", "Old", None, None),),
+                {"battery_power": "Battery Power", "pv_power": "PV Power"},
+            ),
         ),
         lambda: async_sync_schema_issues(hass, entry, findings, affected),
     )

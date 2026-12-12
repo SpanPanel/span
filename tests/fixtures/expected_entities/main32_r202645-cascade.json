@@ -839,11 +839,11 @@
       "unit_of_measurement": "W"
     },
     "span_nt-6854-b816w_battery_power": {
-      "device": "nt-6854-b816w_bess",
+      "device": "nt-6854-b816w",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_battery_power",
+      "entity_id": "sensor.span_panel_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
@@ -1567,11 +1567,11 @@
       "unit_of_measurement": "W"
     },
     "span_nt-6854-b816w_pv_power": {
-      "device": "nt-6854-b816w_pv",
+      "device": "nt-6854-b816w",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_solar_pv_power",
+      "entity_id": "sensor.span_panel_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",

@@ -67,11 +67,11 @@
   },
   "entities": {
     "span_xg-1334-066e8_battery_power": {
-      "device": "xg-1334-066e8_bess",
+      "device": "xg-1334-066e8",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_battery_power",
+      "entity_id": "sensor.span_panel_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",

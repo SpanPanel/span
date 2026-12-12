@@ -218,6 +218,9 @@
       "battery_power": {
         "name": "Potencia de Batería"
       },
+      "battery_power_from_battery_card": {
+        "name": "Battery Potencia de Batería"
+      },
       "bess_firmware_version": {
         "name": "Versión de Firmware"
       },
@@ -386,6 +389,9 @@
       },
       "pv_power": {
         "name": "Potencia PV"
+      },
+      "pv_power_from_solar_card": {
+        "name": "Solar Potencia PV"
       },
       "pv_product": {
         "name": "Producto PV"
@@ -1063,6 +1069,10 @@
     "breaker_switch_in_area": {
       "title": "Un interruptor de disyuntor del SPAN Panel se ha unido a un área",
       "description": "{switch} es un nuevo interruptor de disyuntor en un circuito cuyo dispositivo está en {area}, por lo que el interruptor también está en {area}. Una acción sobre toda el área, como apagar todo en {area}, apaga ahora este disyuntor. Para mantenerlo fuera de esas acciones, asigne al interruptor un área propia distinta o quite el área del dispositivo de su circuito. Ignore este aviso una vez que lo haya leído."
+    },
+    "power_flows_moved": {
+      "title": "{battery_power} y {pv_power} del SPAN Panel se han movido al panel",
+      "description": "{battery_power} y {pv_power}, los flujos de potencia que {panel} mide por sí mismo, están ahora en el dispositivo del panel en lugar de en los dispositivos Battery y Solar. Sus identificadores de entidad y su historial no cambian, por lo que las automatizaciones, los scripts y los paneles que usan identificadores de entidad siguen funcionando.\n\n**Nombres mostrados que han cambiado:**\n\n{names}\n\n**Áreas que han cambiado**, porque una entidad sin área propia está en el área de su dispositivo:\n\n{areas}\n\n**Habilitadas de nuevo**, porque cada una estaba deshabilitada junto con su dispositivo Battery o Solar y ahora está en el dispositivo del panel. Puede volver a deshabilitarla en la configuración de la entidad:\n\n{enabled}\n\nLas plantillas, automatizaciones y tarjetas que encuentran estas entidades a través del dispositivo Battery o Solar, como `device_entities` o un desencadenante de dispositivo, necesitan ahora el dispositivo del panel. Consulte [{battery_power} y {pv_power} en el dispositivo del panel](https://github.com/SpanPanel/span/blob/main/power-flows-upgrade.md). Ignore este aviso una vez que lo haya leído."
     }
   }
 }

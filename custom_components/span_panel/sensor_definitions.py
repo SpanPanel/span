@@ -16,7 +16,7 @@ first registration only, so existing installs keep them.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, NamedTuple
 
 from homeassistant.components.sensor import (
@@ -1165,6 +1165,22 @@ PV_POWER_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntit
     value_fn=lambda s: _negated(s.power_flow_pv),
 )
 
+BATTERY_POWER_FROM_BATTERY_CARD_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    BATTERY_POWER_SENSOR, translation_key="battery_power_from_battery_card"
+)
+"""Battery Power labelled "Battery Battery Power", for a row that moved off the Battery card.
+
+The same sensor in every other respect, its key and so its unique id
+included. A row that had no area of its own when `power_flow_move` moved it
+showed the Battery card's name in front of its label, and on the panel's
+device the card's word keeps that name; see `power_flow_move`.
+"""
+
+PV_POWER_FROM_SOLAR_CARD_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    PV_POWER_SENSOR, translation_key="pv_power_from_solar_card"
+)
+"""PV Power labelled "Solar PV Power", for a row that moved off the Solar card; see `BATTERY_POWER_FROM_BATTERY_CARD_SENSOR`."""
+
 # Grid power flow sensor (conditionally created when power-flows data is available)
 GRID_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(
     key="gridPowerFlowW",
@@ -1512,7 +1528,9 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         BATTERY_SENSOR,
         BESS_UNIT_BATTERY_SENSOR,
         BATTERY_POWER_SENSOR,
+        BATTERY_POWER_FROM_BATTERY_CARD_SENSOR,
         PV_POWER_SENSOR,
+        PV_POWER_FROM_SOLAR_CARD_SENSOR,
         GRID_POWER_FLOW_SENSOR,
         SITE_POWER_SENSOR,
         L1_VOLTAGE_SENSOR,
@@ -1541,8 +1559,9 @@ def sensor_descriptions_by_field_path() -> dict[str, SensorEntityDescription]:
     entry here; including it keeps this map a plain index of what each sensor
     names rather than a second copy of the gate's rule.
 
-    Each field path has one reader today. Were a second added, only the first
-    would be kept, which is safe only while the two agree on
+    A field path can have more than one reader: Battery Power and PV Power each
+    have a standard description and a card-named one (`power_flow_move`). Only
+    the first is kept, which is safe only while the readers agree on
     `native_unit_of_measurement`, all this map is consulted for;
     `test_readers_of_the_same_field_path_agree_on_unit` pins that rather than
     leaving it to chance.

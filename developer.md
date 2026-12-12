@@ -571,29 +571,41 @@ and the changed-serial rule above writes the new unit's identity onto it. A char
 
 **A battery replaced under a new device id is not followed, by choice.** The battery card reads the battery recorded at the first setup that saw one, by its key
 and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches
-neither, so the record is kept as a departed battery's: the battery card's readings of the battery itself (level, state of energy, vendor, model, serial,
-firmware, connected) read unknown or unavailable, while a value the panel measures itself, the battery's power, keeps reading. Its identity rows keep the
-departed unit's, since a card that reads no battery publishes nothing to change them. The new unit is another battery to the binding, so it gets a card of its
-own, "Battery (suffix)", with its own entity ids, and the two are never linked. The old card also carries the panel's own battery power, so its owner cannot
-delete it while the panel publishes any battery (below). Whether a real BESS replacement keeps its device id has not been observed; where it does, the
+neither, so the record is kept as a departed battery's. In the session the battery leaves, the battery card's readings read unknown. The battery card is built
+only while the battery it reads is published (`battery_card_reads_a_battery`), so from the next setup its entities read unavailable and the card can be deleted
+(below); Battery Power is on the panel's device and keeps reading. The new unit is another battery to the binding, so it gets a card of its own, "Battery
+(suffix)", with its own entity ids, and the two are never linked. Whether a real BESS replacement keeps its device id has not been observed; where it does, the
 replacement is followed in place, and the changed-serial rule above gives the card the new unit's identity.
 
 ## Deleting a sub-device's card
 
 The owner deletes a card from its device page, which asks `async_remove_config_entry_device` first; `sub_device_removal` answers for every sub-device card, by
-two rules.
+one rule: a card is built while its unit is published, can be deleted once it is not, and is restored by Home Assistant when its unit returns. Battery Power and
+PV Power, the panel's own readings, are on the panel's device (`power_flow_move`), so no card carries a reading its unit does not publish.
 
 - **A card whose unit the panel still publishes is refused**, as a live circuit's device is: the next setup would build it again. The unit is what the card
   reads, judged against `coordinator.data`: a battery's or a charger's own unit found by the device id recorded for its card (so a key that moved in the session
-  still counts), an inverter, the MID, or an adopted device under either identifier spelling. The battery card and the Solar card carry the panel's own
-  `battery_power` and `pv_power` and are built at every setup that sees any battery or any solar, so each is refused while `has_bess` or `has_pv` holds.
+  still counts), an inverter, the MID, or an adopted device under either identifier spelling. The battery card's unit is its bound battery, or the batteries
+  together while it is unbound (`battery_card_reads_a_battery`); the Solar card's is its bound source, or the solar sources together
+  (`solar_card_reads_a_source`). The same test builds each card, so a card is refused while the next setup would build it, except in the pending window below.
 - **A card whose unit has gone is deleted, and stays deleted.** What would build it again is dropped first: a battery's own card and a charger's card are
   dropped from the record that re-keys them (`bess_binding.async_forget_own_card`, `charger_cards.async_forget_card`). The battery card, the Solar card, the
   MID, an inverter's card and an adopted device are built only from what the panel publishes, so nothing records them.
+- **The pending window.** A bound inverter's circuit can be published before its feeds record, which says the circuit feeds that inverter. Until the record
+  arrives the bound source is not published, so the Solar card is not built, its entities read unavailable, and it may be deleted. An inverter published under
+  its device id meanwhile is withheld: a card already registered under that key is refused, though a setup after its deletion would not build it while the
+  record is pending. The library's settle gate (`FEED_GRACE_S`) keeps the window out of a setup unless the panel itself publishes the record late, as while it
+  boots or updates. When the record arrives, the inverter's key moves from its device id to the circuit, the capability tokens change, and the coordinator
+  reloads the entry, which builds the Solar card again under its identifier and unique ids, so Home Assistant restores a deleted one with its device and entity
+  ids. The window persists only where the record never comes, which the wire cannot tell from an inverter replaced while its circuit stays a load.
 
 A unit that returns under the identifiers its deleted card had is built under the same identifier and unique ids, so Home Assistant restores the device and its
 entity ids from the registry's deleted entries. The curation and announced-entity records build no device and are kept, so a card that returns keeps its
-curation and is not announced again. A deletion while the entry is not loaded is allowed and records nothing, as before.
+curation and is not announced again.
+
+While the entry is not loaded, nothing can judge what the panel publishes. A card still holding Battery Power or PV Power is refused then, as at any time: no
+setup has moved them to the panel's device yet (`power_flow_move.power_flow_on_device`), as where the first setup after the upgrade failed, and they would go
+with it. Any other deletion while the entry is not loaded is allowed and records nothing, as before.
 
 ## Adopting a device this integration models nothing for
 

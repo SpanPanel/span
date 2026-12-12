@@ -1753,11 +1753,11 @@
       "unit_of_measurement": "W"
     },
     "span_nt-9622-d9wa6_battery_power": {
-      "device": "nt-9622-d9wa6_bess",
+      "device": "nt-9622-d9wa6",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_battery_power",
+      "entity_id": "sensor.span_panel_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
@@ -2901,11 +2901,11 @@
       "unit_of_measurement": null
     },
     "span_nt-9622-d9wa6_pv_power": {
-      "device": "nt-9622-d9wa6_pv",
+      "device": "nt-9622-d9wa6",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_solar_pv_power",
+      "entity_id": "sensor.span_panel_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",

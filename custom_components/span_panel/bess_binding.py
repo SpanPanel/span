@@ -2,11 +2,24 @@
 
 Every install with a battery has its entities on the panel's `{serial}_bess`
 card -- state of charge, the battery's metadata and telemetry, `bess_connected`
--- under panel-scoped unique ids. Before the library reported each battery,
-they read `snapshot.battery`, which was the first battery in tree order. The
-battery is recorded once, at the first setup that sees one, by its `batteries`
-key and its device id, and those entities read it from then on (`source`).
-Every other battery gets a card of its own (`has_own_card`, `own_battery_cards`).
+-- under panel-scoped unique ids. Battery Power, the panel's own reading of the
+battery flow, is not among them: it is on the panel's device
+(`power_flow_move`). Before the library reported each battery, they read
+`snapshot.battery`, which was the first battery in tree order. The battery is
+recorded once, at the first setup that sees one, by its `batteries` key and
+its device id, and those entities read it from then on (`source`). Every other
+battery gets a card of its own (`has_own_card`, `own_battery_cards`).
+
+**The card is its battery's.** It is built only while the battery it reads is
+published: the bound battery, or any battery while the record is unbound or
+undecided (`battery_card_reads_a_battery`). The same test refuses its deletion
+(`sub_device_removal`), so a card is refused while the next setup would build
+it. The two exceptions, a pending Solar record and a withheld inverter key, are
+the Solar card's and an inverter's, and end when the record arrives. A bound
+battery that is replaced leaves the card unbuilt, its entities unavailable, for
+its owner to delete. The record stays on the departed battery, so the new one
+gets a card of its own, and the departed one, should it return, gets its card
+back.
 
 Where the first setup sees several batteries at once, the registry decides. A
 battery card already registered is an install upgrading to this release: its
@@ -65,7 +78,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import BESS_CONNECTED_KEY, DOMAIN
-from .helpers import resolve_battery_display_suffixes
+from .helpers import has_bess, resolve_battery_display_suffixes
 from .id_builder import build_bess_unit_unique_id
 from .sensor_definitions import (
     BESS_METADATA_SENSORS,
@@ -472,6 +485,22 @@ def _stored(record: StoredBessBinding, own_cards: dict[str, str]) -> StoredBatte
     return StoredBatteries(
         battery_key=record["battery_key"], device_id=record["device_id"], own_cards=own_cards
     )
+
+
+def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapshot) -> bool:
+    """Whether the battery card's unit is published: what builds the card, and what refuses its deletion.
+
+    Bound, the unit is the bound battery, found as the card finds it
+    (`battery_for`). Unbound, or with nothing decided, it is the batteries
+    together, so any battery the panel declares (`has_bess`). The card carries
+    none of the panel's own readings, so a card whose unit is gone is not
+    built, as no battery's own card is, and can be deleted for good.
+    """
+    if binding.mode == "battery" and binding.bound_key is not None:
+        return (
+            battery_for(snapshot, binding.bound_key, binding.bound_device_id) is not EMPTY_BATTERY
+        )
+    return has_bess(snapshot)
 
 
 def own_card_battery(

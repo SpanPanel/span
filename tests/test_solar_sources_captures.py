@@ -1,12 +1,13 @@
-"""Every capture makes a Solar device exactly where its panel publishes a PV flow or a solar source.
+"""Every capture makes PV Power where its panel publishes a PV flow or a solar source, and a Solar device where it publishes a source.
 
-The panel's `power-flows/pv` is its solar figure, and a valued flow makes the
-Solar device and PV Power whatever it reads, 0.0 included: what it reads says
+The panel's `power-flows/pv` is its solar figure, and a valued flow makes PV
+Power on the panel's device whatever it reads, 0.0 included: what it reads says
 whether the sun is up, not whether the panel has solar. That is how solar
 DC-coupled into a battery, with no SOLAR circuit and no inverter device, gets
-its sensors on a panel that publishes roles (SpanPanel/span#347). A battery
-capture that leaves the flow unset gets no Solar device. PV the panel
-publishes with no source to attribute it to is a diagnostics row.
+its sensor on a panel that publishes roles (SpanPanel/span#347). The Solar
+device describes a source, an inverter or a solar circuit, so the flow alone
+makes none. A battery capture that leaves the flow unset gets neither. PV the
+panel publishes with no source to attribute it to is a diagnostics row.
 
 The flow half of the expectation is read from the capture's retained topics,
 not from the snapshot; the source half uses `solar_sources`, which
@@ -110,8 +111,13 @@ async def test_the_solar_device_follows_the_published_pv_flow(
 
     entry = await install_replay(hass, tree, captured.name)
 
-    assert bool(_solar_devices(hass, entry, replayed.serial_number)) is expected
-    assert (_pv_power_entity_id(hass, replayed) is not None) is expected
+    assert bool(_solar_devices(hass, entry, replayed.serial_number)) is source
+    entity_id = _pv_power_entity_id(hass, replayed)
+    assert (entity_id is not None) is expected
+    if entity_id is not None:
+        pv_power = er.async_get(hass).async_get(entity_id)
+        assert pv_power is not None
+        assert pv_power.device_id == entry.runtime_data.panel_device_id
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
     unattributed = None if source else replayed.power_flow_pv
@@ -119,14 +125,19 @@ async def test_the_solar_device_follows_the_published_pv_flow(
 
 
 async def test_solar_fed_through_a_battery_reads_the_pv_flow(hass: HomeAssistant) -> None:
-    """No circuit says SOLAR and no inverter is published: the flow alone is the solar (SpanPanel/span#347)."""
+    """No circuit says SOLAR and no inverter is published: the flow alone is the solar (SpanPanel/span#347).
+
+    PV Power on the panel's device reads it, and there is no Solar device.
+    """
     tree = capture(BATTERY_CAPTURE).tree()
     tree[panel_device_id(tree)][PV_FLOW_TOPIC] = "-2500.0"
     replayed = snapshot(tree)
     assert replayed.publishes_solar_roles and replayed.battery.present
     assert not _has_solar_source(replayed)
 
-    await install_replay(hass, tree, f"{BATTERY_CAPTURE}-dc-coupled-solar")
+    entry = await install_replay(hass, tree, f"{BATTERY_CAPTURE}-dc-coupled-solar")
+
+    assert not _solar_devices(hass, entry, replayed.serial_number)
 
     entity_id = _pv_power_entity_id(hass, replayed)
     assert entity_id is not None

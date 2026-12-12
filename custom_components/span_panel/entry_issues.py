@@ -47,6 +47,7 @@ class EntryIssue(StrEnum):
     REST_TLS_UNTRUSTED = "panel_rest_tls_untrusted_"
     LEAF_NAME_MISMATCH = "panel_leaf_name_mismatch_"
     CIRCUIT_DEVICES_CONVERTED = "circuit_devices_converted_"
+    POWER_FLOWS_MOVED = "power_flows_moved_"
     RETIRED_EBUS_UPGRADE = "panel_upgraded_to_ebus_v1_"
     """The firmware-upgrade Repair, which nothing raises any more.
 

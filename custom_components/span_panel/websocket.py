@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
-from typing import TYPE_CHECKING, Any, Final, TypedDict
+from typing import TYPE_CHECKING, Any, Final, NotRequired, TypedDict
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
@@ -12,6 +12,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import probatio as vol
 from span_panel_api import shared_meter_groups
 
+from .battery_topology import BatteryTopology, battery_topology
 from .const import DOMAIN
 from .control_access import control_access
 from .control_gate import ControlMode
@@ -35,7 +36,13 @@ from .package_ratings import (
 )
 from .runtime import SpanPanelRuntimeData, loaded_runtime_data
 from .solar_topology import SolarTopology, solar_topology
-from .util import circuit_device, classify_sub_device_identifier, device_display_name, pv_device_ref
+from .util import (
+    bess_device_identifier,
+    circuit_device,
+    classify_sub_device_identifier,
+    device_display_name,
+    pv_device_ref,
+)
 from .websocket_adopted import handle_adopted_curate, handle_adopted_list
 from .websocket_panel import resolve_panel_device
 
@@ -123,7 +130,10 @@ async def handle_panel_topology(
     circuit's own device, and sub-devices -- every kind
     `classify_sub_device_identifier` names, which is BESS, MID, EVSE and PV.
     A PV sub-device also carries a `solar` block, the inverter it describes and
-    the circuit reading that is its power; see `solar_topology`.
+    the circuit reading that is its power; see `solar_topology`. The battery
+    card carries a `battery` block, the panel's Battery Power as the site total
+    beside the battery's own power; see `battery_topology`. Each record's shape
+    is `SubDeviceRecord`.
     """
     resolved = resolve_panel_device(hass, connection, msg)
     if resolved is None:
@@ -274,7 +284,7 @@ async def handle_panel_topology(
         }
 
     # Build sub-devices section from devices linked via via_device_id.
-    sub_devices: dict[str, dict[str, Any]] = {}
+    sub_devices: dict[str, SubDeviceRecord] = {}
 
     # Matched against the panel device itself rather than the id the request
     # carried: they differ when that id was saved before 2026.8, and every
@@ -288,28 +298,31 @@ async def handle_panel_topology(
         sub_device_entities = entities_by_device.get(dev.id, [])
         sub_device_type = _classify_sub_device(dev, snapshot.serial_number)
 
-        record: dict[str, Any] = {
+        record = SubDeviceRecord(
             # The name Home Assistant shows for the device, a rename included.
-            "name": device_display_name(dev),
-            "type": sub_device_type,
-            "manufacturer": dev.manufacturer,
-            "model": dev.model,
-            "serial_number": dev.serial_number,
-            "sw_version": dev.sw_version,
-            "entities": {
-                ent.entity_id: {
-                    "domain": ent.domain,
-                    "original_name": ent.original_name,
-                    "unique_id": ent.unique_id,
-                }
+            name=device_display_name(dev),
+            type=sub_device_type,
+            manufacturer=dev.manufacturer,
+            model=dev.model,
+            serial_number=dev.serial_number,
+            sw_version=dev.sw_version,
+            entities={
+                ent.entity_id: SubDeviceEntityRecord(
+                    domain=ent.domain,
+                    original_name=ent.original_name,
+                    unique_id=ent.unique_id,
+                )
                 for ent in sub_device_entities
             },
-        }
+        )
         solar = _solar_block(
             dev, runtime_data, snapshot, circuit_power, panel_entities.get("pv_power")
         )
         if solar is not None:
             record["solar"] = solar
+        battery = _battery_block(dev, runtime_data, panel_entities.get("battery_power"))
+        if battery is not None:
+            record["battery"] = battery
         sub_devices[dev.id] = record
 
     connection.send_result(
@@ -370,6 +383,33 @@ class MeterGroupRecord(TypedDict):
     breaker_rating_a: float | None
     monitoring_rating_a: float | None
     monitoring_rating_user_set: bool
+
+
+class SubDeviceEntityRecord(TypedDict):
+    """One entity of a sub-device, under its entity id in `SubDeviceRecord.entities`."""
+
+    domain: str
+    original_name: str | None
+    unique_id: str
+
+
+class SubDeviceRecord(TypedDict):
+    """One sub-device in the topology, under its registry id in `sub_devices`.
+
+    `name` is the name Home Assistant shows for the device, a rename included,
+    and `type` its kind (`_classify_sub_device`). `solar` is on a PV device
+    only, and `battery` on the battery card only.
+    """
+
+    name: str | None
+    type: str
+    manufacturer: str | None
+    model: str | None
+    serial_number: str | None
+    sw_version: str | None
+    entities: dict[str, SubDeviceEntityRecord]
+    solar: NotRequired[SolarTopology]
+    battery: NotRequired[BatteryTopology]
 
 
 def _meter_group_record(point: MonitoredCircuit) -> MeterGroupRecord:
@@ -433,6 +473,16 @@ def _solar_block(
                 site_power_entity_id,
             )
     return None
+
+
+def _battery_block(
+    device: dr.DeviceEntry, runtime_data: SpanPanelRuntimeData, site_power_entity_id: str | None
+) -> BatteryTopology | None:
+    """Return the `battery` block for the battery card, and None for any other device; see `battery_topology`."""
+    setup = runtime_data.setup_snapshot
+    if (DOMAIN, bess_device_identifier(setup.serial_number)) not in device.identifiers:
+        return None
+    return battery_topology(runtime_data.bess_binding, setup, site_power_entity_id)
 
 
 _CONTROL_ROLES: Final = ("switch", "select")

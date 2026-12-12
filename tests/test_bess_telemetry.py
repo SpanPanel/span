@@ -68,7 +68,10 @@ from custom_components.span_panel import SpanPanelRuntimeData
 from custom_components.span_panel.curation import CurationOverlay
 from custom_components.span_panel.field_paths import RESIDUAL_EXEMPT_PATHS, declared_field_paths
 from custom_components.span_panel.helpers import detect_capabilities, has_bess_telemetry
-from custom_components.span_panel.sensor import create_battery_sensors
+from custom_components.span_panel.sensor import (
+    create_battery_sensors,
+    create_power_flow_sensors,
+)
 from custom_components.span_panel.sensor_definitions import (
     BATTERY_POWER_SENSOR,
     BESS_TELEMETRY_SENSORS,
@@ -187,12 +190,24 @@ def _without_bess() -> SpanPanelSnapshot:
 
 
 BessSensor = SpanPanelBattery | SpanPanelPowerSensor | SpanBessMetadataSensor
-"""What `create_battery_sensors` returns: everything on the BESS sub-device."""
+"""What `create_battery_sensors` returns, everything on the BESS sub-device, and the panel's battery flow."""
 
 
 def _sensors(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> dict[str, BessSensor]:
-    """Whatever the platform creates for this snapshot, keyed by description key."""
-    created = create_battery_sensors(_coordinator(hass, snapshot), snapshot)
+    """Whatever the platform creates for this snapshot, keyed by description key.
+
+    The battery card's sensors, and the power-flow sensors on the panel's
+    device, where Battery Power, the enclosure's reading of the battery, is.
+    """
+    coordinator = _coordinator(hass, snapshot)
+    created: list[BessSensor] = [
+        *create_battery_sensors(coordinator, snapshot),
+        *(
+            sensor
+            for sensor in create_power_flow_sensors(coordinator, snapshot)
+            if isinstance(sensor, SpanPanelPowerSensor)
+        ),
+    ]
     return {sensor.entity_description.key: sensor for sensor in created}
 
 

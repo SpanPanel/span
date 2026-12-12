@@ -7,17 +7,28 @@ panel's sub-device has:
 1. **A card whose unit the panel still publishes stays.** The next setup would
    build it again, entities and all, so the deletion would not last; it is
    refused, as a live circuit's device already is. The unit is what the card
-   reads: a battery's, an inverter's or a charger's own unit, the microgrid
-   interconnect, or an adopted device. The battery card and the Solar card
-   carry the panel's own `battery_power` and `pv_power`, and are built at
-   every setup that sees any battery or any solar (`has_bess`, `has_pv`), so
-   each is refused while the panel publishes one.
+   reads: the battery card's bound battery, or the batteries together while
+   it is unbound (`battery_card_reads_a_battery`); the Solar card's bound
+   source, or the sources together (`solar_card_reads_a_source`); a battery's,
+   an inverter's or a charger's own unit; the microgrid interconnect; or an
+   adopted device. The same test builds each card, so a card is refused
+   while the next setup would build it, but for two cases that last only
+   until a bound inverter's feeds record arrives. While it is pending, the
+   Solar card is not built and may be deleted, and the reload the record's
+   arrival brings builds it again. And an inverter published under its device
+   id is withheld meanwhile: a card already registered under that key is
+   refused, though a setup after its deletion would not build it while the
+   record is still pending.
 2. **A card whose unit has gone may be deleted, and stays deleted.** Whatever
    record would build it again is dropped first: a battery's or a charger's
    own card is dropped from the record that re-keys it when its key moves.
    The battery card, the Solar card, the microgrid interconnect, an inverter
    and an adopted device are built only from what the panel publishes, so
    nothing records them.
+
+The panel's own Battery Power and PV Power are on the panel's device
+(`power_flow_move`), so deleting the battery card or the Solar card takes
+neither with it.
 
 No other unit is linked to a deleted card: a unit published beside it keeps
 its own card, entity ids and history. A unit that returns after its card was
@@ -35,10 +46,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from .adoption import published_adopted_identifiers
-from .bess_binding import async_forget_own_card, async_load_own_cards, own_card_battery
+from .bess_binding import (
+    async_forget_own_card,
+    async_load_own_cards,
+    battery_card_reads_a_battery,
+    own_card_battery,
+)
 from .charger_cards import async_forget_card, async_load_cards, card_charger
 from .const import DOMAIN
-from .helpers import has_bess, has_mid, has_pv
+from .helpers import has_mid
+from .pv_binding import solar_card_reads_a_source
 from .util import (
     EMPTY_BATTERY,
     EMPTY_EVSE,
@@ -74,7 +91,7 @@ async def async_allow_sub_device_removal(
         if domain != DOMAIN:
             continue
         if identifier == bess_device_identifier(serial):
-            return not has_bess(snapshot)
+            return not battery_card_reads_a_battery(runtime.bess_binding, snapshot)
         battery_key = battery_key_of_device_identifier(serial, identifier)
         if battery_key is not None:
             own_cards = await async_load_own_cards(hass, entry)
@@ -95,7 +112,7 @@ async def async_allow_sub_device_removal(
         if pv is not None and pv.inverter_key is not None:
             return pv.inverter_key not in snapshot.pv_inverters
         if pv is not None:
-            return not has_pv(snapshot)
+            return not solar_card_reads_a_source(runtime.pv_binding, snapshot)
         if identifier in published_adopted_identifiers(snapshot):
             return False
     return True

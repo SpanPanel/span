@@ -192,26 +192,22 @@ def test_an_inverter_no_circuit_feeds_has_no_individual_reading() -> None:
     assert inverter["model"] == "USE7600H-US"
 
 
-def test_a_pending_record_keeps_the_bound_circuit_on_the_site_tile() -> None:
+def test_a_pending_record_leaves_no_block() -> None:
+    """The bound circuit published without its source builds no Solar device, so neither it nor the withheld inverter has a block."""
     snapshot = schema_one_snapshot(_unfed_tree())
     binding = _bound(C, legacy=C, withheld=frozenset({PV_DEVICE}))
 
-    site = _site(binding, snapshot)
-
-    assert site is not None
-    assert site["feed_circuit_id"] == C and site["power_entity_id"] == POWER[C]
-    assert site["vendor"] is None
+    assert _site(binding, snapshot) is None
     assert solar_topology(PV_DEVICE, binding, snapshot, snapshot, POWER, SITE) is None
 
 
-def test_a_bound_circuit_that_is_gone_leaves_the_site_total() -> None:
+def test_a_bound_circuit_that_is_gone_leaves_no_block() -> None:
+    """The Solar device is not built once its bound circuit has gone, so it has no block."""
     tree = schema_one_tree()
     tree[NEW_CIRCUIT] = tree.pop(SOLAR_CIRCUIT)
     snapshot = schema_one_snapshot(tree)
 
-    site = _site(_bound(C, legacy=C), snapshot)
-
-    assert site is not None and site["feed_circuit_id"] is None and site["power_entity_id"] is None
+    assert _site(_bound(C, legacy=C), snapshot) is None
 
 
 def test_a_bound_key_holding_a_card_leaves_the_site_tile_on_the_site_total() -> None:
@@ -226,26 +222,18 @@ def test_a_bound_key_holding_a_card_leaves_the_site_tile_on_the_site_total() -> 
     assert own is not None and own["power_entity_id"] == POWER[C]
 
 
-def test_pv_commissioned_with_no_inverter_published_heads_the_site_tile_with_the_total() -> None:
-    """The Solar device exists whenever PV is commissioned, so its block does too (review I-1)."""
+def test_pv_commissioned_with_no_inverter_published_has_no_block() -> None:
+    """The PV flow alone builds no Solar device, so there is no block: PV Power is on the panel's device."""
+    snapshot = _no_inverter_published()
+    assert has_pv(snapshot)
+
+    assert _site(pv_binding_for(snapshot), snapshot) is None
+
+
+def test_a_pending_record_with_no_inverter_published_leaves_no_block() -> None:
     snapshot = _no_inverter_published()
 
-    assert _site(pv_binding_for(snapshot), snapshot) == SolarTopology(
-        role="site",
-        vendor=None,
-        model=None,
-        feed_circuit_id=None,
-        power_entity_id=None,
-        site_power_entity_id=SITE,
-    )
-
-
-def test_a_pending_record_with_no_inverter_published_keeps_the_bound_circuit() -> None:
-    snapshot = _no_inverter_published()
-
-    site = _site(_bound(C, legacy=C), snapshot)
-
-    assert site is not None and site["feed_circuit_id"] == C and site["power_entity_id"] == POWER[C]
+    assert _site(_bound(C, legacy=C), snapshot) is None
 
 
 def test_without_pv_there_is_no_block() -> None:

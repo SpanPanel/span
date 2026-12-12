@@ -14,15 +14,16 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import replace
 from typing import Final
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import WebSocketGenerator
-from span_panel_api import AdoptedDevice
+from span_panel_api import AdoptedDevice, SpanPanelConnectionError
 
 from custom_components.span_panel import async_remove_config_entry_device
 from custom_components.span_panel.adoption import (
@@ -33,7 +34,10 @@ from custom_components.span_panel.bess_binding import own_card_battery
 from custom_components.span_panel.charger_cards import card_charger
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.curation import CurationOverlay
-from custom_components.span_panel.runtime import SpanPanelRuntimeData
+from custom_components.span_panel.id_builder import build_panel_unique_id
+from custom_components.span_panel.power_flow_move import POWER_FLOWS
+from custom_components.span_panel.runtime import SpanPanelRuntimeData, loaded_runtime_data
+from custom_components.span_panel.sensor_definitions import BATTERY_POWER_SENSOR, PV_POWER_SENSOR
 from custom_components.span_panel.util import (
     EMPTY_BATTERY,
     EMPTY_EVSE,
@@ -54,7 +58,14 @@ from .adapter_fixtures import (
     schema_one_snapshot,
     schema_one_tree,
 )
-from .captures_replay import RetainedTree, snapshot as snapshot_of, without_device
+from .captures_replay import (
+    ReplayClient,
+    RetainedTree,
+    capture,
+    devices_of_type,
+    snapshot as snapshot_of,
+    without_device,
+)
 from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import add_panel_entry, register_panel_device
 from .replayed_panel import Panel, replayed_panels
@@ -66,10 +77,14 @@ from .test_bess_binding import (
     two_batteries,
     with_serial_unpublished,
 )
+from .test_power_flow_move import STEM, row_of, seed_release, without_battery_or_solar
 from .test_pv_inverters import _setup as set_up_platforms, _unload as unload_platforms
 
 MID: Final = "bess-mid"
 """The capture's microgrid interconnect, a child of its battery."""
+
+MID_TYPE: Final = "energy.ebus.device.mid"
+"""The microgrid interconnect's device type, as a capture declares it."""
 
 SECOND_CHARGER: Final = "evse-2"
 SECOND_CHARGER_SERIAL: Final = "SIM-EVSE-example-40t-001-2"
@@ -202,24 +217,103 @@ async def _departed_battery_card(
     return panel, replaced
 
 
-async def test_the_battery_card_is_refused_while_any_battery_is_published(
+async def test_a_replaced_battery_card_is_deleted_and_battery_power_stays_on_the_panel(
     hass: HomeAssistant,
     panels: Callable[..., Panel],
     delete: Callable[[dr.DeviceEntry], Awaitable[bool]],
     hass_storage: dict[str, object],
 ) -> None:
-    """The bound battery replaced: the card carries `battery_power`, and the next setup would build it again."""
-    panel, _ = await _departed_battery_card(hass, panels)
+    """The bound battery replaced, another published: the card reads no battery, so it goes and stays gone.
+
+    Battery Power, the panel's own reading, is on the panel's device: the
+    deletion leaves it, and its entity id, where they are. The record is kept,
+    so the card returns with the battery it is bound to.
+    """
+    panel, replaced = await _departed_battery_card(hass, panels)
     entry_id = panel.entry.entry_id
     battery_card = present(hass, entry_id, bess_device_identifier(panel.serial))
+    deleted = on_card(hass, battery_card)
+    site = build_panel_unique_id(panel.serial, BATTERY_POWER_SENSOR.key)
+    assert site not in deleted
     before = entity_ids(hass, entry_id)
+    devices_before = devices(hass, entry_id)
     record = stored(hass_storage, "bess_binding", entry_id)
 
-    assert await delete(battery_card) is False
+    assert await delete(battery_card) is True
 
-    assert present(hass, entry_id, bess_device_identifier(panel.serial)).id == battery_card.id
-    assert entity_ids(hass, entry_id) == before
+    await panel.restart_on(replaced)
+    assert card(hass, entry_id, bess_device_identifier(panel.serial)) is None
+    assert_rest_untouched(hass, entry_id, before, deleted, devices_before, battery_card.id)
+    battery_power = er.async_get(hass).async_get(before[site])
+    assert battery_power is not None
+    assert battery_power.device_id == panel.runtime.panel_device_id
     assert stored(hass_storage, "bess_binding", entry_id) == record
+
+
+async def test_a_card_still_holding_its_power_flow_is_refused_until_a_setup_moves_it(
+    hass: HomeAssistant,
+    panels: Callable[..., Panel],
+    delete: Callable[[dr.DeviceEntry], Awaitable[bool]],
+) -> None:
+    """An earlier release's install whose first setup since the upgrade failed: the move has not run.
+
+    Battery Power and PV Power are still on the Battery and Solar cards, so
+    deleting either card would take the panel's reading with it: both are
+    refused although the entry is not loaded. A device that holds neither, the
+    microgrid interconnect, is deleted as before.
+    """
+    tree = capture(STEM).tree()
+    panel = panels(tree, monitored=False, entry_id="entry-failed-first-setup")
+    seed_release(hass, panel)
+    with patch.object(ReplayClient, "connect", side_effect=SpanPanelConnectionError("offline")):
+        assert await hass.config_entries.async_setup(panel.entry.entry_id) is False
+    assert panel.entry.state is ConfigEntryState.SETUP_RETRY
+    entry_id = panel.entry.entry_id
+
+    for flow in POWER_FLOWS:
+        holding = present(hass, entry_id, flow.card_identifier(panel.serial))
+        assert row_of(hass, panel, flow).device_id == holding.id
+        assert await delete(holding) is False
+        assert row_of(hass, panel, flow).device_id == holding.id
+    assert await delete(present(hass, entry_id, mid_device_identifier(panel.serial))) is True
+    assert card(hass, entry_id, mid_device_identifier(panel.serial)) is None
+
+
+async def test_a_card_still_holding_its_power_flow_is_refused_after_a_setup_that_failed_before_the_move(
+    hass: HomeAssistant,
+    panels: Callable[..., Panel],
+    delete: Callable[[dr.DeviceEntry], Awaitable[bool]],
+) -> None:
+    """A setup that failed after setting its runtime data and before the move: the rows are still on their cards.
+
+    The runtime data the failed setup left reads a snapshot with no battery,
+    no solar and no microgrid interconnect, so by the unit rule alone every
+    card could go. The Battery and Solar cards still hold Battery Power and PV
+    Power, so they are refused; the interconnect's card holds neither and is
+    deleted.
+    """
+    tree = without_battery_or_solar(capture(STEM).tree())
+    assert not devices_of_type(tree, MID_TYPE), "the interconnect went with its battery"
+    panel = panels(tree, monitored=False, entry_id="entry-failed-before-the-move")
+    seed_release(hass, panel)
+    with patch(
+        "custom_components.span_panel.async_convert_circuit_entities",
+        side_effect=RuntimeError("a step between the runtime data and the move failed"),
+    ):
+        assert await hass.config_entries.async_setup(panel.entry.entry_id) is False
+    runtime = loaded_runtime_data(panel.entry)
+    assert runtime is not None, "the premise: the failed setup left its runtime data"
+    snapshot = runtime.coordinator.data
+    assert not snapshot.battery.present and snapshot.mid is None, "the premise: no unit to keep"
+    entry_id = panel.entry.entry_id
+
+    for flow in POWER_FLOWS:
+        holding = present(hass, entry_id, flow.card_identifier(panel.serial))
+        assert row_of(hass, panel, flow).device_id == holding.id
+        assert await delete(holding) is False
+        assert row_of(hass, panel, flow).device_id == holding.id
+    assert await delete(present(hass, entry_id, mid_device_identifier(panel.serial))) is True
+    assert card(hass, entry_id, mid_device_identifier(panel.serial)) is None
 
 
 async def test_deleting_the_battery_card_once_no_battery_is_published_lasts(
@@ -443,22 +537,38 @@ def without_solar() -> RetainedTree:
     return tree
 
 
-async def test_the_solar_card_is_refused_while_any_solar_is_published(
+async def test_a_replaced_solar_card_is_deleted_and_pv_power_stays_on_the_panel(
     hass: HomeAssistant, hass_storage: dict[str, object]
 ) -> None:
-    """The bound inverter replaced: the card carries `pv_power`, and the next setup would build it again."""
+    """The bound inverter replaced, another published: the card reads no source, so it goes and stays gone.
+
+    PV Power, the panel's own reading, is on the panel's device: the deletion
+    leaves it, and its entity id, where they are.
+    """
     first = schema_one_snapshot(pv_inverters_tree(second=False))
     entry = add_panel_entry(hass, "entry-pv-replaced", first.serial_number)
     serial = first.serial_number
     await unload_platforms(await set_up_platforms(hass, entry, first))
-    await set_up_platforms(hass, entry, schema_one_snapshot(replaced_inverter()))
+    replaced = schema_one_snapshot(replaced_inverter())
+    platforms = await set_up_platforms(hass, entry, replaced)
     assert entry.runtime_data.pv_binding.bound_key == SOLAR_CIRCUIT, "the premise: still bound"
     solar = present(hass, entry.entry_id, pv_device_identifier(serial))
+    deleted = on_card(hass, solar)
+    site = build_panel_unique_id(serial, PV_POWER_SENSOR.key)
+    assert site not in deleted
+    before = entity_ids(hass, entry.entry_id)
+    devices_before = devices(hass, entry.entry_id)
     record = stored(hass_storage, "pv_binding", entry.entry_id)
 
-    assert await delete_from(hass, entry, solar) is False
+    assert await delete_from(hass, entry, solar) is True
 
-    assert present(hass, entry.entry_id, pv_device_identifier(serial)).id == solar.id
+    await unload_platforms(platforms)
+    await set_up_platforms(hass, entry, replaced)
+    assert card(hass, entry.entry_id, pv_device_identifier(serial)) is None
+    assert_rest_untouched(hass, entry.entry_id, before, deleted, devices_before, solar.id)
+    pv_power = er.async_get(hass).async_get(before[site])
+    assert pv_power is not None
+    assert pv_power.device_id == entry.runtime_data.panel_device_id
     assert stored(hass_storage, "pv_binding", entry.entry_id) == record
 
 

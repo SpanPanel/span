@@ -55,8 +55,8 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
     "current_power": "sensor.span_panel_current_power",
     "site_power": "sensor.span_panel_site_power",
     "grid_power": "sensor.span_panel_grid_power",
-    "pv_power": "sensor.span_panel_solar_pv_power",
-    "battery_power": "sensor.span_panel_battery_battery_power",
+    "pv_power": "sensor.span_panel_pv_power",
+    "battery_power": "sensor.span_panel_battery_power",
     "battery_level": "sensor.span_panel_battery_battery_level",
     "l1_voltage": "sensor.span_panel_l1_voltage",
     "l2_voltage": "sensor.span_panel_l2_voltage",
@@ -146,6 +146,9 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
           "original_name": "Battery Level",
           "unique_id": "..."
         }
+      },
+      "battery": {
+        "site_power_entity_id": "sensor.span_panel_battery_power"
       }
     },
     "device_id_evse": {
@@ -171,9 +174,9 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
       "serial_number": null,
       "sw_version": null,
       "entities": {
-        "sensor.span_panel_solar_pv_power": {
+        "sensor.span_panel_solar_pv_vendor": {
           "domain": "sensor",
-          "original_name": "PV Power",
+          "original_name": "PV Vendor",
           "unique_id": "..."
         }
       },
@@ -183,7 +186,7 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         "model": "IQ8PLUS-72-2-US",
         "feed_circuit_id": "c1d2e3f4a5b6",
         "power_entity_id": "sensor.span_panel_solar_inverter_power",
-        "site_power_entity_id": "sensor.span_panel_solar_pv_power"
+        "site_power_entity_id": "sensor.span_panel_pv_power"
       }
     },
     "device_id_solar_inverter": {
@@ -400,32 +403,43 @@ panel** is not **Nobody**. An unavailable state on a present `switch` or `select
 
 #### Sub-Device Object
 
-| Field           | Type        | Description                                                                                                                                                                     |
-| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | string      | HA device display name                                                                                                                                                          |
-| `type`          | string      | `bess`, `mid`, `evse`, `pv`, or `unknown`. Every battery's device is `bess`: the panel's Battery device and the device of each additional battery                               |
-| `manufacturer`  | string/null | Device manufacturer                                                                                                                                                             |
-| `model`         | string/null | Device model                                                                                                                                                                    |
-| `serial_number` | string/null | Device serial number                                                                                                                                                            |
-| `sw_version`    | string/null | Device firmware/software version                                                                                                                                                |
-| `entities`      | object      | Entity ID keyed map with domain, name                                                                                                                                           |
-| `solar`         | object      | PV devices only, and optional: absent on an inverter's device the panel did not report at setup, and on a Solar device when PV was not commissioned at setup. See Solar Object. |
+| Field           | Type        | Description                                                                                                                                                                                    |
+| --------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | string      | HA device display name                                                                                                                                                                         |
+| `type`          | string      | `bess`, `mid`, `evse`, `pv`, or `unknown`. Every battery's device is `bess`: the panel's Battery device and the device of each additional battery                                              |
+| `manufacturer`  | string/null | Device manufacturer                                                                                                                                                                            |
+| `model`         | string/null | Device model                                                                                                                                                                                   |
+| `serial_number` | string/null | Device serial number                                                                                                                                                                           |
+| `sw_version`    | string/null | Device firmware/software version                                                                                                                                                               |
+| `entities`      | object      | Entity ID keyed map with domain, name                                                                                                                                                          |
+| `solar`         | object      | PV devices only, and optional: absent on an inverter's device the panel did not report at setup, and on a Solar device whose solar source the panel did not report at setup. See Solar Object. |
+| `battery`       | object      | The Battery device only, and optional: absent when the battery it reads was not reported at setup. See Battery Object.                                                                         |
 
 #### Solar Object
 
-| Field                  | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`                 | string      | `site` for the Solar device, `inverter` for an additional inverter's own device                                                                                                                                                                                                                                                                                                                                                                                           |
-| `vendor`               | string/null | Vendor of what this device describes. On `site`, what the Solar device's PV entities read: the bound inverter, or the inverters together, where `null` means they differ. On `inverter`, that inverter's. `null` where nothing is published.                                                                                                                                                                                                                              |
-| `model`                | string/null | Model of what this device describes, as `vendor` is.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `feed_circuit_id`      | string/null | The circuit that feeds the inverter this device describes. On `inverter`, null when no circuit feeds it. On `site`, null when no single circuit-fed inverter is drawn on this device: the inverters are read together, its lone inverter is fed by no circuit (an upstream inverter), none is published or bound, the bound inverter's circuit is gone, or the inverter has its own device. While a bound inverter's record has not yet arrived, it is the bound circuit. |
-| `power_entity_id`      | string/null | That inverter's own power reading: the `power` entity of `feed_circuit_id`. Null when `feed_circuit_id` is, and for a moment while that circuit leaves the panel.                                                                                                                                                                                                                                                                                                         |
-| `site_power_entity_id` | string/null | `site` only: PV Power, the site's total; null on `inverter`                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Field                  | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                 | string      | `site` for the Solar device, `inverter` for an additional inverter's own device                                                                                                                                                                                                                                                                                                                                                                 |
+| `vendor`               | string/null | Vendor of what this device describes. On `site`, what the Solar device's PV entities read: the bound inverter, or the inverters together, where `null` means they differ. On `inverter`, that inverter's. `null` where nothing is published.                                                                                                                                                                                                    |
+| `model`                | string/null | Model of what this device describes, as `vendor` is.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `feed_circuit_id`      | string/null | The circuit that feeds the inverter this device describes. On `inverter`, null when no circuit feeds it. On `site`, null when no single circuit-fed inverter is drawn on this device: the inverters are read together, its lone inverter is fed by no circuit (an upstream inverter), or the inverter has its own device. Where the Solar device reads a circuit whose role is solar, with no inverter published behind it, it is that circuit. |
+| `power_entity_id`      | string/null | That inverter's own power reading: the `power` entity of `feed_circuit_id`. Null when `feed_circuit_id` is, and for a moment while that circuit leaves the panel.                                                                                                                                                                                                                                                                               |
+| `site_power_entity_id` | string/null | `site` only: PV Power, the site's total, on the panel's device; null on `inverter`                                                                                                                                                                                                                                                                                                                                                              |
 
 `power_entity_id` is an entity id rather than a circuit id, so a consumer that merges several panels' circuits, as the card's favorites view does, can still
 resolve it. `vendor` and `model` are what the panel publishes, `null` where it publishes nothing, whereas the device's `manufacturer` and `model` carry Home
 Assistant's display placeholders. Which devices carry a block, and each block's circuit, are as of the integration's last setup, which the panel reporting a new
 inverter repeats; `vendor` and `model` are read live, as the PV Vendor and PV Product sensors are.
+
+#### Battery Object
+
+| Field                  | Type        | Description                                                                                    |
+| ---------------------- | ----------- | ---------------------------------------------------------------------------------------------- |
+| `site_power_entity_id` | string/null | Battery Power, the site's battery flow, on the panel's device; null where it is not registered |
+
+Battery Power and PV Power are on the panel's device, so neither is in the `entities` of the Battery or Solar device. The `battery` block names Battery Power
+for the Battery device's tile, as the `solar` block's `site_power_entity_id` names PV Power for the Solar device's. Whether the Battery device carries the block
+is as of the integration's last setup.
 
 ### Errors
 

@@ -103,15 +103,12 @@ from .const import DOMAIN
 from .entity_resolver import entity_id_in_entry
 from .entry_issues import EntryIssue, EntryIssueFamily, async_create_entry_issue
 from .id_builder import build_switch_unique_id
-from .runtime import SpanPanelConfigEntry, loaded_runtime_data
-from .util import device_display_name
+from .notice_text import area_name, distinct, lines_kept, markdown_list, one_line, panel_name
+from .runtime import SpanPanelConfigEntry
 
 _TRANSLATION_KEY: Final = "circuit_devices_converted"
 
 _BREAKER_SWITCH_AREA_TRANSLATION_KEY: Final = "breaker_switch_in_area"
-
-_NOTHING_LISTED: Final = "—"
-"""What stands in for a list with nothing in it."""
 
 _RENAMED: Final = "renamed"
 _AREA_CHANGES: Final = "area_changes"
@@ -215,40 +212,6 @@ def async_forget_breaker_switch(hass: HomeAssistant, entry_id: str, switch_uniqu
     ir.async_delete_issue(hass, DOMAIN, breaker_switch_area_issue_id(entry_id, switch_unique_id))
 
 
-def _area_name(areas: ar.AreaRegistry, area_id: str) -> str:
-    """Return an area's name, or its id where the area is not in the registry."""
-    area = areas.async_get_area(area_id)
-    return area.name if area is not None else area_id
-
-
-def _markdown_list(lines: Iterable[str]) -> str:
-    """Format lines as a markdown list, or a dash for none."""
-    return "\n".join(f"- {line}" for line in lines) or _NOTHING_LISTED
-
-
-def _one_line(text: str) -> str:
-    """Return text on one line, which is what a list item and a kept line each are."""
-    return " ".join(text.splitlines())
-
-
-def _lines_kept(issue: ir.IssueEntry | None, listed: str) -> list[str]:
-    """Return the lines an earlier notice kept for one of its lists, or none."""
-    if issue is None or issue.data is None:
-        return []
-    kept = issue.data.get(listed)
-    return kept.split("\n") if isinstance(kept, str) and kept else []
-
-
-def _panel_name(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> str:
-    """Return the name the user knows the panel's device by, or failing that the entry's title."""
-    runtime_data = loaded_runtime_data(entry)
-    if runtime_data is not None:
-        device = dr.async_get(hass).async_get(runtime_data.panel_device_id)
-        if device is not None and (name := device_display_name(device)):
-            return name
-    return entry.title
-
-
 @callback
 def async_raise_conversion_notice(
     hass: HomeAssistant, entry: SpanPanelConfigEntry, report: ConversionReport
@@ -275,7 +238,7 @@ def async_raise_conversion_notice(
     }
 
     renamed = [
-        _one_line(
+        one_line(
             f"{converted.name_before or converted.entity_id} → {name_after or converted.entity_id}"
         )
         for converted in report.entities
@@ -285,19 +248,15 @@ def async_raise_conversion_notice(
 
     areas = ar.async_get(hass)
 
-    def area_name(area_id: str | None) -> str:
-        """Return an area's name, or a dash for no area."""
-        return _NOTHING_LISTED if area_id is None else _area_name(areas, area_id)
-
     area_changes = [
-        _one_line(
+        one_line(
             f"{name_after or change.entity_id}: "
-            f"{area_name(change.area_before)} → {area_name(change.area_after)}"
+            f"{area_name(areas, change.area_before)} → {area_name(areas, change.area_after)}"
         )
         for change in report.area_changes
         if (name_after := names_after.get(change.entity_id)) is not None
     ]
-    circuits_left_in_areas = [_one_line(name) for name in report.circuits_left_in_areas]
+    circuits_left_in_areas = [one_line(name) for name in report.circuits_left_in_areas]
 
     if not (renamed or area_changes or circuits_left_in_areas):
         return
@@ -305,10 +264,10 @@ def async_raise_conversion_notice(
     issue_id = conversion_notice_issue_id(entry.entry_id)
     earlier = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
     lists = {
-        _RENAMED: [*_lines_kept(earlier, _RENAMED), *renamed],
-        _AREA_CHANGES: [*_lines_kept(earlier, _AREA_CHANGES), *area_changes],
-        _CIRCUITS_LEFT_IN_AREAS: list(
-            dict.fromkeys([*_lines_kept(earlier, _CIRCUITS_LEFT_IN_AREAS), *circuits_left_in_areas])
+        _RENAMED: [*lines_kept(earlier, _RENAMED), *renamed],
+        _AREA_CHANGES: [*lines_kept(earlier, _AREA_CHANGES), *area_changes],
+        _CIRCUITS_LEFT_IN_AREAS: distinct(
+            [*lines_kept(earlier, _CIRCUITS_LEFT_IN_AREAS), *circuits_left_in_areas]
         ),
     }
 
@@ -322,8 +281,8 @@ def async_raise_conversion_notice(
         severity=ir.IssueSeverity.WARNING,
         translation_key=_TRANSLATION_KEY,
         translation_placeholders={
-            "panel": _panel_name(hass, entry),
-            **{listed: _markdown_list(lines) for listed, lines in lists.items()},
+            "panel": panel_name(hass, entry),
+            **{listed: markdown_list(lines) for listed, lines in lists.items()},
         },
         data={
             "entry_id": entry.entry_id,
@@ -394,7 +353,7 @@ def async_raise_breaker_switch_area_notices(
             entry,
             switch_entity_id=entity_id,
             switch_unique_id=row.unique_id,
-            area_name=_area_name(areas, device.area_id),
+            area_name=area_name(areas, device.area_id),
         )
 
 

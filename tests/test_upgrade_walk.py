@@ -8,10 +8,16 @@ registries, as the release left them, and sets the entry up over the same
 capture with this code: an upgrade, walked.
 
 Every row the release registered must come through with its unique id, its
-entity id, its device and its name unchanged; the upgrade may only add. And it
+entity id, its device and its name unchanged; the upgrade may only add. The
+one exception is the move `power_flow_move` makes: Battery Power and PV Power
+go from the Battery and Solar devices to the panel's, keeping their entity ids,
+and take the card-named label that keeps the name each composes. And it
 must end exactly where a new installation of this code does: the same devices
 and the same unique ids as `tests/fixtures/expected_entities/<stem>.json`, so
-nothing is left behind beside a row that moved.
+nothing is left behind beside a row that moved. Save one thing: a Solar card
+with no solar source behind it, as `r202645-g` has, is no longer built, and
+the upgraded installation keeps it, its own rows unavailable, for its owner to
+delete.
 
 `r202645-g` is a panel with a battery, a charger and solar; `main32_r202639`
 one with a battery and a solar inverter of its own, each declaring a count of
@@ -31,8 +37,9 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 
 from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.solar_sources import solar_sources
 
-from .captures_replay import capture
+from .captures_replay import capture, snapshot
 from .replayed_panel import Panel, replayed_panels
 
 FIXTURES: Final = Path(__file__).parent / "fixtures"
@@ -41,6 +48,27 @@ EXPECTED_ENTITIES: Final = FIXTURES / "expected_entities"
 REPO: Final = Path(__file__).parent.parent
 
 STEMS: Final = ("r202645-g", "main32_r202639")
+
+MOVED: Final = {"battery_power": ("bess", "Battery"), "pv_power": ("pv", "Solar")}
+"""The power flows moved to the panel's device, by unique id suffix: the card they left, and its name.
+
+Literals, as the release registries are: the card-named label is "Battery " or
+"Solar " before the row's own English label.
+"""
+
+
+def _moved(
+    serial: str, unique_id: str, then: Mapping[str, object]
+) -> dict[str, object] | None:
+    """Return what a power flow the release had on its card reads after the move, or None for any other row."""
+    for suffix, (card, card_name) in MOVED.items():
+        if unique_id == f"span_{serial}_{suffix}" and then["device"] == f"{serial}_{card}":
+            return {
+                "entity_id": then["entity_id"],
+                "device": serial,
+                "original_name": f"{card_name} {then['original_name']}",
+            }
+    return None
 
 
 @pytest.fixture(autouse=True)
@@ -194,6 +222,7 @@ async def test_an_installation_of_the_current_release_keeps_every_row(
 
     registry = er.async_get(hass)
     changed: dict[str, tuple[object, object]] = {}
+    moved_rows: set[str] = set()
     for unique_id, row in before_entities.items():
         entity_id = registry.async_get_entity_id(_text(row, "platform"), DOMAIN, unique_id)
         entity = None if entity_id is None else registry.async_get(entity_id)
@@ -207,18 +236,41 @@ async def test_an_installation_of_the_current_release_keeps_every_row(
             }
         )
         then = {field: row[field] for field in ("entity_id", "device", "original_name")}
-        if now != then:
+        moved = _moved(panel.serial, unique_id, then)
+        if moved is not None:
+            moved_rows.add(unique_id)
+        if now != (then if moved is None else moved):
             changed[unique_id] = (then, now)
     assert not changed, f"rows the release registered changed on the upgrade: {changed}"
+    assert moved_rows == {f"span_{panel.serial}_{suffix}" for suffix in MOVED}, "the premise: both moved"
+
+    # A Solar card with no solar source behind it is no longer built, and a new
+    # installation has none; the upgraded one keeps the card the release
+    # registered, its rows unavailable, for its owner to delete.
+    unbuilt = (
+        {f"{panel.serial}_pv"} if not solar_sources(snapshot(tree)) else set()
+    ) & before_devices.keys()
+    left = {
+        unique_id
+        for unique_id, row in before_entities.items()
+        if row["device"] in unbuilt and unique_id not in moved_rows
+    }
+    assert not unbuilt or left, "the premise: the unbuilt card carried rows of its own"
+    for unique_id in left:
+        entity_id = registry.async_get_entity_id(
+            _text(before_entities[unique_id], "platform"), DOMAIN, unique_id
+        )
+        state = None if entity_id is None else hass.states.get(entity_id)
+        assert state is None or state.state == "unavailable", (unique_id, state)
 
     registered = {
         entity.unique_id
         for entity in er.async_entries_for_config_entry(registry, panel.entry.entry_id)
     }
-    assert registered == new_entities.keys()
+    assert registered == new_entities.keys() | left
     assert before_entities.keys() <= registered
     identifiers = _registered_identifiers(hass, panel.entry.entry_id)
-    assert identifiers == new_devices.keys()
+    assert identifiers == new_devices.keys() | unbuilt
     assert before_devices.keys() <= identifiers
     assert {identifier: device_ids[identifier] for identifier in before_devices} == {
         identifier: _registry_id(hass, panel.entry.entry_id, identifier)

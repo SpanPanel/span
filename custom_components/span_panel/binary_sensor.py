@@ -21,7 +21,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from span_panel_api import SpanBatterySnapshot, SpanEvseSnapshot, SpanPanelSnapshot, SpanPVSnapshot
 
 from .adoption import create_adopted_binary_sensors
-from .bess_binding import OwnBatteryCard, own_battery_cards
+from .bess_binding import OwnBatteryCard, battery_card_reads_a_battery, own_battery_cards
 from .const import (
     BESS_CONNECTED_KEY,
     CONF_DEVICE_NAME,
@@ -46,12 +46,12 @@ from .helpers import (
     build_binary_sensor_unique_id_for_entry,
     build_evse_unique_id_for_entry,
     build_pv_inverter_unique_id_for_entry,
-    has_bess,
     has_mid,
     has_pcs,
     resolve_evse_display_suffix,
     resolve_pv_display_suffixes,
 )
+from .pv_binding import solar_card_reads_a_source
 from .runtime import SpanPanelConfigEntry
 from .util import (
     EMPTY_EVSE,
@@ -866,7 +866,7 @@ def _create_pv_link_sensors(
         for key in snapshot.pv_inverters
         if key in identity.inverter_links
     ]
-    if identity.solar_link:
+    if identity.solar_link and solar_card_reads_a_source(identity, snapshot):
         source = identity.source(snapshot)
         configured_name = coordinator.config_entry.data.get(
             CONF_DEVICE_NAME, coordinator.config_entry.title
@@ -927,14 +927,14 @@ async def async_setup_entry(
     # none.
     entities.append(SpanPanelBinarySensor(coordinator, GRID_ISLANDABLE_SENSOR))
 
-    # Add BESS connected sensor on the BESS sub-device when battery is commissioned,
-    # reading the battery the card is bound to (`bess_binding`).
-    if has_bess(snapshot):
+    # Add the BESS connected sensor on the battery card while the battery the
+    # card reads is published (`bess_binding`), as the card's sensors are.
+    identity = config_entry.runtime_data.bess_binding
+    if battery_card_reads_a_battery(identity, snapshot):
         panel_name = (
             coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
             or "Span Panel"
         )
-        identity = config_entry.runtime_data.bess_binding
 
         bess_info = resolve_sub_device_info(
             coordinator.hass,

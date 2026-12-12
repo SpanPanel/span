@@ -47,7 +47,6 @@ from custom_components.span_panel.sensor import async_setup_entry as sensor_setu
 from custom_components.span_panel.sensor_definitions import (
     CIRCUIT_SENSORS,
     PV_METADATA_SENSORS,
-    PV_POWER_SENSOR,
 )
 from custom_components.span_panel.util import (
     SUB_DEVICE_PV,
@@ -143,14 +142,14 @@ def _device_of(hass: HomeAssistant, unique_ids: dict[str, str], unique_id: str) 
 
 
 def solar_unique_ids(serial: str, *, link: bool = True) -> dict[str, str]:
-    """`{suffix: unique_id}` of the Solar card's PV entities, built as the entities build them."""
-    ids = {"pv_power": build_panel_unique_id(serial, PV_POWER_SENSOR.key)}
-    ids.update(
-        {
-            description.key: build_panel_unique_id(serial, description.key)
-            for description in PV_METADATA_SENSORS
-        }
-    )
+    """`{suffix: unique_id}` of the Solar card's PV entities, built as the entities build them.
+
+    Not PV Power, the panel's own reading, which is on the panel's device.
+    """
+    ids = {
+        description.key: build_panel_unique_id(serial, description.key)
+        for description in PV_METADATA_SENSORS
+    }
     if link:
         ids[PV_PANEL_LINK_KEY] = build_binary_sensor_unique_id(serial, PV_PANEL_LINK_KEY)
     return ids

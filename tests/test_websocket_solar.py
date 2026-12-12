@@ -87,20 +87,18 @@ def _circuit_power(hass: HomeAssistant, entry: MockConfigEntry, circuit_id: str)
 
 
 def _site_power(hass: HomeAssistant, entry: MockConfigEntry, snapshot: SpanPanelSnapshot) -> str:
-    """PV Power, found on the Solar device itself rather than by the handler's own lookup.
+    """PV Power, found on the panel's device itself rather than by the handler's own lookup.
 
     Required to exist, so that a lookup that found nothing cannot pass by
     matching a handler that also found nothing.
     """
     serial = snapshot.serial_number
-    solar = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, f"{serial}_pv"), entry.entry_id
-    )
-    assert solar is not None
+    panel = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, serial), entry.entry_id)
+    assert panel is not None
     unique_id = build_panel_unique_id(serial, PV_POWER_SENSOR.key)
     matches = [
         row.entity_id
-        for row in er.async_entries_for_device(er.async_get(hass), solar.id)
+        for row in er.async_entries_for_device(er.async_get(hass), panel.id)
         if row.domain == "sensor" and row.unique_id == unique_id
     ]
     assert len(matches) == 1, matches
@@ -215,29 +213,28 @@ async def test_inverter_card_entities_never_take_the_circuits_power_role(
     assert isinstance(block, dict) and block["power_entity_id"] == _circuit_power(hass, entry, C2)
 
 
-async def test_pv_with_no_inverter_published_still_gets_a_site_block(hass: HomeAssistant) -> None:
-    """The Solar device exists whenever PV is commissioned, so the card must never meet it without a block (review I-1)."""
+async def test_pv_with_no_inverter_published_gets_no_solar_device(hass: HomeAssistant) -> None:
+    """The PV flow alone is PV Power on the panel's device, with no Solar device and so no block."""
     snapshot = _no_inverter_published()
     entry = add_panel_entry(hass, "entry-ws-none", snapshot.serial_number)
     await _setup(hass, entry, snapshot)
 
     solar = _solar_by_identifier(hass, await _topology(hass, entry))
 
-    assert solar == {
-        f"{snapshot.serial_number}_pv": {
-            "role": "site",
-            "vendor": None,
-            "model": None,
-            "feed_circuit_id": None,
-            "power_entity_id": None,
-            "site_power_entity_id": _site_power(hass, entry, snapshot),
-        }
-    }
+    assert solar == {}
+    assert (
+        dr.async_get(hass).async_get_device_by_identifier(
+            (DOMAIN, f"{snapshot.serial_number}_pv"), entry.entry_id
+        )
+        is None
+    )
+    _site_power(hass, entry, snapshot)
 
 
-async def test_a_pending_record_with_no_inverter_published_keeps_the_bound_circuit(
+async def test_a_pending_record_with_no_inverter_published_has_no_solar_block(
     hass: HomeAssistant,
 ) -> None:
+    """The bound circuit published without its source builds no Solar device; PV Power stays on the panel's."""
     one = schema_one_snapshot()
     entry = add_panel_entry(hass, "entry-ws-pending", one.serial_number)
     await _unload(await _setup(hass, entry, one))
@@ -245,12 +242,8 @@ async def test_a_pending_record_with_no_inverter_published_keeps_the_bound_circu
     await _setup(hass, entry, none)
     assert entry.runtime_data.pv_binding.bound_key == C
 
-    site = _solar_by_identifier(hass, await _topology(hass, entry))[f"{none.serial_number}_pv"]
-
-    assert isinstance(site, dict)
-    assert site["feed_circuit_id"] == C and site["power_entity_id"] == _circuit_power(
-        hass, entry, C
-    )
+    assert _solar_by_identifier(hass, await _topology(hass, entry)) == {}
+    _site_power(hass, entry, none)
 
 
 async def test_pv_power_another_entry_registered_is_not_this_panels(hass: HomeAssistant) -> None:

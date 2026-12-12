@@ -304,7 +304,9 @@ class. In place Core writes no base, and the listener keeps it current (§5.3).
   offer: the device part is Core's). The charger's device name carries the suffix the naming flag chooses (§4.1), so these sensors' displayed names and composed
   IDs differ by mode, as the charger's own do.
 - **Everything not a circuit entity** (panel, BESS, MID, EVSE, PV, binary sensors, adopted properties, and circuit-scoped extension entities, which stay on the
-  panel's device): stock behavior, label-composed.
+  panel's device): stock behavior, label-composed. Battery Power and PV Power that the power-flow move took off the Battery and Solar cards with no area of
+  their own carry card-named labels, "Battery Battery Power" (`battery_power_from_battery_card`) and "Solar PV Power" (`pv_power_from_solar_card`), so the name
+  composed on the panel's device is the one composed on the card (§6.4).
 
 ### 4.6 Legacy `use_device_prefix`
 
@@ -533,6 +535,36 @@ and setup goes on.
 The device's name is rebuilt from the suffix at every setup (§4.2). Two batteries told apart only by number are numbered in the order of their device ids, not
 their keys, so a moved key leaves each device its number and its name.
 
+### 6.4 Battery Power and PV Power moved to the panel's device (2.4.0)
+
+Battery Power (`span_{serial}_battery_power`) was on the Battery card (`{serial}_bess`) from 2.0.8, and PV Power (`span_{serial}_pv_power`) on the Solar card
+(`{serial}_pv`) from 2.1.0. Both are the panel's own readings and are built on the panel's device. At every setup, after the panel's device is registered and
+before the platforms are forwarded, `power_flow_move.async_move_power_flows_to_panel` moves a row it finds on its card, in this entry, to the panel's device. A
+row already on the panel's device, or on any other device, is left exactly as it is, so the move is decided from the registry and needs no record. It moves a
+row whose entity is not built at this setup too: left on the card, the row would go with the card when its owner deletes it.
+
+- **Area.** An entity with no area of its own is in its device's area. Where the row has none and the card's area differs from the panel's, the card's area is
+  written as the row's own. Where the card has none and the panel has one, the entity is in the panel's area from then on, and the notice lists it. No other
+  area is written, then or later.
+- **Name.** A row with no area of its own had the card's name in front of its label. It takes the card-named translation key, so the name composed on the
+  panel's device is the one composed on the card, "Span Panel Battery Battery Power". Each language's card-named label is the card's English word before that
+  language's own label, as the cards' names were never translated. A row with an area of its own showed its label alone and keeps the standard key. The row's
+  `translation_key` is the marker `power_flow_description` reads back at construction; Core writes it again from the entity at every add, so it keeps itself.
+- **What is written.** One `async_update_entity` call writes `device_id`, the area where the rule above says, and, for a card-named row, `translation_key` and
+  `original_name` (in the configured language). Then `async_get_or_create` writes the card-named row's `object_id_base`, in the language Core uses for entity
+  ids. Both are what the platform's add writes a moment later; written here, a row not built at this setup has them too. The registry `name` is never written,
+  and neither is any `entity_id` or unique id.
+- **What it keeps.** Where neither device is renamed, the entity has no registry `name`, and the card's area is the panel's, the `friendly_name`, the composed
+  name, the area and the ID Recreate composes are all as before (R1). An area of its own changes `friendly_name` to the panel's name and the label; a card in
+  another area than the panel's drops the panel's name from the composed name; a registry `name`, or a renamed panel or card, puts the panel's name in front.
+  The notice `power_flows_moved` lists the displayed names and areas that changed.
+- **A row disabled with its card.** `disabled_by` is not written. A row disabled because its card was (`DEVICE`) is enabled by Core, which derives `disabled_by`
+  again from the new device, and Core's disabled-entity handler reloads the entry once, 30 seconds later. This is accepted and listed in the notice, so the
+  owner can disable it again. A row the owner disabled (`USER`) stays disabled.
+
+A new install builds both rows on the panel's device under the standard keys: `sensor.span_panel_battery_power` and `sensor.span_panel_pv_power`, where an
+upgraded install keeps `…_battery_battery_power` and `…_solar_pv_power`. The two shapes differ by install date, as the Solar card's do (`test_pv_device.py`).
+
 ## 7. Offers that are legitimate — and the ones that are not fully avoidable
 
 Recreate offers a different ID only where the user's own configuration composes one. The README's Entity Naming Pattern section gives users the general rule:
@@ -560,6 +592,8 @@ circuit-numbers offer. The other rows, the three uncaused ones among them, are s
 | Unnamed circuit in circuit-names mode whose ID carries `single_circuit`/`power_2`                                 | `circuit_7…`                                                                        | **uncaused** — no computed identifier reproduces both eras; accepted and documented                                                                            |
 | Unnamed charger circuit whose sensors are not on the charger's device, in circuit-names mode, on `ev_charger` IDs | `circuit_7…`                                                                        | **uncaused** — the circuit's device is named by its tabs (noted below); accepted and documented, by the maintainer's ruling of 2026-11-15                      |
 | Inverter card a remote CT feeds, on a panel with several inverters, either mode                                   | `…_remote_ct_3_{pv_panel_link, pv_nameplate_capacity, pv_product, pv_vendor}`       | **uncaused** — the card's name was built from the remote CT's wire id, which no name may be; accepted and documented, by the maintainer's ruling of 2026-11-20 |
+| Battery Power or PV Power whose card was in another area than the panel's at the move (§6.4)                      | the area in front and the panel's name gone: `sensor.<area>_battery_battery_power`  | caused by the area the user gave the card; written to keep it                                                                                                  |
+| Battery Power or PV Power with an area of its own at the move (§6.4)                                              | its label alone, unchanged: `sensor.<area>_battery_power`                           | user assigned the area                                                                                                                                         |
 
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"
@@ -599,6 +633,7 @@ Anything not in this table that Recreate offers on an unchanged install is a bug
 - [ ] `ENTITY_ID_SUFFIX_FORMS` gains an entry only for a form found to have shipped; `NEW_ENTITY_ID_SUFFIX_WORDS` and it stay in one-to-one correspondence
       (`test_every_form_table_entry_has_a_new_wording_and_vice_versa`).
 - [ ] A reworded description label adds the old label to `legacy_names` so §6.1 still recognizes what 2.0.8 wrote.
+- [ ] `translation_key` and `original_name` are written outside an add in one place, the power-flow move (§6.4).
 - [ ] Unique IDs and circuit device identifiers are untouched by any of this; `CIRCUIT_SUFFIX_MAPPING` is closed. `device_id_rekey` re-keys both once,
       deliberately, when firmware gives a panel's circuits new device ids. It keeps every `entity_id` and device registry id, so R5 holds. It keeps every name
       and base too, except one built from the raw id by the `Circuit {circuit id}` fallback of `construct_circuit_identifier_from_tabs`, for a circuit with no
