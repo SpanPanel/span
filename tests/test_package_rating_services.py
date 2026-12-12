@@ -26,7 +26,12 @@ from custom_components.span_panel.services import (
     _build_set_circuit_package_ratings_schema,
 )
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import register_panel_device
 
 SERVICE_A = 100
@@ -70,6 +75,7 @@ async def _loaded_panel(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     entry.mock_state(hass, ConfigEntryState.LOADED)

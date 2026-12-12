@@ -292,6 +292,16 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # power sensor.
         "circuit.nominal_voltage_v": Producibility.UNMAPPED,
         "circuit.protection_functions": Producibility.UNMAPPED,
+        # What a circuit says about itself, attributes of its power sensor and
+        # fields of its topology record beside `poles` (`helpers.circuit_facts`).
+        # The adapter maps a row for each where a panel declares the property,
+        # and its reference payload declares none of them. `poles` is not here:
+        # the reference payload declares `breaker/poles`, so that read is a
+        # residual of every entity carrying the `voltage` attribute.
+        "circuit.tags": Producibility.UNMAPPED,
+        "circuit.locations": Producibility.UNMAPPED,
+        "circuit.dedicated": Producibility.UNMAPPED,
+        "circuit.connection_point": Producibility.UNMAPPED,
         # Panel readings created only where the panel declares them, each read by
         # a `NO_SOURCE_FIELD` description: the adapter's reference payload
         # declares none of them. The upstream protection rating is also the
@@ -299,12 +309,22 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         "panel.busbar_current_a": Producibility.UNMAPPED,
         "panel.frequency_hz": Producibility.UNMAPPED,
         "panel.upstream_protection_rating_a": Producibility.UNMAPPED,
+        # The utility service rating, shown as the grid power sensor's
+        # `service_rating` attribute (`SpanPanelCurrentPowerSensor`). The adapter
+        # maps a row where the upstream lugs declare `connection/service-rating`,
+        # and its reference payload declares none. Never the mains limit.
+        "panel.service_rating_a": Producibility.UNMAPPED,
         # Whether the upstream lugs are the utility connection point, shown as
         # the grid power sensor's `at_service_entrance` attribute
-        # (`SpanPanelPowerSensor.extra_state_attributes`). The library answers
+        # (`SpanPanelCurrentPowerSensor.extra_state_attributes`). The library answers
         # it from the lugs' `connection/fed-by-device-id` and maps no row for
         # it: topology, not a reading.
         "panel.lugs_at_service_entrance": Producibility.UNMAPPED,
+        # What the feedthrough feeds, shown as the feedthrough power sensor's
+        # `feeds_role` attribute (`SpanPanelFeedthroughPowerSensor`). The
+        # adapter maps a row where the downstream lugs declare
+        # `connection/feeds-role`, and its reference payload declares none.
+        "panel.feedthrough_feeds_role": Producibility.UNMAPPED,
         # What a circuit's `connection/feeds-role` declares, which orients its
         # power and Net Energy as generation where the role is solar
         # (`energy_orientation.circuit_is_generation`).
@@ -349,6 +369,15 @@ RESIDUAL_EXEMPT_PATHS: Mapping[str, Producibility] = MappingProxyType(
         # charger, and those do have a row, so they are plain declarations
         # rather than entries here.
         "battery.connected": Producibility.UNMAPPED,
+        # The `unit_count` attribute of the battery and PV Nameplate Capacity
+        # sensors, on the battery and the solar cards
+        # (`sensor_panel._unit_count_attributes`). The library reads the
+        # `connection/count` of the circuit or lugs that names the unit onto the
+        # unit's record and maps no row for it: a qualifier of the unit, not a
+        # reading of the connection. Hence an entry here rather than a residual
+        # declaration.
+        "battery.unit_count": Producibility.UNMAPPED,
+        "pv.unit_count": Producibility.UNMAPPED,
         # Whether a circuit's relay can be commanded, from
         # `switch/relay-controllable`. A gate rather than a reading: it decides
         # whether a circuit gets a switch and a priority select
@@ -495,6 +524,7 @@ def residual_field_paths() -> frozenset[str]:
         binary_sensor,
         select,
         sensor_circuit,
+        sensor_panel,
         switch,
     )
     from .entity import SpanPanelEntity  # pylint: disable=import-outside-toplevel
@@ -525,6 +555,7 @@ def platform_descriptions() -> tuple[EntityDescription, ...]:
     # the leaf `runtime` module -- but this loop is the module's own and stays.)
     from .binary_sensor import (  # pylint: disable=import-outside-toplevel
         BESS_CONNECTED_SENSOR,
+        BESS_UNIT_CONNECTED_SENSOR,
         BINARY_SENSORS,
         EVSE_BINARY_SENSORS,
         EVSE_PANEL_LINK_SENSOR,
@@ -547,6 +578,7 @@ def platform_descriptions() -> tuple[EntityDescription, ...]:
         EVSE_LOCK,
         GRID_ISLANDABLE_SENSOR,
         BESS_CONNECTED_SENSOR,
+        BESS_UNIT_CONNECTED_SENSOR,
         PCS_ACTIVE_SENSOR,
         PV_PANEL_LINK_SENSOR,
         PV_INVERTER_LINK_SENSOR,

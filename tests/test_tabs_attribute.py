@@ -9,7 +9,11 @@ from custom_components.span_panel.helpers import (
 
 
 def _make_circuit(tabs: list[int], instant_power_w: float = 100.0) -> SpanCircuitSnapshot:
-    """Create a minimal SpanCircuitSnapshot for tab/voltage tests."""
+    """Create a minimal SpanCircuitSnapshot for tab/voltage tests.
+
+    Its breaker has one pole per space, as every captured breaker publishes;
+    the voltage is inferred from that pole count, not from the spaces.
+    """
     return SpanCircuitSnapshot(
         circuit_id="test",
         name="Test Circuit",
@@ -22,6 +26,7 @@ def _make_circuit(tabs: list[int], instant_power_w: float = 100.0) -> SpanCircui
         is_user_controllable=True,
         is_sheddable=True,
         is_never_backup=False,
+        poles=len(tabs) or None,
     )
 
 

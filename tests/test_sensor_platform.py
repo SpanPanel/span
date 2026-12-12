@@ -35,6 +35,7 @@ from .factories import (
     SpanEvseSnapshotFactory,
     SpanPVSnapshot,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import register_panel_device
@@ -213,6 +214,7 @@ def test_build_evse_device_info_map_uses_feed_circuit_and_display_suffix(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -256,6 +258,7 @@ def test_create_circuit_sensors_honors_optional_net_sensors(hass: HomeAssistant)
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -298,6 +301,7 @@ def test_create_battery_sensors_returns_expected_entities_when_bess_present(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -330,6 +334,7 @@ def test_create_power_flow_sensors_gate_pv_and_site_flow(hass: HomeAssistant) ->
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -361,6 +366,7 @@ def test_create_evse_sensors_creates_all_descriptions_for_each_charger(hass: Hom
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 

@@ -3,6 +3,8 @@
     "masked-circuit-1": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-1",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 1",
@@ -25,6 +28,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +38,14 @@
       "tabs": [
         1
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-10": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-10",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +61,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 10",
@@ -61,6 +69,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -70,11 +79,14 @@
       "tabs": [
         10
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-11": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-11",
       "device_type": "circuit",
       "entities": {
@@ -90,6 +102,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 11",
@@ -97,6 +110,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -106,11 +120,16 @@
       "tabs": [
         11
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 120.0
     },
     "masked-circuit-12": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-12",
       "device_type": "circuit",
       "entities": {
@@ -126,6 +145,10 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT",
+        "OFFICE"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 12",
@@ -133,6 +156,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -142,11 +166,14 @@
       "tabs": [
         12
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-13": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-13",
       "device_type": "circuit",
       "entities": {
@@ -162,6 +189,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 13",
@@ -169,6 +197,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -179,11 +208,16 @@
         13,
         15
       ],
+      "tags": [
+        "MINI_SPLIT_AC_HP"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-14": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-14",
       "device_type": "circuit",
       "entities": {
@@ -199,6 +233,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 14",
@@ -206,6 +243,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -215,11 +253,14 @@
       "tabs": [
         14
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-15": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-15",
       "device_type": "circuit",
       "entities": {
@@ -235,6 +276,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 15",
@@ -242,6 +284,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -251,11 +294,16 @@
       "tabs": [
         16
       ],
+      "tags": [
+        "FRIDGE"
+      ],
       "voltage": 120.0
     },
     "masked-circuit-16": {
       "always_on": false,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-16",
       "device_type": "circuit",
       "entities": {
@@ -271,6 +319,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 16",
@@ -278,6 +327,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -288,11 +338,16 @@
         17,
         19
       ],
+      "tags": [
+        "OVEN"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-17": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-17",
       "device_type": "circuit",
       "entities": {
@@ -308,6 +363,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 17",
@@ -315,6 +371,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -325,12 +382,17 @@
         18,
         20
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-18": {
       "always_on": false,
       "breaker_rating_a": 60.0,
-      "device_id": null,
+      "connection_point": null,
+      "dedicated": true,
+      "device_id": "MASKED-PANEL_circuit_masked-circuit-18",
       "device_type": "evse",
       "entities": {
         "breaker_rating": "sensor.span_panel_ev_charger_circuit_18_breaker_rating",
@@ -338,11 +400,14 @@
         "current": "sensor.span_panel_ev_charger_circuit_18_current",
         "net_energy": "sensor.span_panel_ev_charger_circuit_18_net_energy",
         "power": "sensor.span_panel_ev_charger_circuit_18_power",
-        "produced_energy": "sensor.span_panel_ev_charger_circuit_18_produced_energy"
+        "produced_energy": "sensor.span_panel_ev_charger_circuit_18_produced_energy",
+        "select": "select.span_panel_circuit_18_circuit_priority",
+        "switch": "switch.span_panel_circuit_18_breaker"
       },
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 18",
@@ -350,6 +415,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -360,11 +426,16 @@
         21,
         23
       ],
+      "tags": [
+        "EVSE"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-19": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-19",
       "device_type": "circuit",
       "entities": {
@@ -380,6 +451,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 19",
@@ -387,6 +459,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -397,11 +470,16 @@
         22,
         24
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-2": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-2",
       "device_type": "circuit",
       "entities": {
@@ -417,6 +495,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 2",
@@ -424,6 +505,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -433,11 +515,14 @@
       "tabs": [
         2
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-20": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-20",
       "device_type": "circuit",
       "entities": {
@@ -453,6 +538,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 20",
@@ -460,6 +546,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -469,11 +556,16 @@
       "tabs": [
         25
       ],
+      "tags": [
+        "SMOKE_CO_DETECTOR"
+      ],
       "voltage": 120.0
     },
     "masked-circuit-21": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-21",
       "device_type": "circuit",
       "entities": {
@@ -489,6 +581,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 21",
@@ -496,6 +589,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -506,11 +600,16 @@
         26,
         28
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-22": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-22",
       "device_type": "circuit",
       "entities": {
@@ -526,6 +625,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 22",
@@ -533,6 +635,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -542,11 +645,14 @@
       "tabs": [
         30
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-23": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-23",
       "device_type": "circuit",
       "entities": {
@@ -562,6 +668,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 23",
@@ -569,6 +676,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -578,11 +686,14 @@
       "tabs": [
         32
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-24": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-24",
       "device_type": "circuit",
       "entities": {
@@ -598,6 +709,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 24",
@@ -605,6 +717,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -615,11 +728,16 @@
         34,
         36
       ],
+      "tags": [
+        "DRYER"
+      ],
       "voltage": 240.0
     },
     "masked-circuit-3": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-3",
       "device_type": "circuit",
       "entities": {
@@ -635,6 +753,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "HALLWAY"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 3",
@@ -642,6 +763,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -651,11 +773,14 @@
       "tabs": [
         3
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-4": {
       "always_on": true,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-4",
       "device_type": "circuit",
       "entities": {
@@ -669,6 +794,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 4",
@@ -676,6 +802,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -685,11 +812,16 @@
       "tabs": [
         4
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 120.0
     },
     "masked-circuit-5": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-5",
       "device_type": "circuit",
       "entities": {
@@ -705,6 +837,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 5",
@@ -712,6 +847,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -721,11 +857,14 @@
       "tabs": [
         5
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-6": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-6",
       "device_type": "circuit",
       "entities": {
@@ -741,6 +880,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "LAUNDRY_ROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 6",
@@ -748,6 +890,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -757,11 +900,14 @@
       "tabs": [
         6
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-7": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": true,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-7",
       "device_type": "circuit",
       "entities": {
@@ -777,6 +923,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 7",
@@ -784,6 +931,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -793,11 +941,16 @@
       "tabs": [
         7
       ],
+      "tags": [
+        "DISHWASHER"
+      ],
       "voltage": 120.0
     },
     "masked-circuit-8": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-8",
       "device_type": "circuit",
       "entities": {
@@ -813,6 +966,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 8",
@@ -820,6 +974,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -829,11 +984,14 @@
       "tabs": [
         8
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "masked-circuit-9": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": false,
       "device_id": "MASKED-PANEL_circuit_masked-circuit-9",
       "device_type": "circuit",
       "entities": {
@@ -849,6 +1007,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Circuit 9",
@@ -856,6 +1015,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -864,6 +1024,10 @@
       "shared_relay_group": null,
       "tabs": [
         9
+      ],
+      "tags": [
+        "FURNACE",
+        "WATER_HEATER"
       ],
       "voltage": 120.0
     }

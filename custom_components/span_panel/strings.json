@@ -596,10 +596,10 @@
       "message": "The panel does not publish a breaker rating for this circuit, so ratings cannot be copied from the SPAN app for it."
     },
     "package_ratings_no_service_rating": {
-      "message": "The panel does not publish a service rating, so ratings copied from the SPAN app cannot be checked against it."
+      "message": "The panel does not publish a mains rating (its main breaker, else the protection ahead of it), so ratings copied from the SPAN app cannot be checked against it."
     },
     "package_ratings_not_arrived": {
-      "message": "The panel has not reported this circuit's rating, its breaker space or its service rating, which copied ratings are checked against, so they cannot be checked."
+      "message": "The panel has not reported this circuit's rating, its breaker space or its mains rating (its main breaker, else the protection ahead of it), which copied ratings are checked against, so they cannot be checked."
     },
     "package_ratings_panel_describes_breakers": {
       "message": "This panel publishes each circuit of a multi-load breaker with its own rating, and current monitoring judges circuits that share a meter against those ratings, so there are no ratings to copy from the SPAN app."
@@ -614,7 +614,7 @@
       "message": "The first rating must be the {panel_rating} A the panel publishes for this circuit. Enter the ratings in the order the SPAN app shows them."
     },
     "package_ratings_above_service_rating": {
-      "message": "The ratings copied from the SPAN app add up to more than the panel's service rating of {service_rating} A."
+      "message": "The ratings copied from the SPAN app add up to more than the panel's mains rating of {service_rating} A (its main breaker, else the protection ahead of it)."
     },
     "package_ratings_circuit_unknown": {
       "message": "This panel has no circuit with that id."
@@ -724,7 +724,7 @@
     },
     "set_circuit_package_ratings": {
       "name": "Set circuit package ratings",
-      "description": "Copy a tandem breaker's ratings from the SPAN app, in the order it shows them (20-30A is [20, 30]), so current monitoring judges the circuit's space against both breakers together. The first must be the rating the panel publishes for the circuit, and the panel's rating alone clears them. The Breaker Rating sensor keeps showing the panel's rating. Offered only for a circuit in one or two breaker spaces, with both breakers together no more than the panel's service rating, and not on a panel that publishes each circuit of a multi-load breaker with its own rating. A copy for a circuit across two spaces is kept but not applied, because the panel reports only the average of that circuit's two legs, which can hide an overloaded leg.",
+      "description": "Copy a tandem breaker's ratings from the SPAN app, in the order it shows them (20-30A is [20, 30]), so current monitoring judges the circuit's space against both breakers together. The first must be the rating the panel publishes for the circuit, and the panel's rating alone clears them. The Breaker Rating sensor keeps showing the panel's rating. Offered only for a circuit in one or two breaker spaces, with both breakers together no more than the panel's mains rating (its main breaker, else the protection ahead of it), and not on a panel that publishes each circuit of a multi-load breaker with its own rating. A copy for a circuit across two spaces is kept but not applied, because the panel reports only the average of that circuit's two legs, which can hide an overloaded leg.",
       "fields": {
         "circuit_id": {
           "name": "Circuit",

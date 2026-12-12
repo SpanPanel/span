@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.const import CONF_ACCESS_TOKEN
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from span_panel_api import (
     MaskedTree,
     SpanMqttClient,
@@ -24,9 +24,11 @@ from .const import (
     CONF_EBUS_BROKER_USERNAME,
     CONF_HOP_PASSPHRASE,
     CONF_PANEL_CA_PEM,
+    DOMAIN,
     PANEL_CA_PENDING,
 )
 from .counter_plausibility import implausible_counters
+from .extension import battery_key_of_scope, charger_key_of_scope
 from .helpers import (
     has_solar_source,
     identity_digest,
@@ -35,8 +37,15 @@ from .helpers import (
 )
 from .runtime import SpanPanelConfigEntry, loaded_runtime_data
 from .schema_validation import SchemaFindings
+from .util import (
+    SUB_DEVICE_BESS,
+    SUB_DEVICE_EVSE,
+    battery_key_of_device_identifier,
+    charger_key_of_device_identifier,
+)
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding, BessBindingMode
     from .pv_binding import PvBinding, PvBindingMode
 
 TO_REDACT = {
@@ -73,7 +82,9 @@ class EntityRow(TypedDict):
     device_id: str | None
 
 
-def _entity_registry_rows(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> list[EntityRow]:
+def _entity_registry_rows(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> list[EntityRow]:
     """Every registry entry this config entry owns, with the fields that explain it.
 
     The registry is where an upgrade complaint is actually settled, and none of it
@@ -92,14 +103,29 @@ def _entity_registry_rows(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> l
 
     Safe by construction rather than by redaction, which is the rule this payload
     is built to: every field is registry bookkeeping. `unique_id` embeds the panel
-    serial, which `panel.serial_number` already carries.
+    serial, which `panel.serial_number` already carries. An entity on a
+    battery's own card also embeds that card's battery key, which is usually
+    the battery's serial, and one on a charger's card the charger's key, its
+    serial; each is shown where it appears as the `battery` and `evse` blocks
+    show it (`shown_sub_device_key`), so the row still says which card it is
+    on.
     """
     registry = er.async_get(hass)
+    cards = _keyed_cards(hass, entry, snapshot)
+
+    def unique_id_shown(registry_entry: er.RegistryEntry) -> str:
+        card = None if registry_entry.device_id is None else cards.get(registry_entry.device_id)
+        if card is None:
+            return registry_entry.unique_id
+        return registry_entry.unique_id.replace(
+            f"_{card.token}_{card.key}", f"_{card.token}_{card.shown}"
+        )
+
     return sorted(
         (
             EntityRow(
                 entity_id=registry_entry.entity_id,
-                unique_id=registry_entry.unique_id,
+                unique_id=unique_id_shown(registry_entry),
                 disabled_by=registry_entry.disabled_by.value
                 if registry_entry.disabled_by
                 else None,
@@ -375,6 +401,161 @@ def _pv(snapshot: SpanPanelSnapshot, identity: PvBinding) -> PvBlock:
     }
 
 
+class BatteryRow(TypedDict):
+    """One battery in the `battery` section: where it is fed from, its link, and whether it has a card of its own."""
+
+    feed_circuit_id: str | None
+    connected: bool | None
+    own_card: bool
+
+
+class BatteryBlock(TypedDict):
+    """The `battery` section. Typed so the shape is checked, not described.
+
+    `connected`, `soe_percentage` and `soe_kwh` are what the battery card
+    reads. Every key that names a battery goes through `_battery`'s `shown`, so
+    a serial cannot reach the payload undigested by a field added beside the
+    others.
+    """
+
+    connected: bool | None
+    soe_percentage: float | None
+    soe_kwh: float | None
+    mode: BessBindingMode
+    bound_key: str | None
+    legacy_battery_key: str | None
+    card_reads: str | None
+    batteries: dict[str, BatteryRow]
+
+
+def shown_sub_device_key(key: str, feed_circuit_id: str | None) -> str:
+    """Return a battery's or a charger's key as diagnostics show it: its feeding circuit's id as `circuits` shows it, else digested.
+
+    A battery's key is its serial, else the circuit feeding it, else its
+    device id; a charger's is its serial, else its device id. A device id can
+    embed a serial too, so every key but a circuit's is digested as the
+    capability tokens are. A key no device holds now -- a card's from before
+    its key moved -- has no feeding circuit, and is digested too.
+    """
+    if feed_circuit_id is not None and key == feed_circuit_id:
+        return key
+    return identity_digest(key)
+
+
+def _shown_battery_key(snapshot: SpanPanelSnapshot, key: str) -> str:
+    """Return a battery key as diagnostics show it (`shown_sub_device_key`)."""
+    battery = snapshot.batteries.get(key)
+    return shown_sub_device_key(key, None if battery is None else battery.feed_circuit_id)
+
+
+def _shown_charger_key(snapshot: SpanPanelSnapshot, key: str) -> str:
+    """Return a charger key as diagnostics show it (`shown_sub_device_key`)."""
+    charger = snapshot.evse.get(key)
+    return shown_sub_device_key(key, None if charger is None else charger.feed_circuit_id)
+
+
+@dataclass(frozen=True, slots=True)
+class _KeyedCard:
+    """A card whose identifier, and its entities' unique ids, carry a device's key after `_{token}_`."""
+
+    token: str
+    """`bess` for a battery's own card, `evse` for a charger's."""
+
+    key: str
+    shown: str
+    """The key as diagnostics show it."""
+
+
+def _keyed_cards(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> dict[str, _KeyedCard]:
+    """`{registry device id: card}` for every battery's own card and charger's card this entry registers, current or not."""
+    panel_identifier = snapshot.serial_number
+    cards: dict[str, _KeyedCard] = {}
+    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        for domain, identifier in device.identifiers:
+            if domain != DOMAIN:
+                continue
+            battery_key = battery_key_of_device_identifier(panel_identifier, identifier)
+            if battery_key is not None:
+                shown = _shown_battery_key(snapshot, battery_key)
+                cards[device.id] = _KeyedCard(SUB_DEVICE_BESS, battery_key, shown)
+            charger_key = charger_key_of_device_identifier(panel_identifier, identifier)
+            if charger_key is not None:
+                shown = _shown_charger_key(snapshot, charger_key)
+                cards[device.id] = _KeyedCard(SUB_DEVICE_EVSE, charger_key, shown)
+    return cards
+
+
+def _curation_shown(
+    snapshot: SpanPanelSnapshot, records: dict[str, dict[str, str]]
+) -> dict[str, dict[str, str]]:
+    """Return the curation records, each battery or charger key in a key's scope shown as `_keyed_cards` shows it.
+
+    A key is `{scope}/{node}/{property}`, a battery's own scope is
+    `bess_{battery key}` and a charger's `evse_{charger key}`; the node and
+    property are Homie ids, which hold no `/`, so the scope is everything
+    before the last two.
+    """
+    shown: dict[str, dict[str, str]] = {}
+    for key, record in records.items():
+        parts = key.rsplit("/", 2)
+        scope = parts[0] if len(parts) == 3 else None
+        battery_key = None if scope is None else battery_key_of_scope(scope)
+        charger_key = None if scope is None else charger_key_of_scope(scope)
+        if battery_key is not None:
+            scope = f"{SUB_DEVICE_BESS}_{_shown_battery_key(snapshot, battery_key)}"
+        elif charger_key is not None:
+            scope = f"{SUB_DEVICE_EVSE}_{_shown_charger_key(snapshot, charger_key)}"
+        else:
+            shown[key] = record
+            continue
+        shown["/".join((scope, *parts[1:]))] = record
+    return shown
+
+
+def _battery(snapshot: SpanPanelSnapshot, identity: BessBinding) -> BatteryBlock:
+    """Which battery the battery card reads, what it reads, and each battery's place.
+
+    Every key is shown by `_shown_battery_key`. `card_reads` is the battery
+    the card reads, `together` where it reads several batteries together, or
+    nothing yet.
+    """
+
+    def shown(key: str) -> str:
+        return _shown_battery_key(snapshot, key)
+
+    source = identity.source(snapshot)
+    reads: str | None
+    if identity.bound_key is not None:
+        reads = shown(identity.bound_key)
+    elif len(snapshot.batteries) == 1:
+        reads = shown(next(iter(snapshot.batteries)))
+    elif snapshot.batteries:
+        reads = "together"
+    else:
+        reads = None
+    legacy = snapshot.legacy_battery_key
+
+    return {
+        "connected": source.connected,
+        "soe_percentage": source.soe_percentage,
+        "soe_kwh": source.soe_kwh,
+        "mode": identity.mode,
+        "bound_key": None if identity.bound_key is None else shown(identity.bound_key),
+        "legacy_battery_key": None if legacy is None else shown(legacy),
+        "card_reads": reads,
+        "batteries": {
+            shown(key): {
+                "feed_circuit_id": battery.feed_circuit_id,
+                "connected": battery.connected,
+                "own_card": identity.has_own_card(key),
+            }
+            for key, battery in snapshot.batteries.items()
+        },
+    }
+
+
 def _panel_ca(entry: SpanPanelConfigEntry) -> dict[str, Any]:
     """How this entry's broker connection is anchored, without the PEM itself.
 
@@ -461,29 +642,23 @@ async def async_get_config_entry_diagnostics(
             "tabs": circuit.tabs,
         }
 
+    # Each charger by its key, and its node id, shown as its card's entities
+    # show it: a charger's key is its serial.
     evse_data: dict[str, dict[str, Any]] = {}
     if snapshot.evse:
         for evse_id, evse in snapshot.evse.items():
-            evse_data[evse_id] = {
-                "node_id": evse.node_id,
+            evse_data[_shown_charger_key(snapshot, evse_id)] = {
+                "node_id": shown_sub_device_key(evse.node_id, evse.feed_circuit_id),
                 "feed_circuit_id": evse.feed_circuit_id,
                 "status": evse.status,
                 "lock_state": evse.lock_state,
                 "advertised_current_a": evse.advertised_current_a,
             }
 
-    battery_data: dict[str, Any] = {}
-    if snapshot.battery:
-        battery_data = {
-            "connected": snapshot.battery.connected,
-            "soe_percentage": snapshot.battery.soe_percentage,
-            "soe_kwh": snapshot.battery.soe_kwh,
-        }
-
     return {
         "config_entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "panel_ca": _panel_ca(entry),
-        "entities": _entity_registry_rows(hass, entry),
+        "entities": _entity_registry_rows(hass, entry, snapshot),
         "panel": panel_data,
         "circuits": circuit_data,
         # One row per group of circuits that share one meter or one relay: each
@@ -503,7 +678,7 @@ async def async_get_config_entry_diagnostics(
         # the Solar device then has no inverter or solar circuit behind it.
         "pv_power_without_source_w": _pv_power_without_source(snapshot),
         "evse": evse_data,
-        "battery": battery_data,
+        "battery": _battery(snapshot, runtime_data.bess_binding),
         "pv": _pv(snapshot, runtime_data.pv_binding),
         "coordinator": {
             "panel_offline": coordinator.panel_offline,
@@ -517,5 +692,5 @@ async def async_get_config_entry_diagnostics(
         # Keys and enum values only -- no wire values, no user free text (names
         # and icons live in Core's registry, not here). Same withholding rules
         # as the adoption block above.
-        "adopted_curation": runtime_data.curation.as_dicts(),
+        "adopted_curation": _curation_shown(snapshot, runtime_data.curation.as_dicts()),
     }

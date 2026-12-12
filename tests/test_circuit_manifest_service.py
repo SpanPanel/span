@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 from pytest_homeassistant.common import MockConfigEntry
@@ -96,6 +96,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -176,6 +177,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry_a, snapshot_a.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot_a),
+            bess_binding=bess_binding_for(snapshot_a),
             setup_snapshot=snapshot_a,
         )
         entry_b.runtime_data = SpanPanelRuntimeData(
@@ -183,6 +185,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry_b, snapshot_b.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot_b),
+            bess_binding=bess_binding_for(snapshot_b),
             setup_snapshot=snapshot_b,
         )
 
@@ -229,6 +232,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -294,6 +298,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -344,6 +349,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -382,6 +388,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         # No entities registered
@@ -417,6 +424,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -453,6 +461,7 @@ class TestExportCircuitManifest:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 

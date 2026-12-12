@@ -19,6 +19,11 @@ One stem records an install rather than a capture: `r202639-e-updated-to-r202645
 r202645, which gave its circuits new device ids. It equals the `r202645-e` record except the two Downstream Current rows the updated install keeps, and
 `tests/test_expected_entities.py` holds the two to that.
 
+`release_registries/` holds what the current release registers for two stems: byte copies of `expected_entities/<stem>.json` at the release's commit, which
+`RELEASE.source` records. `tests/test_upgrade_walk.py` writes them into the registries, sets the entry up with this code and holds every row to its unique id,
+entity id, device and name, and a guard holds each copy to that commit, skipping where a shallow clone does not have it. When a release ships, re-vendor them
+from its tag and record the tag's commit.
+
 ## The historical pyproject copies
 
 `pyproject_both_blocks_redirected.toml` and `pyproject_type_checker_path_left_behind.toml` are byte copies of this repository's own `pyproject.toml`, taken from

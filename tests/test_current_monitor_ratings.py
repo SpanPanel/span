@@ -40,7 +40,7 @@ from custom_components.span_panel.services import (
     _async_register_package_rating_services,
 )
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import count_panel_describes_breakers, register_panel_device
 
 SERVICE_A: Final = 100
@@ -218,7 +218,7 @@ class TestAlerts:
     async def test_a_mains_alert_carries_the_service_rating_twice_never_user_set(
         self, hass: HomeAssistant
     ) -> None:
-        """The mains takes no package ratings: both ratings are the service rating."""
+        """The mains takes no package ratings: both ratings are the mains rating."""
         snapshot = replace(_panel(_circuit("circuit-2", 20.0, 1.0)), upstream_l1_current_a=95.0)
         monitor, _manager = await _monitor(hass, snapshot)
         alerts = async_capture_events(hass, EVENT_CURRENT_ALERT)
@@ -461,6 +461,7 @@ class TestACopySurvivesTheMonitorsOwnReset:
             panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         entry.mock_state(hass, ConfigEntryState.LOADED)

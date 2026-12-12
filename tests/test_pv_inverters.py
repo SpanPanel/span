@@ -30,11 +30,13 @@ from custom_components.span_panel import (
     async_remove_config_entry_device,
     ensure_device_registered,
 )
+from custom_components.span_panel.bess_binding import async_resolve_bess_binding
 from custom_components.span_panel.binary_sensor import (
     async_setup_entry as binary_sensor_setup_entry,
 )
 from custom_components.span_panel.const import DOMAIN, PV_PANEL_LINK_KEY
 from custom_components.span_panel.curation import async_load_curation
+from custom_components.span_panel.device_id_rekey import battery_card_rekeyer
 from custom_components.span_panel.helpers import detect_capabilities
 from custom_components.span_panel.id_builder import (
     build_binary_sensor_unique_id,
@@ -76,11 +78,15 @@ async def _setup(
 ) -> list[MockEntityPlatform]:
     """Run both platforms' setup through real `EntityPlatform`s, as a (re)load does.
 
-    In `async_setup_entry`'s order: the PV identity, then the curation overlay, then the platforms.
+    In `async_setup_entry`'s order: the PV identity and the battery binding, then the curation overlay,
+    then the platforms.
     `published` is what the coordinator holds by the time the platforms run, where
     the panel published more after setup took `snapshot`.
     """
     identity = await async_resolve_pv_binding(hass, entry, snapshot)
+    bess_binding = await async_resolve_bess_binding(
+        hass, entry, snapshot, battery_card_rekeyer(hass, entry, snapshot.serial_number)
+    )
     coordinator = _coordinator(hass, entry, published if published is not None else snapshot)
     panel_device_id = await ensure_device_registered(hass, entry, snapshot, PANEL_NAME)
     entry.runtime_data = SpanPanelRuntimeData(
@@ -88,6 +94,7 @@ async def _setup(
         panel_device_id=panel_device_id,
         curation=await async_load_curation(hass, entry),
         pv_binding=identity,
+        bess_binding=bess_binding,
         setup_snapshot=snapshot,
     )
     platforms: list[MockEntityPlatform] = []
@@ -215,7 +222,7 @@ async def test_each_inverter_gets_a_card_and_entities_keyed_by_its_circuit(
         }
         assert expected <= set(unique_ids)
         card = _device(hass, entry, f"{serial}_{SUB_DEVICE_PV}_{key}")
-        assert _classify_sub_device(card) == SUB_DEVICE_PV
+        assert _classify_sub_device(card, serial) == SUB_DEVICE_PV
         for uid in expected:
             assert _device_of(hass, unique_ids, uid).id == card.id
 
@@ -277,11 +284,15 @@ def test_every_inverter_is_a_capability_so_a_new_key_reloads() -> None:
 
 
 def test_the_identifier_grammar_reads_both_shapes() -> None:
-    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}") == SUB_DEVICE_PV
+    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}", "serial") == SUB_DEVICE_PV
     assert (
-        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{SOLAR_CIRCUIT}") == SUB_DEVICE_PV
+        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{SOLAR_CIRCUIT}", "serial")
+        == SUB_DEVICE_PV
     )
-    assert classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{UNFED_PV}") == SUB_DEVICE_PV
+    assert (
+        classify_sub_device_identifier(f"serial_{SUB_DEVICE_PV}_{UNFED_PV}", "serial")
+        == SUB_DEVICE_PV
+    )
 
 
 # ---------------------------------------------------------------------------

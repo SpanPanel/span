@@ -283,6 +283,55 @@ def with_serial(tree: RetainedTree, serial: str) -> RetainedTree:
     return renamed
 
 
+BESS_TYPE: Final = "energy.ebus.device.bess"
+
+
+def with_second_battery(tree: RetainedTree, *, device_id: str, serial: str) -> RetainedTree:
+    """Return the tree with a second battery published beside the one the capture has.
+
+    No capture publishes two battery devices, so this is the case derived rather
+    than vendored. The new battery is the capture's own, copied under
+    `device_id` and publishing `serial`, with every other value as the first
+    publishes it; a test changes those it needs told apart. It is listed after
+    the first among their parent's children, so the first stays first in tree
+    order: the battery a panel with one showed, `legacy_battery_key`. It has no
+    children of its own, and no connection names it, so nothing reports its
+    link.
+    """
+    batteries = devices_of_type(tree, BESS_TYPE)
+    assert len(batteries) == 1, f"the capture publishes {len(batteries)} batteries, not one"
+    return with_battery_like(tree, batteries[0], device_id=device_id, serial=serial)
+
+
+def with_battery_like(
+    tree: RetainedTree, source: str, *, device_id: str, serial: str
+) -> RetainedTree:
+    """Return the tree with one more battery: battery `source` copied under `device_id`, publishing `serial`.
+
+    Every other value is as `source` publishes it. It is listed last among
+    their parent's children, has no children of its own, and no connection
+    names it. `with_second_battery` is this over a capture's one battery.
+    """
+    assert device_id not in tree, f"{device_id!r} is already a device of the tree"
+    result = {other: dict(topics) for other, topics in tree.items()}
+    copied = dict(description(tree, source))
+    copied["children"] = []
+    copied["name"] = device_id
+    result[device_id] = {
+        **tree[source],
+        "$description": json.dumps(copied),
+        "info/serial-number": serial,
+    }
+    parent = copied.get("parent")
+    assert isinstance(parent, str), f"{source} names no parent"
+    listed = dict(description(result, parent))
+    children = listed.get("children")
+    assert isinstance(children, list), f"{parent} lists no children"
+    listed["children"] = [*children, device_id]
+    result[parent]["$description"] = json.dumps(listed)
+    return result
+
+
 CONNECTION_POINT: Final = "connection-point"
 """Whether the enclosure hosts a circuit or only measures it, which r202645 circuits declare."""
 

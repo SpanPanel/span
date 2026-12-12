@@ -20,6 +20,7 @@ from .energy_orientation import circuit_is_generation
 from .entity_resolver import entity_id_in_entry
 from .helpers import (
     build_panel_unique_id,
+    circuit_facts,
     circuit_has_a_breaker_switch,
     circuit_has_a_priority_select,
     construct_voltage_attribute,
@@ -232,6 +233,11 @@ async def handle_panel_topology(
             # null says so rather than the previous 120, which this branch
             # returned for every circuit that was not exactly two-pole.
             "voltage": construct_voltage_attribute(circuit),
+            # What the circuit says about itself -- `tags`, `locations`,
+            # `dedicated`, `poles` and `connection_point` -- under the names its
+            # power sensor's attributes carry them by. Each is null where the
+            # circuit has not published it; the attribute is omitted there.
+            **circuit_facts(circuit),
             "device_type": circuit.device_type,
             "relay_state": circuit.relay_state,
             "relay_state_target": circuit.relay_state_target,
@@ -280,7 +286,7 @@ async def handle_panel_topology(
             continue
 
         sub_device_entities = entities_by_device.get(dev.id, [])
-        sub_device_type = _classify_sub_device(dev)
+        sub_device_type = _classify_sub_device(dev, snapshot.serial_number)
 
         record: dict[str, Any] = {
             # The name Home Assistant shows for the device, a rename included.
@@ -380,7 +386,7 @@ def _group_of(groups: Mapping[str, tuple[str, ...]]) -> dict[str, str]:
     return {member: key for key, members in groups.items() for member in members}
 
 
-def _classify_sub_device(device_entry: dr.DeviceEntry) -> str:
+def _classify_sub_device(device_entry: dr.DeviceEntry, panel_identifier: str) -> str:
     """Classify a sub-device by its identifiers, or 'unknown'.
 
     The grammar lives with the builders that write it, in `util`, rather than
@@ -392,7 +398,7 @@ def _classify_sub_device(device_entry: dr.DeviceEntry) -> str:
     documented wire value for this field and a consumer distinguishes on it.
     """
     for _, identifier in device_entry.identifiers:
-        if (kind := classify_sub_device_identifier(identifier)) is not None:
+        if (kind := classify_sub_device_identifier(identifier, panel_identifier)) is not None:
             return kind
     return "unknown"
 

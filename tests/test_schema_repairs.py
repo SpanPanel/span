@@ -17,7 +17,7 @@ from custom_components.span_panel.schema_repairs import (
 )
 from custom_components.span_panel.schema_validation import SchemaFindings, UnitMismatch
 
-from .factories import pv_binding_for
+from .factories import bess_binding_for, pv_binding_for
 
 _PATH = "circuit.instant_power_w"
 _UNIT_PATH = "panel.l1_voltage"
@@ -769,6 +769,7 @@ async def _entities_by_declared_path(hass):
         panel_device_id=await ensure_device_registered(hass, config_entry, snapshot, "SPAN Panel"),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
 
@@ -1003,6 +1004,7 @@ async def test_a_platform_with_no_description_still_registers_its_residuals(
             "circuit.relay_state": expected,
             "circuit.name": expected,
             "circuit.tabs": expected,
+            "circuit.poles": expected,
         }
     finally:
         await _stop_scheduling(coordinator)
@@ -1089,10 +1091,12 @@ async def test_a_dead_circuit_attribute_names_the_power_sensors(hass) -> None:
             # Identity, read outside any value_fn.
             "circuit.name": expected,
             "circuit.tabs": expected,
-            # Republished as state attributes.
+            # Republished as state attributes, `poles` also as the source the
+            # voltage attribute is inferred from.
             "circuit.relay_state": expected,
             "circuit.relay_requester": expected,
             "circuit.priority": expected,
+            "circuit.poles": expected,
         }
     finally:
         await _stop_scheduling(coordinator)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from span_panel_api import (
@@ -17,6 +17,7 @@ from .coordinator import SpanPanelCoordinator
 from .energy_orientation import EnergyBinding
 from .helpers import (
     build_bess_unique_id_for_entry,
+    build_bess_unit_unique_id_for_entry,
     build_mid_unique_id_for_entry,
     build_pv_inverter_unique_id_for_entry,
     construct_panel_unique_id_for_entry,
@@ -25,6 +26,7 @@ from .helpers import (
 )
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import (
+    UNIT_COUNT_ATTRIBUTE,
     SpanBessMetadataSensorEntityDescription,
     SpanMidSensorEntityDescription,
     SpanPanelBatterySensorEntityDescription,
@@ -37,7 +39,35 @@ from .sensor_definitions import (
 from .util import EMPTY_PV
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding, OwnBatteryCard
     from .pv_binding import PvBinding
+
+
+# Keys from the panel sensors' extra_state_attributes that we omit from the
+# recorder, one set per class that publishes them. Each changes only when the panel
+# is rewired or recommissioned, its service re-rated or its firmware updated. On
+# the panel power sensors, `amperage` beside them changes with every reading, and
+# each such change would otherwise copy them into a new attribute row: `voltage` on
+# every one of them (SpanPanelPowerSensor, whose set its Current Power and Feed
+# Through Power subclasses carry in), and each subclass's own keys beside it. The
+# software version sensor's `data_model_version` and `panel_size` are kept out with
+# them. They stay on the live entity for the UI and automations. `amperage` and
+# `grid_forming_device` are not among them: one follows the reading, the other names
+# whichever device forms the grid now, and both are history worth keeping.
+_PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+_CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
+    {"at_service_entrance", "fed_by_device_type", "service_rating"}
+)
+_FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"feeds_role"})
+_SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
+    {"data_model_version", "panel_size"}
+)
+
+# The nameplate sensors' unit count changes only when units are added or removed,
+# so it is kept out of the recorder as the fixed keys above are, and stays on the
+# live entity for the UI and automations. On the four classes that render the
+# battery and PV metadata; only a nameplate sensor publishes it.
+_UNIT_COUNT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({UNIT_COUNT_ATTRIBUTE})
 
 
 def _grid_forming_device_name(snapshot: SpanPanelSnapshot) -> str | None:
@@ -108,7 +138,11 @@ class SpanPanelPanelStatus(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     # maps none for any of them -- a JSON policy document has no unit surface
     # for a row to describe. They are enumerated in `RESIDUAL_EXEMPT_PATHS` as
     # `Producibility.UNMAPPED` instead, beside the shed-forecast refinements and
-    # the PCS attributes.
+    # the PCS attributes. `mid.grid_forming_device_name`, read for
+    # `grid_forming_entity`'s attribute, is in the same position: a display
+    # name resolved from another device's description has no unit surface
+    # either, so the adapter maps no row for it, and it is an `UNMAPPED` entry
+    # in `RESIDUAL_EXEMPT_PATHS` beside the other `mid.*` reads.
 
     def __init__(
         self,
@@ -135,17 +169,28 @@ class SpanPanelPanelStatus(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
-        """The shed policy, on the sensor that says whether shedding is in force.
+        """The shed policy on `dsm_state`, and the forming device's name on `grid_forming_entity`.
 
         `dsm_state` is the entity a user already looks at to know whether the
         panel is on grid or off it, and the policy is what says what happens
-        next. Attached to that one description rather than to every sensor this
-        class renders, the same way `SpanPanelStatus` attaches the grid-forming
-        device name to `grid_forming_entity` alone.
+        next. `grid_forming_entity` states which class of source forms the
+        grid, and the name says which device of that class it is. Each is
+        attached to its one description rather than to every sensor this class
+        renders.
+
+        The name is omitted, never empty, when the helper has none: the grid
+        itself is forming, or the panel declares no MID.
         """
-        if self.entity_description.key != "dsm_state":
-            return None
-        return _shed_policy_attributes(self.coordinator.data) or None
+        key = self.entity_description.key
+        snapshot = self.coordinator.data
+        if key == "dsm_state":
+            return _shed_policy_attributes(snapshot) or None
+        if key == "grid_forming_entity":
+            forming = _grid_forming_device_name(snapshot)
+            if forming is None:
+                return None
+            return {"grid_forming_device": forming}
+        return None
 
 
 class SpanShedForecastSensor(
@@ -178,8 +223,7 @@ class SpanShedForecastSensor(
         need either a narrowing override — which mypy rejects on a mutable
         attribute — or a `getattr`, which is the same thing with the check
         removed. Keeping the description under a name of our own is what makes
-        `full_charge_fn` and `full_charge_attribute` statically checked; the same
-        move `SpanPanelPowerSensor` makes for `_description_key`.
+        `full_charge_fn` and `full_charge_attribute` statically checked.
         """
         super().__init__(data_coordinator, description, snapshot)
         self._forecast = description
@@ -303,12 +347,26 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
 class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, SpanPanelSnapshot]):
     """Span Panel hardware status sensor entity."""
 
-    # `_residual_field_paths` stays empty on purpose. `panel.wifi_ssid` was
-    # declared here while this sensor rendered the SSID; the read moved to
-    # `SpanPanelWifiLinkBinarySensor` and the declaration went with it, because
-    # the declaration exists to let a Repair name the entity that made the read.
-    # `panel.panel_size` is not declared for the older reason: the adapter maps
-    # no row for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _SOFTWARE_VERSION_SENSOR_UNRECORDED_ATTRIBUTES
+    )
+
+    _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.data_model_version",)
+    """The data model version, read for an attribute rather than by the `value_fn`.
+
+    A plain residual and not an exemption: the adapter maps
+    `info/data-model-version`, so the producible gate covers it. This class
+    renders only the software version sensor, so the declaration names no other
+    entity.
+
+    `panel.wifi_ssid` was declared here while this sensor rendered the SSID; the
+    read moved to `SpanPanelWifiLinkBinarySensor` and the declaration went with
+    it, because the declaration exists to let a Repair name the entity that made
+    the read. `panel.panel_size` is not declared: the adapter maps no row for
+    it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead.
+    """
 
     def __init__(
         self,
@@ -352,17 +410,23 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
         and written down rather than half-done and undocumented.
         `test_the_ssid_moved_off_the_software_version_sensor` pins the absence.
 
-        `panel_size` is untouched and stays here.
+        `panel_size` is untouched and stays here, and `data_model_version` sits
+        beside it: the eBus data model version the panel publishes, which says
+        which generation of the data model the firmware speaks. Omitted where the
+        panel has not published it.
+
+        No `grid_forming_device` either. It names the device forming the grid,
+        so it belongs on the Grid Forming Entity sensor, and
+        `SpanPanelPanelStatus` is the class that renders that sensor and
+        attaches it. This class never rendered it, so the attribute never
+        reached a user from here.
         """
         snapshot = self.coordinator.data
         attributes: dict[str, Any] = {}
 
         attributes["panel_size"] = snapshot.panel_size
-
-        if self.entity_description.key == "grid_forming_entity":
-            forming = _grid_forming_device_name(snapshot)
-            if forming is not None:
-                attributes["grid_forming_device"] = forming
+        if snapshot.data_model_version is not None:
+            attributes["data_model_version"] = snapshot.data_model_version
 
         return attributes or None
 
@@ -370,16 +434,19 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
 class SpanPanelBattery(
     SpanSensorBase[SpanPanelBatterySensorEntityDescription, SpanBatterySnapshot]
 ):
-    """Span Panel battery sensor entity."""
+    """The battery card's state of charge, reading the battery `bess_binding` binds the card to."""
 
     def __init__(
         self,
         data_coordinator: SpanPanelCoordinator,
         description: SpanPanelBatterySensorEntityDescription,
         snapshot: SpanPanelSnapshot,
+        identity: BessBinding,
         device_info_override: DeviceInfo | None = None,
     ) -> None:
         """Initialize the Span Panel battery sensor."""
+        # Set before the base initializer, so nothing it runs finds the entity without its source.
+        self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
 
         if device_info_override is not None:
@@ -396,16 +463,8 @@ class SpanPanelBattery(
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
-        """Get the data source for the battery sensor."""
-        return snapshot.battery
-
-
-_GRID_POWER_KEY = "instantGridPowerW"
-"""The one power sensor whose name is conditional on topology.
-
-This class backs four sensors -- grid, feedthrough, battery and PV -- and only
-the grid one reads a meter whose meaning depends on where the panel sits.
-"""
+        """Get the data source for the battery sensor: the bound battery, or the batteries together."""
+        return self._identity.source(snapshot)
 
 
 def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
@@ -443,31 +502,19 @@ def _service_entrance_was_read(coordinator: SpanPanelCoordinator) -> bool:
 class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, SpanPanelSnapshot]):
     """Panel power sensor with calculated amperage attribute.
 
-    **The grid sensor carries `at_service_entrance`.** It reads the upstream lugs'
-    meter, which is grid flow only where those lugs are the utility connection
-    point. A BESS wired ahead of the main lugs, or a panel fed by another panel,
-    leaves it metering that panel's own feed instead, and `power_flow_grid` --
-    the `Grid Power Flow` sensor -- is then the site-level figure. Both readings
-    are correct; they simply stop being the same number.
-
-    That disagreement is what this attribute exists for. Someone whose two grid
-    figures differ has no way to tell a topology from a fault, and the answer now
-    sits on the sensor they are already looking at.
-
-    Published only where it is a reading -- see `_service_entrance_was_read`. A
-    guess is worse here than no answer, because either value is one a user would
-    act on.
-
-    An attribute rather than an entity, deliberately. Topology is static -- a
-    panel's position in a chain does not change without an electrician -- so a
-    binary sensor would be a permanent row recording one unchanging boolean into
-    the database forever. It is also additive on an entity that already exists,
-    so it reaches an upgraded install without touching the registry: no
-    `entity_id`, no `unique_id`, no `state_class`, no statistics.
-
-    Not a Repair, for the reason the Repairs list means something: nothing is
-    broken and there is nothing to act on. The panel is wired the way it is wired.
+    Renders Battery Power, PV Power, Grid Power and Site Power itself, and is the
+    base of `SpanPanelCurrentPowerSensor` and `SpanPanelFeedthroughPowerSensor`,
+    which render Current Power and Feed Through Power. An attribute that
+    qualifies one sensor alone belongs to that sensor's subclass and never here,
+    where it would read as qualifying every other sensor's value too.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly, as each
+    # subclass carries this one in.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -477,7 +524,6 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         device_info_override: DeviceInfo | None = None,
     ) -> None:
         """Initialize the enhanced panel power sensor."""
-        self._description_key = description.key
         super().__init__(data_coordinator, description, snapshot)
 
         if device_info_override is not None:
@@ -499,7 +545,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         return snapshot
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any] | None:
+    def extra_state_attributes(self) -> dict[str, Any]:
         """Return additional state attributes including amperage calculation."""
         attributes: dict[str, Any] = {}
 
@@ -513,10 +559,124 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         else:
             attributes["amperage"] = None
 
-        if self._description_key == _GRID_POWER_KEY and _service_entrance_was_read(
-            self.coordinator
-        ):
-            attributes["at_service_entrance"] = self.coordinator.data.lugs_at_service_entrance
+        return attributes
+
+
+class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
+    """Current Power, which also says where this panel sits in the feed.
+
+    **It carries `at_service_entrance`.** It reads the upstream lugs' meter,
+    which is grid flow only where those lugs are the utility connection point. A
+    BESS wired ahead of the main lugs, or a panel fed by another panel, leaves it
+    metering that panel's own feed instead, and `power_flow_grid` -- the `Grid
+    Power Flow` sensor -- is then the site-level figure. Both readings are
+    correct; they simply stop being the same number.
+
+    That disagreement is what this attribute exists for. Someone whose two grid
+    figures differ has no way to tell a topology from a fault, and the answer now
+    sits on the sensor they are already looking at.
+
+    Published only where it is a reading -- see `_service_entrance_was_read`. A
+    guess is worse here than no answer, because either value is one a user would
+    act on.
+
+    **And `fed_by_device_type` beside it**: the class of the device feeding the
+    upstream lugs, as the lugs' `connection/fed-by-device-type` states it --
+    `bess` for a battery ahead of the main lugs, `distribution-enclosure` for
+    another panel. Where `at_service_entrance` says the lugs are not the utility
+    connection, this says what they are connected to instead. Omitted where the
+    lugs have not published it.
+
+    **And `service_rating`**: the utility service's rating in amperes, as the
+    upstream lugs' `connection/service-rating` states it. It describes the
+    service feeding the site, not the protection limiting this panel, so current
+    monitoring never judges against it; the mains are judged against
+    `package_ratings.mains_limit_a`. Omitted where the lugs do not declare it or
+    have not published it, never shown as 0. Read from each update's snapshot,
+    so a changed rating shows in place with no reload.
+
+    Attributes rather than entities, deliberately. Topology is static -- a
+    panel's position in a chain does not change without an electrician, nor its
+    service's rating without the utility -- so a sensor would be a permanent row
+    recording one unchanging value into the database forever. They are also
+    additive on an entity that already exists, so they reach an upgraded install
+    without touching the registry: no `entity_id`, no `unique_id`, no
+    `state_class`, no statistics.
+
+    Not a Repair, for the reason the Repairs list means something: nothing is
+    broken and there is nothing to act on. The panel is wired the way it is wired.
+
+    Its own class, not a branch on `SpanPanelPowerSensor`, because
+    `_residual_field_paths` is a `ClassVar` and that class backs five other
+    sensors. Declaring the feeding class there would claim they all read it, and
+    a Repair consults the declaration to name the entities a dead field took
+    with it.
+    """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelPowerSensor._unrecorded_attributes | _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
+
+    _residual_field_paths: ClassVar[tuple[str, ...]] = ("panel.lugs_fed_by_device_type",)
+    """The feeding device's class, read for an attribute rather than by the `value_fn`.
+
+    A plain residual and not an exemption: the adapter maps the upstream lugs'
+    `connection/fed-by-device-type`, so the producible gate covers it.
+    `panel.lugs_at_service_entrance` is not declared: the adapter maps no row
+    for it, so it is an entry in `RESIDUAL_EXEMPT_PATHS` instead. So is
+    `panel.service_rating_a`: the adapter's reference payload declares no
+    service rating, so it has no row there and the producible gate would reject
+    it as a residual.
+    """
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the power attributes, and where the panel sits in the feed where it has said."""
+        attributes = super().extra_state_attributes
+        snapshot = self.coordinator.data
+
+        if _service_entrance_was_read(self.coordinator):
+            attributes["at_service_entrance"] = snapshot.lugs_at_service_entrance
+        if snapshot.lugs_fed_by_device_type is not None:
+            attributes["fed_by_device_type"] = snapshot.lugs_fed_by_device_type
+        if snapshot.service_rating_a is not None:
+            attributes["service_rating"] = snapshot.service_rating_a
+
+        return attributes
+
+
+class SpanPanelFeedthroughPowerSensor(SpanPanelPowerSensor):
+    """Feed Through Power, which also says what the feedthrough feeds.
+
+    **It carries `feeds_role`**, the downstream lugs' `connection/feeds-role`:
+    what the panel says the feedthrough feeds, such as `LOADS`, or `UNUSED`,
+    which says the feedthrough was surveyed and nothing is connected to it.
+    `UNUSED` is a published answer, and the sensor stays where it is given:
+    removing a sensor an install already has would break it. Omitted where the
+    panel has no downstream lugs, they declare no role, or they have not
+    published one.
+
+    Its own class for the reason `SpanPanelCurrentPowerSensor` is: the role
+    qualifies this sensor's reading and no other's.
+    """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelPowerSensor._unrecorded_attributes
+        | _FEEDTHROUGH_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+    )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the power attributes, and the feedthrough's role where the panel has said."""
+        attributes = super().extra_state_attributes
+        role = self.coordinator.data.feedthrough_feeds_role
+
+        if role is not None:
+            attributes["feeds_role"] = role
 
         return attributes
 
@@ -573,7 +733,19 @@ class SpanPanelEnergySensor(
 class SpanBessMetadataSensor(
     SpanSensorBase[SpanBessMetadataSensorEntityDescription, SpanBatterySnapshot]
 ):
-    """BESS metadata sensor entity on the BESS sub-device."""
+    """BESS metadata or telemetry sensor on the battery card.
+
+    It reads the battery `bess_binding` binds the card to, or the batteries
+    together, so a second battery published beside it changes nothing it shows.
+    The Nameplate Capacity it renders carries that battery's unit count
+    (`unit_count_attributes`); a card reading the batteries together has none.
+    """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -581,10 +753,16 @@ class SpanBessMetadataSensor(
         description: SpanBessMetadataSensorEntityDescription,
         snapshot: SpanPanelSnapshot,
         device_info_override: DeviceInfo,
+        identity: BessBinding,
     ) -> None:
         """Initialize the BESS metadata sensor."""
+        # Set before the base initializer, so nothing it runs finds the entity without its source.
+        self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -597,8 +775,71 @@ class SpanBessMetadataSensor(
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
-        """Get the data source for the BESS metadata sensor."""
-        return snapshot.battery
+        """Get the data source for the BESS metadata sensor: the bound battery, or the batteries together."""
+        return self._identity.source(snapshot)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
+
+
+class SpanBessUnitSensor(
+    SpanSensorBase[SpanBessMetadataSensorEntityDescription, SpanBatterySnapshot]
+):
+    """A sensor on the card of a battery the battery card does not read.
+
+    The per-battery counterpart of `SpanPanelBattery` and
+    `SpanBessMetadataSensor`, shaped like `SpanPVInverterSensor`: the unique id
+    carries the battery's key at this setup, and the entity sits on that
+    battery's card (`bess_binding.own_battery_cards`). It reads the battery
+    through `OwnBatteryCard.read`, so a key that moves in the running session
+    does not blank it, and a battery that leaves reads as `EMPTY_BATTERY`. The
+    next setup re-keys the card and this entity's unique id to the battery's
+    new key, keeping its entity id (`bess_binding.own_card_moves`). Its
+    Nameplate Capacity carries the battery's unit count, as the battery card's does.
+    """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
+
+    def __init__(
+        self,
+        data_coordinator: SpanPanelCoordinator,
+        description: SpanBessMetadataSensorEntityDescription,
+        snapshot: SpanPanelSnapshot,
+        card: OwnBatteryCard,
+    ) -> None:
+        """Initialize the sensor on battery `card.key`'s card."""
+        # Before the base initializer, which builds the unique id from it.
+        self._card = card
+        super().__init__(data_coordinator, description, snapshot)
+        self._attr_device_info = card.device_info
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
+
+    def _generate_unique_id(
+        self,
+        snapshot: SpanPanelSnapshot,
+        description: SpanBessMetadataSensorEntityDescription,
+    ) -> str:
+        """Generate unique ID from the battery's key."""
+        return build_bess_unit_unique_id_for_entry(
+            self.coordinator, snapshot, self._card.key, description.key, self._device_name
+        )
+
+    def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
+        """Get this battery's snapshot."""
+        return self._card.read(snapshot)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
 
 
 class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapshot]):
@@ -657,8 +898,16 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     `test_pv_device.py`.
 
     It reads the inverter `pv_binding` binds the Solar card to, or the
-    inverters together. Every other inverter gets `SpanPVInverterSensor`.
+    inverters together. Every other inverter gets `SpanPVInverterSensor`. The
+    PV Nameplate Capacity carries that inverter's unit count
+    (`unit_count_attributes`); a card reading the inverters together has none.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -673,6 +922,9 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         self._identity = identity
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -688,6 +940,11 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         """Get the data source for the PV metadata sensor."""
         return self._identity.source(snapshot)
 
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the PV Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None
+
 
 class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription, SpanPVSnapshot]):
     """One inverter's metadata sensor, for an inverter the Solar card does not read.
@@ -696,8 +953,15 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     descriptions and shaped like `SpanEvseSensor`: the unique id carries the
     inverter's `pv_inverters` key, and the entity sits on that inverter's card.
     An inverter that leaves the snapshot reads as `EMPTY_PV`, as a departed
-    charger reads as `EMPTY_EVSE`.
+    charger reads as `EMPTY_EVSE`. Its PV Nameplate Capacity carries the
+    inverter's unit count, as the Solar card's does.
     """
+
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanSensorBase._unrecorded_attributes | _UNIT_COUNT_UNRECORDED_ATTRIBUTES
+    )
 
     def __init__(
         self,
@@ -712,6 +976,9 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         self._inverter_key = inverter_key
         super().__init__(data_coordinator, description, snapshot)
         self._attr_device_info = device_info_override
+        # A typed handle: `SensorEntity` annotates `entity_description` as the
+        # base description, as `SpanShedForecastSensor` explains.
+        self._metadata = description
 
     def _generate_unique_id(
         self,
@@ -726,3 +993,8 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPVSnapshot:
         """Get this inverter's snapshot."""
         return snapshot.pv_inverters.get(self._inverter_key, EMPTY_PV)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, int] | None:
+        """Return what the description publishes beside the reading: the PV Nameplate Capacity's unit count."""
+        return self._metadata.attributes_fn(self.get_data_source(self.coordinator.data)) or None

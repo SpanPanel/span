@@ -67,7 +67,12 @@ from custom_components.span_panel.pv_binding import PvBinding
 from custom_components.span_panel.services import _ROTATIONS_IN_PROGRESS
 
 from .conftest import FLAT_PANEL_SCHEMA, PARENT_CHILD_PANEL_SCHEMA
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import (
     ensure_device_registered_stand_in,
     register_circuit_device,
@@ -679,6 +684,7 @@ def test_runtime_data_defaults_its_lock_to_the_default_policys_answer() -> None:
         panel_device_id="panel-device-id",
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(SpanPanelSnapshotFactory.create()),
+        bess_binding=bess_binding_for(SpanPanelSnapshotFactory.create()),
         setup_snapshot=SpanPanelSnapshotFactory.create(),
     )
 
@@ -847,6 +853,20 @@ def test_runtime_data_refuses_to_be_built_without_a_setup_snapshot() -> None:
             panel_device_id="panel-device-id",
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
+        )
+
+
+def test_runtime_data_refuses_to_be_built_without_a_bess_binding() -> None:
+    """Required like `pv_binding`: a setup path that forgot it would leave the battery card unbound."""
+    snapshot = SpanPanelSnapshotFactory.create()
+    with pytest.raises(TypeError, match="bess_binding"):
+        SpanPanelRuntimeData(
+            coordinator=MagicMock(),
+            panel_device_id="panel-device-id",
+            curation=CurationOverlay.empty(),
+            pv_binding=pv_binding_for(snapshot),
+            setup_snapshot=snapshot,
         )
 
 
@@ -1594,6 +1614,7 @@ async def test_a_live_circuit_device_cannot_be_deleted(hass: HomeAssistant) -> N
         panel_device_id=panel_device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     live, orphaned = (

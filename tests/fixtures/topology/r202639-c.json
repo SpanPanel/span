@@ -3,6 +3,8 @@
     "circuit-1": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-7814-15i6h_circuit_circuit-1",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom / Lights",
@@ -25,6 +30,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +40,14 @@
       "tabs": [
         9
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-2": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-7814-15i6h_circuit_circuit-2",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +63,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bathroom / Outlets",
@@ -61,6 +73,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -70,11 +83,14 @@
       "tabs": [
         17
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-3": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-7814-15i6h_circuit_circuit-3",
       "device_type": "circuit",
       "entities": {
@@ -90,6 +106,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "LIVING_ROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Living room / Lights",
@@ -97,6 +116,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -106,11 +126,14 @@
       "tabs": [
         19
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-4": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-7814-15i6h_circuit_circuit-4",
       "device_type": "circuit",
       "entities": {
@@ -125,6 +148,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Other",
@@ -132,6 +156,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -142,11 +167,16 @@
         10,
         12
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 240.0
     },
     "circuit-5": {
       "always_on": true,
       "breaker_rating_a": 60.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-7814-15i6h_circuit_circuit-5",
       "device_type": "circuit",
       "entities": {
@@ -160,6 +190,7 @@
       "is_generation": false,
       "is_never_backup": true,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "Tesla",
@@ -167,6 +198,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -177,6 +209,7 @@
         43,
         45
       ],
+      "tags": null,
       "voltage": 240.0
     }
   },

@@ -41,7 +41,7 @@ The CA cannot be fetched in `async_migrate_entry` — that runs during startup, 
 a network call there delays boot whenever the panel is unreachable and leaves a
 failed fetch with no recovery path. The flag defers it to the first successful
 setup, which retries on every subsequent one for free. Same shape as
-`solar_migration_pending`.
+`SOLAR_MIGRATION_PENDING`.
 
 **Only the migration sets this.** A newly configured entry always carries a pin,
 because the config flow fetches and confirms the CA before it authenticates and
@@ -62,6 +62,13 @@ that will not start protects nothing. Retrying converts a pre-existing, bounded
 exposure into a closed one at the first successful setup; refusing converts it
 into a guaranteed outage with the credential no safer."""
 
+SOLAR_MIGRATION_PENDING = "solar_migration_pending"
+"""Set in `entry.data` by the v3 -> v4 migration while release 1's solar entities are still to move.
+
+Only that migration sets it. Setup moves the entities and clears it, clears it
+where they cannot move, or leaves it latched for the next setup where nothing
+says which circuit they were; see `solar_migration`."""
+
 # Binary sensor / status field keys (used in entity definitions)
 SYSTEM_DOOR_STATE = "doorState"
 SYSTEM_DOOR_STATE_CLOSED = "CLOSED"
@@ -77,6 +84,12 @@ PV_PANEL_LINK_KEY = "pv_panel_link"
 Here rather than only on the description in `binary_sensor`, because
 `pv_binding` builds the per-inverter link sensors' unique ids from it and must
 not import a platform module to learn its key.
+"""
+BESS_CONNECTED_KEY = "bess_connected"
+"""The battery link sensor's key, on the battery card and on each battery's own card.
+
+Here for the reason `PV_PANEL_LINK_KEY` is: `bess_binding` builds the own
+cards' unique ids from it for the device-id migration.
 """
 
 USE_DEVICE_PREFIX = "use_device_prefix"

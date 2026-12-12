@@ -825,26 +825,6 @@ async def test_a_charger_feed_circuits_sensors_are_left_for_the_charger_device(
     assert install.find_circuit_device(FEED) is None
 
 
-def _feed_at_a_breaker(install: _Install, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Have the replay report the charger's feed circuit as wired at a breaker of its own.
-
-    That is the position under which the switch and select platforms give a
-    charger circuit a breaker switch and a priority select. No capture reports
-    it: the panel's current schema publishes no position for a circuit, and
-    the library leaves the field empty. The platforms and the conversion both
-    decide by the field, so it is set on the replay's snapshot, which they
-    read alike.
-    """
-    build_snapshot = install.adapter.build_snapshot
-
-    def at_a_breaker() -> SpanPanelSnapshot:
-        snapshot = build_snapshot()
-        feed = replace(snapshot.circuits[FEED], relative_position="DOWNSTREAM")
-        return replace(snapshot, circuits={**snapshot.circuits, FEED: feed})
-
-    monkeypatch.setattr(install.adapter, "build_snapshot", at_a_breaker)
-
-
 def _seed_feed_controls(install: _Install) -> dict[_Kind, er.RegistryEntry]:
     """Register the feed circuit's breaker switch and priority select as 2.3.0b4 left them.
 
@@ -871,7 +851,7 @@ def _seed_feed_controls(install: _Install) -> dict[_Kind, er.RegistryEntry]:
 
 
 async def test_a_charger_feed_circuits_breaker_switch_and_priority_select_are_converted(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+    hass: HomeAssistant,
 ) -> None:
     """The feed circuit's controls move to its own device, and its sensors stay the charger's.
 
@@ -882,7 +862,6 @@ async def test_a_charger_feed_circuits_breaker_switch_and_priority_select_are_co
     name is trimmed, no ID moves, and Recreate offers each the ID it has.
     """
     install = _install(hass, _tree())
-    _feed_at_a_breaker(install, monkeypatch)
     feed_name = install.snapshot.circuits[FEED].name
     seeded = _seed_feed_controls(install)
     garage = _area(hass, "Garage")
@@ -935,7 +914,7 @@ async def test_a_charger_feed_circuits_breaker_switch_and_priority_select_are_co
 
 
 async def test_a_charger_feed_circuits_controls_stay_put_where_controls_are_switched_off(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+    hass: HomeAssistant,
 ) -> None:
     """With no platform to build them, the feed circuit's controls wait on the panel's device.
 
@@ -943,7 +922,6 @@ async def test_a_charger_feed_circuits_controls_stay_put_where_controls_are_swit
     its sensors are on the charger's.
     """
     install = _install(hass, _tree(), options={**NAMES_MODE, **CONTROLS_OFF})
-    _feed_at_a_breaker(install, monkeypatch)
     before = {kind: _stored(row) for kind, row in _seed_feed_controls(install).items()}
 
     async with _set_up(install):

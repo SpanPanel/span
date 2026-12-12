@@ -36,7 +36,12 @@ from custom_components.span_panel.id_builder import build_select_unique_id, buil
 from custom_components.span_panel.select import async_setup_entry as select_setup
 from custom_components.span_panel.switch import async_setup_entry as switch_setup
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import PANEL_NAME, add_panel_entry
 from .test_pv_device import _coordinator
 
@@ -134,6 +139,7 @@ async def _set_up(
         panel_device_id=await ensure_device_registered(hass, entry, snapshot, PANEL_NAME),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
         control_policy=replace(ControlPolicy.default(), mode=mode),
     )

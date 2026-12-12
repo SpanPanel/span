@@ -74,6 +74,7 @@ from .util import (
     SUB_DEVICE_MID,
     SUB_DEVICE_PV,
     bess_device_identifier,
+    bess_unit_device_identifier,
     declares_a_number,
     evse_device_identifier,
     mid_device_identifier,
@@ -82,6 +83,7 @@ from .util import (
 )
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding
     from .pv_binding import PvBinding
 
 _LOGGER = logging.getLogger(__name__)
@@ -150,6 +152,9 @@ def extension_scope(subject: ExtensionSubject) -> str | None:
     if subject.kind == "pv" and subject.instance_key is not None:
         # One inverter of several; a lone inverter's subject has no key.
         return f"{SUB_DEVICE_PV}_{subject.instance_key}"
+    if subject.kind == "battery" and subject.instance_key is not None:
+        # A battery with a card of its own; the battery card's has no key.
+        return f"{SUB_DEVICE_BESS}_{subject.instance_key}"
     if subject.kind in _SCOPE_BY_KIND:
         return _SCOPE_BY_KIND[subject.kind]
     if subject.instance_key is None:
@@ -157,6 +162,34 @@ def extension_scope(subject: ExtensionSubject) -> str | None:
     if subject.kind in _SCOPE_PREFIX_BY_KIND:
         return f"{_SCOPE_PREFIX_BY_KIND[subject.kind]}_{subject.instance_key}"
     return None
+
+
+def battery_key_of_scope(scope: str) -> str | None:
+    """Return the battery key a battery's own scope carries, `bess_{key}`, or None for any other scope.
+
+    The reading end of `extension_scope` for a battery with a card of its own,
+    for a reader that must find the key in an id or a curation key, as
+    diagnostics must to digest it. The battery card's own scope, `bess`, carries
+    none.
+    """
+    return _key_of_scope(SUB_DEVICE_BESS, scope)
+
+
+def charger_key_of_scope(scope: str) -> str | None:
+    """Return the charger key a charger's scope carries, `evse_{key}`, or None for any other scope.
+
+    The reading end of `extension_scope` for a charger, as
+    `battery_key_of_scope` is for a battery, for diagnostics to digest it.
+    """
+    return _key_of_scope(SUB_DEVICE_EVSE, scope)
+
+
+def _key_of_scope(token: str, scope: str) -> str | None:
+    """Return what follows `{token}_` in `scope`, whole, where it starts with it and that is not empty."""
+    prefix = f"{token}_"
+    if not scope.startswith(prefix):
+        return None
+    return scope.removeprefix(prefix) or None
 
 
 def solar_subject(
@@ -194,11 +227,44 @@ def solar_subject(
     return None
 
 
+def battery_subject(
+    subject: ExtensionSubject, binding: BessBinding, snapshot: SpanPanelSnapshot
+) -> ExtensionSubject | None:
+    """Return the subject a battery row's id, curation key and card are built from, or `None` to defer it.
+
+    `solar_subject` for batteries: a battery row is placed by the rule that
+    places the battery's own entities (see `bess_binding`). The battery the
+    battery card reads keeps the keyless subject, scope `bess`, the card's
+    unique ids and its curation keys; a battery with a card of its own takes
+    the keyed subject, scope `bess_{key}`, and its card. Without this, every
+    battery's rows would share the one scope, and two batteries publishing one
+    vendor property would mint one id for two readings.
+
+    The library leaves a lone battery's subject keyless and keys every
+    battery's once there are several, so a keyless row is resolved to the lone
+    `batteries` key first, for the reason `solar_subject` gives. The `None`
+    branch is for a keyed row while nothing is decided, which needs a battery
+    the binding has not seen; the row then waits for a later setup.
+    """
+    if subject.kind != "battery":
+        return subject
+    key = subject.instance_key
+    if key is None:
+        if len(snapshot.batteries) != 1:
+            return subject
+        key = next(iter(snapshot.batteries))
+    if key == binding.bound_key:
+        return ExtensionSubject(kind="battery")
+    if binding.has_own_card(key):
+        return ExtensionSubject(kind="battery", instance_key=key)
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class AdoptableExtension:
     """One extension property that can become an entity, placed once.
 
-    `subject` is the placed subject `solar_subject` decided -- the one the id,
+    `subject` is the placed subject `solar_subject` or `battery_subject` decided -- the one the id,
     the card and the curation key are built from -- so no consumer derives the
     placement a second time. `row` keeps the wire subject.
     """
@@ -273,18 +339,30 @@ def extension_unique_id_prefix(serial: str, scope: str) -> str:
     return f"span_{serial}_{ADOPTED_IDENTIFIER_TOKEN}_{scope}/"
 
 
-def rekeyed_scopes(mapping: Mapping[str, str]) -> dict[str, str]:
-    """Return the scope each re-keyed circuit id's extensions move to, old scope to new.
+CIRCUIT_KEYED_KINDS: Final = ("circuit", "pv", "battery")
+"""The subject kinds whose instance key can be a circuit's id: a circuit, and an inverter or a battery a circuit feeds."""
 
-    A circuit's own extensions are scoped by its id, and so are an inverter's
-    on a panel with several where a circuit feeds it: that inverter's key is
-    the feeding circuit's id. Built with `extension_scope`, so the segments are
-    the ones `extension_unique_id` and `extension_curation_key` build, for the
-    old id and for the new.
+BATTERY_KINDS: Final = ("battery",)
+"""The subject kind of a battery's own card, whose key moves with the battery's (`bess_binding.own_card_moves`)."""
+
+
+def rekeyed_scopes(
+    mapping: Mapping[str, str], kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS
+) -> dict[str, str]:
+    """Return the scope each re-keyed id's extensions move to, old scope to new.
+
+    By default for circuit ids: a circuit's own extensions are scoped by its
+    id, and so are an inverter's on a panel with several where a circuit feeds
+    it, and a battery's with a card of its own where a circuit feeds it and no
+    serial names it: that device's key is the feeding circuit's id. With
+    `BATTERY_KINDS`, for battery keys alone, as a battery's own card is re-keyed
+    when its key moves. Built with `extension_scope`, so the segments are the
+    ones `extension_unique_id` and `extension_curation_key` build, for the old
+    id and for the new.
     """
     scopes: dict[str, str] = {}
     for old_id, new_id in mapping.items():
-        for kind in ("circuit", "pv"):
+        for kind in kinds:
             old_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=old_id))
             new_scope = extension_scope(ExtensionSubject(kind=kind, instance_key=new_id))
             if old_scope is not None and new_scope is not None:
@@ -332,6 +410,8 @@ def extension_device_identifier(panel_identifier: str, subject: ExtensionSubject
     """
     if subject.kind in ("panel", "circuit", "lugs"):
         return panel_identifier
+    if subject.kind == "battery" and subject.instance_key is not None:
+        return bess_unit_device_identifier(panel_identifier, subject.instance_key)
     if subject.kind == "battery":
         return bess_device_identifier(panel_identifier)
     if subject.kind == "mid":
@@ -625,6 +705,7 @@ def create_extension_sensors(
     config_entry_id: str,
     overlay: CurationOverlay,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> list[ExtensionSensor]:
     """Every extension property that is not a declared boolean."""
     return _create(
@@ -637,6 +718,7 @@ def create_extension_sensors(
         config_entry_id=config_entry_id,
         overlay=overlay,
         pv_binding=pv_binding,
+        bess_binding=bess_binding,
     )
 
 
@@ -649,6 +731,7 @@ def create_extension_binary_sensors(
     config_entry_id: str,
     overlay: CurationOverlay,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> list[ExtensionBinarySensor]:
     """Every extension property declared `boolean`."""
     return _create(
@@ -661,6 +744,7 @@ def create_extension_binary_sensors(
         config_entry_id=config_entry_id,
         overlay=overlay,
         pv_binding=pv_binding,
+        bess_binding=bess_binding,
     )
 
 
@@ -685,6 +769,7 @@ def _create[ExtensionT: ExtensionEntity](
     config_entry_id: str,
     overlay: CurationOverlay,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> list[ExtensionT]:
     """Build one platform's share of the extension properties.
 
@@ -714,6 +799,7 @@ def _create[ExtensionT: ExtensionEntity](
         entity_registry,
         config_entry_id=config_entry_id,
         pv_binding=pv_binding,
+        bess_binding=bess_binding,
     ):
         row = adopted.row
         if resolve_platform(entity_registry, adopted.unique_id, row.datatype) is not platform:
@@ -758,6 +844,7 @@ def adoptable(
     *,
     config_entry_id: str,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> list[AdoptableExtension]:
     """Every extension property that can become an entity, with its id, card and placed subject.
 
@@ -779,7 +866,12 @@ def adoptable(
     what is new.
     """
     return _partition(
-        snapshot, device_registry, entity_registry, config_entry_id, pv_binding=pv_binding
+        snapshot,
+        device_registry,
+        entity_registry,
+        config_entry_id,
+        pv_binding=pv_binding,
+        bess_binding=bess_binding,
     )[0]
 
 
@@ -790,6 +882,7 @@ def declined_extensions(
     *,
     config_entry_id: str,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> dict[str, int]:
     """How many properties each wire device declared beyond the cap.
 
@@ -799,7 +892,12 @@ def declined_extensions(
     saying nothing new.
     """
     return _partition(
-        snapshot, device_registry, entity_registry, config_entry_id, pv_binding=pv_binding
+        snapshot,
+        device_registry,
+        entity_registry,
+        config_entry_id,
+        pv_binding=pv_binding,
+        bess_binding=bess_binding,
     )[1]
 
 
@@ -810,6 +908,7 @@ def _partition(
     config_entry_id: str,
     *,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> tuple[list[AdoptableExtension], dict[str, int]]:
     """Split the declared properties into what is adopted and what the cap declined.
 
@@ -831,10 +930,11 @@ def _partition(
     known: list[AdoptableExtension] = []
     fresh: list[AdoptableExtension] = []
     for row in snapshot.extension_properties:
-        subject = solar_subject(row.subject, pv_binding, snapshot)
+        solar = solar_subject(row.subject, pv_binding, snapshot)
+        subject = None if solar is None else battery_subject(solar, bess_binding, snapshot)
         if subject is None:
             _LOGGER.debug(
-                "Extension property %s belongs to an inverter with no card at this setup; deferred",
+                "Extension property %s belongs to a device with no card at this setup; deferred",
                 row.path,
             )
             continue
@@ -886,17 +986,19 @@ _OVERFLOW_NOTICE: Final = "extension_overflow"
 _DECLINED_ENTRY: Final = re.compile(r"(?P<key>.+) \((?P<count>[0-9]+)\)")
 """One device of the rendered overflow, `{subject key} ({count})`, as `_render_declined` writes it."""
 
-_REKEYED_KINDS: Final = frozenset({"circuit", "pv"})
-"""The subject kinds whose instance key can be a circuit's id: a circuit, and an inverter a circuit feeds."""
-
 
 def _render_declined(declined: Mapping[str, int]) -> str:
     """Render the overflow as the notice's fingerprint and its device list: `{key} ({count})`, by key."""
     return ", ".join(f"{key} ({count})" for key, count in sorted(declined.items()))
 
 
-def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> str:
-    """Return the overflow fingerprint with every circuit id `mapping` names replaced by its new one.
+def rekey_overflow_fingerprint(
+    fingerprint: str, mapping: Mapping[str, str], kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS
+) -> str:
+    """Return the overflow fingerprint with every id `mapping` names replaced by its new one.
+
+    By default every circuit id, under each kind whose key can be one; with
+    `BATTERY_KINDS`, battery keys alone (`rekeyed_scopes`).
 
     Reads back the grammar `_render_declined` writes, `{kind}:{key} ({count})`
     joined by `, `, and renders it again the same way, so the result is what
@@ -912,7 +1014,7 @@ def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> 
         if match is None:
             return fingerprint
         kind, separator, instance_key = match["key"].partition(":")
-        current = mapping.get(instance_key) if separator and kind in _REKEYED_KINDS else None
+        current = mapping.get(instance_key) if separator and kind in kinds else None
         moved = moved or current is not None
         key = match["key"] if current is None else f"{kind}:{current}"
         declined[key] = int(match["count"])
@@ -921,9 +1023,12 @@ def rekey_overflow_fingerprint(fingerprint: str, mapping: Mapping[str, str]) -> 
 
 @callback
 def async_rekey_overflow_notice(
-    hass: HomeAssistant, entry: ConfigEntry, mapping: Mapping[str, str]
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    mapping: Mapping[str, str],
+    kinds: tuple[str, ...] = CIRCUIT_KEYED_KINDS,
 ) -> int:
-    """Re-key the overflow notice's record for circuits whose device ids changed.
+    """Re-key the overflow notice's record for circuits whose device ids changed, or batteries whose keys moved.
 
     Applied to the live view the notices module restored at setup, before
     `async_notice_declined_extensions` compares against it. The standing
@@ -934,7 +1039,7 @@ def async_rekey_overflow_notice(
         hass,
         entry,
         _OVERFLOW_NOTICE,
-        lambda fingerprint: rekey_overflow_fingerprint(fingerprint, mapping),
+        lambda fingerprint: rekey_overflow_fingerprint(fingerprint, mapping, kinds),
     )
 
 
@@ -964,6 +1069,7 @@ async def async_notice_declined_extensions(
     entity_registry: EntityRegistry,
     *,
     pv_binding: PvBinding,
+    bess_binding: BessBinding,
 ) -> None:
     """Tell the user once when the cap left vendor readings out, or say nothing.
 
@@ -991,6 +1097,7 @@ async def async_notice_declined_extensions(
         entity_registry,
         config_entry_id=entry.entry_id,
         pv_binding=pv_binding,
+        bess_binding=bess_binding,
     )
     if not declined:
         return

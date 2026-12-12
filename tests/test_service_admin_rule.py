@@ -56,7 +56,12 @@ from custom_components.span_panel.options import NOTIFY_TARGETS, SPIKE_THRESHOLD
 from custom_components.span_panel.package_rating_manager import PackageRatingManager
 from custom_components.span_panel.runtime import SpanPanelRuntimeData
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import register_panel_device
 
 ServiceData = Mapping[str, object]
@@ -345,6 +350,7 @@ async def panel(hass: HomeAssistant, integration: None) -> _Panel:
         panel_device_id=panel_device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     entry.mock_state(hass, ConfigEntryState.LOADED)

@@ -48,11 +48,12 @@ from custom_components.span_panel.sensor_definitions import (
     CIRCUIT_BREAKER_RATING_SENSOR,
     CIRCUIT_CURRENT_SENSOR,
     CIRCUIT_SENSORS,
+    CURRENT_POWER_SENSOR,
     EVSE_SENSORS,
+    FEEDTHROUGH_POWER_SENSOR,
     GRID_POWER_FLOW_SENSOR,
     PANEL_DATA_STATUS_SENSORS,
     PANEL_ENERGY_SENSORS,
-    PANEL_POWER_SENSORS,
     PV_METADATA_SENSORS,
     PV_POWER_SENSOR,
     SITE_POWER_SENSOR,
@@ -64,7 +65,9 @@ from custom_components.span_panel.sensor_evse import SpanEvseSensor
 from custom_components.span_panel.sensor_panel import (
     SpanBessMetadataSensor,
     SpanPanelBattery,
+    SpanPanelCurrentPowerSensor,
     SpanPanelEnergySensor,
+    SpanPanelFeedthroughPowerSensor,
     SpanPanelPanelStatus,
     SpanPanelPowerSensor,
     SpanPanelStatus,
@@ -78,6 +81,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import register_panel_device
@@ -106,6 +110,7 @@ def _make_coordinator(hass: HomeAssistant, snapshot, *, options: dict | None = N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     coordinator.request_reload = MagicMock()
@@ -118,9 +123,7 @@ def test_panel_power_sensor_extra_state_attributes_include_amperage(hass: HomeAs
     """Panel power sensors should expose 240V and derived amperage."""
     snapshot = SpanPanelSnapshotFactory.create(instant_grid_power_w=480.0)
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
 
     sensor._update_native_value()
 
@@ -136,9 +139,7 @@ def test_panel_power_sensor_reports_no_amperage_when_value_not_numeric(hass: Hom
     """A power that is unknown has no amperage either, rather than a 0 A nobody measured."""
     snapshot = SpanPanelSnapshotFactory.create(instant_grid_power_w=480.0)
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
 
     sensor._attr_native_value = STATE_UNKNOWN
 
@@ -161,9 +162,7 @@ def test_grid_power_says_when_the_lugs_are_not_the_utility_connection(hass: Home
         instant_grid_power_w=480.0, lugs_at_service_entrance=False
     )
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert sensor.extra_state_attributes["at_service_entrance"] is False
@@ -171,23 +170,41 @@ def test_grid_power_says_when_the_lugs_are_not_the_utility_connection(hass: Home
     assert sensor.native_value == 480.0
 
 
-def test_only_the_grid_sensor_carries_the_topology_attribute(hass: HomeAssistant) -> None:
-    """The same class backs four sensors and only one reads a topology-dependent meter.
+def test_each_feed_attribute_is_on_the_one_sensor_it_qualifies(hass: HomeAssistant) -> None:
+    """Six sensors share the power class and each feed attribute qualifies one of them.
 
     Feedthrough, battery and PV are what they say they are wherever the panel
     sits, so an attribute qualifying the grid label would be noise on them --
-    and worse, would read as qualifying *their* value.
+    and worse, would read as qualifying *their* value. The feedthrough's role
+    likewise says nothing about any other meter.
     """
-    snapshot = SpanPanelSnapshotFactory.create(
-        instant_grid_power_w=480.0, feedthrough_power_w=120.0, lugs_at_service_entrance=False
+    snapshot = replace(
+        SpanPanelSnapshotFactory.create(
+            instant_grid_power_w=480.0,
+            feedthrough_power_w=120.0,
+            power_flow_battery=-500.0,
+            lugs_at_service_entrance=False,
+        ),
+        lugs_fed_by_device_type="bess",
+        feedthrough_feeds_role="LOADS",
+        service_rating_a=200,
     )
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "feedthroughPowerW")
 
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
-    sensor._update_native_value()
+    current = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
+    feedthrough = SpanPanelFeedthroughPowerSensor(coordinator, FEEDTHROUGH_POWER_SENSOR, snapshot)
+    battery = SpanPanelPowerSensor(coordinator, BATTERY_POWER_SENSOR, snapshot)
 
-    assert "at_service_entrance" not in (sensor.extra_state_attributes or {})
+    assert current.extra_state_attributes["at_service_entrance"] is False
+    assert current.extra_state_attributes["fed_by_device_type"] == "bess"
+    assert current.extra_state_attributes["service_rating"] == 200
+    assert "feeds_role" not in current.extra_state_attributes
+    assert feedthrough.extra_state_attributes["feeds_role"] == "LOADS"
+    for sensor in (feedthrough, battery):
+        assert "at_service_entrance" not in sensor.extra_state_attributes
+        assert "fed_by_device_type" not in sensor.extra_state_attributes
+        assert "service_rating" not in sensor.extra_state_attributes
+    assert "feeds_role" not in battery.extra_state_attributes
 
 
 def test_the_topology_attribute_reports_what_the_parent_child_panel_published(
@@ -201,9 +218,7 @@ def test_the_topology_attribute_reports_what_the_parent_child_panel_published(
     """
     snapshot = schema_one_snapshot()
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert sensor.extra_state_attributes["at_service_entrance"] is False
@@ -220,9 +235,7 @@ def test_the_topology_attribute_still_says_true_when_true_is_a_reading(hass: Hom
     tree["lugs-upstream"]["connection/fed-by-device-id"] = ""
     snapshot = schema_one_snapshot(tree)
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert sensor.extra_state_attributes["at_service_entrance"] is True
@@ -242,9 +255,7 @@ def test_the_empty_feed_is_still_a_reading_when_the_broker_replays_it(hass: Home
     snapshot = replayed_snapshot(tree)
     assert snapshot.lugs_at_service_entrance is True
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert sensor.extra_state_attributes["at_service_entrance"] is True
@@ -263,9 +274,7 @@ def test_the_topology_attribute_is_omitted_while_the_lugs_have_not_said(
     snapshot = schema_one_snapshot(tree)
     assert snapshot.lugs_at_service_entrance is None
     coordinator = _make_coordinator(hass, snapshot)
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert "at_service_entrance" not in (sensor.extra_state_attributes or {})
@@ -281,9 +290,7 @@ def test_the_topology_attribute_does_not_ask_which_adapter_produced_it(hass: Hom
     snapshot = schema_one_snapshot()
     coordinator = _make_coordinator(hass, snapshot)
     coordinator.client.schema_major = "schema_2"
-    description = next(desc for desc in PANEL_POWER_SENSORS if desc.key == "instantGridPowerW")
-
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot)
     sensor._update_native_value()
 
     assert sensor.extra_state_attributes["at_service_entrance"] is False
@@ -342,6 +349,7 @@ def test_panel_metadata_sensors_return_expected_data_sources(hass: HomeAssistant
         BESS_METADATA_SENSORS[0],
         snapshot,
         {"identifiers": {("span_panel", "bess")}},
+        bess_binding_for(snapshot),
     )
     pv_sensor = SpanPVMetadataSensor(
         coordinator,
@@ -384,7 +392,7 @@ def test_panel_battery_sensor_uses_battery_snapshot(hass: HomeAssistant) -> None
     snapshot = SpanPanelSnapshotFactory.create(battery=battery)
     coordinator = _make_coordinator(hass, snapshot)
 
-    sensor = SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot)
+    sensor = SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot, bess_binding_for(snapshot))
 
     assert sensor.get_data_source(snapshot) is battery
 
@@ -397,7 +405,9 @@ def test_bess_metadata_sensor_uses_device_override(hass: HomeAssistant) -> None:
     coordinator = _make_coordinator(hass, snapshot)
     device_info = {"identifiers": {("span_panel", "sp3-242424-001_bess")}}
 
-    sensor = SpanBessMetadataSensor(coordinator, BESS_METADATA_SENSORS[0], snapshot, device_info)
+    sensor = SpanBessMetadataSensor(
+        coordinator, BESS_METADATA_SENSORS[0], snapshot, device_info, bess_binding_for(snapshot)
+    )
 
     assert sensor.device_info == device_info
 
@@ -434,6 +444,7 @@ def test_circuit_power_sensor_extra_attributes_include_circuit_metadata(
         "relay_requester": "USER",
         "shed_priority": "SOC_THRESHOLD",
         "is_sheddable": True,
+        "poles": 2,
     }
 
 
@@ -914,18 +925,27 @@ def test_parse_numeric_state_ignores_non_numeric_value() -> None:
     assert _parse_numeric_state(restored) == (None, None)
 
 
-_PANEL_LEVEL_POWER_SENSORS: Final = (
-    *PANEL_POWER_SENSORS,
-    BATTERY_POWER_SENSOR,
-    PV_POWER_SENSOR,
-    GRID_POWER_FLOW_SENSOR,
-    SITE_POWER_SENSOR,
+_PANEL_LEVEL_POWER_SENSORS: Final[
+    tuple[tuple[type[SpanPanelPowerSensor], SpanPanelDataSensorEntityDescription], ...]
+] = (
+    (SpanPanelCurrentPowerSensor, CURRENT_POWER_SENSOR),
+    (SpanPanelFeedthroughPowerSensor, FEEDTHROUGH_POWER_SENSOR),
+    (SpanPanelPowerSensor, BATTERY_POWER_SENSOR),
+    (SpanPanelPowerSensor, PV_POWER_SENSOR),
+    (SpanPanelPowerSensor, GRID_POWER_FLOW_SENSOR),
+    (SpanPanelPowerSensor, SITE_POWER_SENSOR),
 )
+"""Each panel-level power sensor with the class production builds it with."""
 
 
-@pytest.mark.parametrize("description", _PANEL_LEVEL_POWER_SENSORS, ids=lambda d: d.key)
+@pytest.mark.parametrize(
+    ("sensor_class", "description"),
+    _PANEL_LEVEL_POWER_SENSORS,
+    ids=[description.key for _, description in _PANEL_LEVEL_POWER_SENSORS],
+)
 def test_panel_power_sensor_reads_unknown_while_panel_offline(
     hass: HomeAssistant,
+    sensor_class: type[SpanPanelPowerSensor],
     description: SpanPanelDataSensorEntityDescription,
 ) -> None:
     """An offline panel's power is unknown, never a 0 W nobody measured.
@@ -942,7 +962,7 @@ def test_panel_power_sensor_reads_unknown_while_panel_offline(
         power_flow_site=1300.0,
     )
     coordinator = _make_coordinator(hass, snapshot)
-    sensor = SpanPanelPowerSensor(coordinator, description, snapshot)
+    sensor = sensor_class(coordinator, description, snapshot)
     sensor._update_native_value()
     assert isinstance(sensor.native_value, float)
 
@@ -1152,6 +1172,7 @@ def test_evse_sensor_uses_evse_subdevice_info_and_name(hass: HomeAssistant) -> N
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     description = next(desc for desc in EVSE_SENSORS if desc.key == "evse_status")

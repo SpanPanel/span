@@ -13,6 +13,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from span_panel_api import SpanPanelSnapshot
 
 from .adoption import create_adopted_sensors
+from .bess_binding import own_battery_cards
 from .const import (
     CONF_DEVICE_NAME,
     ENABLE_PANEL_NET_ENERGY_SENSORS,
@@ -22,8 +23,8 @@ from .coordinator import SpanPanelCoordinator
 from .energy_orientation import EnergyRole
 from .extension import create_extension_sensors
 from .helpers import (
+    battery_has_telemetry,
     has_bess,
-    has_bess_telemetry,
     has_evse,
     has_mid,
     has_pcs,
@@ -41,10 +42,13 @@ from .sensor_definitions import (
     BATTERY_SENSOR,
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
+    BESS_UNIT_BATTERY_SENSOR,
+    CURRENT_POWER_SENSOR,
     DECLARED_PANEL_READINGS,
     DOWNSTREAM_L1_CURRENT_SENSOR,
     DOWNSTREAM_L2_CURRENT_SENSOR,
     EVSE_SENSORS,
+    FEEDTHROUGH_POWER_SENSOR,
     GRID_POWER_FLOW_SENSOR,
     L1_VOLTAGE_SENSOR,
     L2_VOLTAGE_SENSOR,
@@ -52,7 +56,6 @@ from .sensor_definitions import (
     MID_SENSORS,
     PANEL_DATA_STATUS_SENSORS,
     PANEL_ENERGY_SENSORS,
-    PANEL_POWER_SENSORS,
     PCS_SENSORS,
     PV_METADATA_SENSORS,
     PV_POWER_SENSOR,
@@ -66,9 +69,12 @@ from .sensor_definitions import (
 from .sensor_evse import SpanEvseSensor
 from .sensor_panel import (
     SpanBessMetadataSensor,
+    SpanBessUnitSensor,
     SpanMidSensor,
     SpanPanelBattery,
+    SpanPanelCurrentPowerSensor,
     SpanPanelEnergySensor,
+    SpanPanelFeedthroughPowerSensor,
     SpanPanelPanelStatus,
     SpanPanelPowerSensor,
     SpanPanelStatus,
@@ -88,6 +94,7 @@ from .util import (
 # Export the sensor classes for backward compatibility with tests
 __all__ = [
     "SpanBessMetadataSensor",
+    "SpanBessUnitSensor",
     "SpanMidSensor",
     "SpanCircuitEnergySensor",
     "SpanCircuitPowerSensor",
@@ -145,6 +152,7 @@ async def async_setup_entry(
             config_entry_id=config_entry.entry_id,
             overlay=config_entry.runtime_data.curation,
             pv_binding=config_entry.runtime_data.pv_binding,
+            bess_binding=config_entry.runtime_data.bess_binding,
         )
 
         # Add all native sensor entities
@@ -172,10 +180,10 @@ def create_panel_sensors(
         for description in PANEL_DATA_STATUS_SENSORS
     ]
 
-    # Add panel power sensors
-    entities.extend(
-        SpanPanelPowerSensor(coordinator, description, snapshot)
-        for description in PANEL_POWER_SENSORS
+    # Add panel power sensors, each by the class that renders its own attributes
+    entities.append(SpanPanelCurrentPowerSensor(coordinator, CURRENT_POWER_SENSOR, snapshot))
+    entities.append(
+        SpanPanelFeedthroughPowerSensor(coordinator, FEEDTHROUGH_POWER_SENSOR, snapshot)
     )
 
     # Add panel energy sensors
@@ -314,7 +322,7 @@ def create_circuit_sensors(
 def _build_bess_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
-    """Build BESS sub-device info, resolving the panel identifier."""
+    """DeviceInfo for the battery card, describing the battery its entities read; see `bess_binding`."""
     panel_name = (
         coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
         or "Span Panel"
@@ -322,7 +330,7 @@ def _build_bess_device_info(
 
     return bess_device_info(
         snapshot.serial_number,
-        snapshot.battery,
+        coordinator.config_entry.runtime_data.bess_binding.source(snapshot),
         panel_name,
         panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
     )
@@ -405,10 +413,10 @@ def create_pcs_sensors(
     description's own `value_fn`, because a property that arrives unpublished
     would otherwise become a permanently-unknown entity. That reasoning does not
     transfer: `pcs` publishes properties that are legally `0.0`, `false` and
-    `UNCONFIGURED`, and the reference capture is exactly that — a PCS which
-    exists and is switched off. A per-reading gate would create the entities on a
-    configured panel and delete them the moment somebody turned the PCS off,
-    which is the state a user most wants to see reported.
+    `UNCONFIGURED`, and a PCS which exists and is switched off publishes them on
+    every limit, flag and enablement. A per-reading gate would create the
+    entities on a configured panel and delete them the moment somebody turned
+    the PCS off, which is the state a user most wants to see reported.
 
     So presence is the node, which `has_pcs` reads off the library's `None`
     contract, and a property the node omits degrades to unknown on an entity that
@@ -431,43 +439,82 @@ def create_battery_sensors(
     """Create battery sensors when BESS is commissioned.
 
     Detected by `has_bess`, where the battery's declaration decides. All BESS
-    sensors live on the BESS sub-device.
+    sensors live on the BESS sub-device. Every one of them but the panel's own
+    battery power flow reads the battery `bess_binding` binds the card to, or
+    the batteries together, so another battery published beside it changes
+    nothing on the card.
     """
     if not has_bess(snapshot):
         return []
 
     bess_info = _build_bess_device_info(coordinator, snapshot)
+    identity = coordinator.config_entry.runtime_data.bess_binding
+    battery = identity.source(snapshot)
 
     entities: list[SpanPanelBattery | SpanPanelPowerSensor | SpanBessMetadataSensor] = [
         SpanPanelPowerSensor(
             coordinator, BATTERY_POWER_SENSOR, snapshot, device_info_override=bess_info
         ),
-        SpanPanelBattery(coordinator, BATTERY_SENSOR, snapshot, device_info_override=bess_info),
+        SpanPanelBattery(
+            coordinator, BATTERY_SENSOR, snapshot, identity, device_info_override=bess_info
+        ),
     ]
 
     # Add BESS metadata sensors
     entities.extend(
-        SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info)
+        SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info, identity)
         for desc in BESS_METADATA_SENSORS
     )
 
     # What the BESS reports about itself, gated per description because it comes
-    # from capability nodes a BESS may not have. `has_bess_telemetry` answers
-    # whether it publishes either node at all, and is the reason a reload creates
-    # these when a BESS gains them mid-life. The per-description check then asks
-    # whether *this* reading is among what it publishes: a BESS with a `meter`
-    # node and no `status` node is legal, and the half it omits must produce no
-    # entity rather than one permanently unknown.
+    # from capability nodes a BESS may not have. `battery_has_telemetry` answers
+    # whether the battery the card reads publishes either node at all, and that
+    # battery's own capability token (`per_device_capability_tokens`) is the
+    # reason a reload creates these when it gains them mid-life, beside another
+    # battery that already reports or not. The per-description check then asks whether *this*
+    # reading is among what it publishes: a BESS with a `meter` node and no
+    # `status` node is legal, and the half it omits must produce no entity
+    # rather than one permanently unknown.
     #
     # The presence test is the description's own `value_fn`, so the gate cannot
     # drift away from the read it is gating.
-    if has_bess_telemetry(snapshot):
+    if battery_has_telemetry(battery):
         entities.extend(
-            SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info)
+            SpanBessMetadataSensor(coordinator, desc, snapshot, bess_info, identity)
             for desc in BESS_TELEMETRY_SENSORS
-            if desc.value_fn(snapshot.battery) is not None
+            if desc.value_fn(battery) is not None
         )
 
+    return entities
+
+
+def create_battery_unit_sensors(
+    coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
+) -> list[SpanBessUnitSensor]:
+    """Create the sensors of every battery the battery card does not read, each on its own card.
+
+    The battery card's sensors, read from that battery: state of charge, the
+    metadata, and the telemetry the battery publishes, gated as the battery
+    card gates its own. Not the panel's battery power flow, which is a site
+    figure and stays on the battery card alone.
+    """
+    entities: list[SpanBessUnitSensor] = []
+    for card in own_battery_cards(
+        coordinator.config_entry.runtime_data.bess_binding,
+        snapshot,
+        _panel_name(coordinator),
+        use_circuit_numbers=coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
+        panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
+    ):
+        descriptions = [BESS_UNIT_BATTERY_SENSOR, *BESS_METADATA_SENSORS]
+        if battery_has_telemetry(card.battery):
+            descriptions.extend(
+                desc for desc in BESS_TELEMETRY_SENSORS if desc.value_fn(card.battery) is not None
+            )
+        entities.extend(
+            SpanBessUnitSensor(coordinator, description, snapshot, card)
+            for description in descriptions
+        )
     return entities
 
 
@@ -606,6 +653,7 @@ def create_native_sensors(
     | SpanCircuitEnergySensor
     | SpanPanelBattery
     | SpanBessMetadataSensor
+    | SpanBessUnitSensor
     | SpanPVMetadataSensor
     | SpanPVInverterSensor
     | SpanEvseSensor
@@ -623,6 +671,7 @@ def create_native_sensors(
         | SpanCircuitEnergySensor
         | SpanPanelBattery
         | SpanBessMetadataSensor
+        | SpanBessUnitSensor
         | SpanPVMetadataSensor
         | SpanPVInverterSensor
         | SpanEvseSensor
@@ -635,6 +684,7 @@ def create_native_sensors(
     entities.extend(create_panel_sensors(coordinator, snapshot, config_entry))
     entities.extend(create_circuit_sensors(coordinator, snapshot, config_entry))
     entities.extend(create_battery_sensors(coordinator, snapshot))
+    entities.extend(create_battery_unit_sensors(coordinator, snapshot))
     entities.extend(create_mid_sensors(coordinator, snapshot))
     entities.extend(create_shed_forecast_sensors(coordinator, snapshot))
     entities.extend(create_pcs_sensors(coordinator, snapshot))

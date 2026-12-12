@@ -49,18 +49,34 @@ _NAME_UNSET: object = object()
 BREAKER_LABEL: Final = "Breaker"
 """A breaker switch's name: its label alone, since its circuit's device says which breaker."""
 
+# Keys from a Breaker switch's extra_state_attributes that we omit from the
+# recorder (SpanPanelCircuitsSwitch). The circuit's `tabs` and `voltage` change only
+# when the circuit is recommissioned or the panel rewired, while `relay_state_target`
+# beside them changes whenever the relay is commanded, and each such change would
+# otherwise copy them into a new attribute row. They stay on the live entity for the
+# UI and automations, as they do on the circuit's power sensor.
+_BREAKER_SWITCH_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
+
 
 class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
     """Represent a switch entity."""
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _BREAKER_SWITCH_UNRECORDED_ATTRIBUTES
+    )
+
     # Read in entity code rather than through a description: this platform
     # has no entity description at all. `relay_state` is the switch's own
     # state (`_update_is_on`); `name` and `tabs` name its circuit's device and
-    # build its id base (`__init__`).
+    # build its id base (`__init__`); `poles` is what the `voltage` attribute
+    # is inferred from where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.relay_state",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(

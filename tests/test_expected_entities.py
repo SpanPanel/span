@@ -70,57 +70,33 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 from typing import Final
-from unittest.mock import patch
 
-from homeassistant.const import CONF_HOST, STATE_UNKNOWN
+from homeassistant.const import STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import WebSocketGenerator
 from span_panel_api import SpanBatterySnapshot
-from span_panel_api.protocol import SchemaAdapter
 
-from custom_components.span_panel.config_flow import STEP_USER_DATA_SCHEMA
 from custom_components.span_panel.const import (
-    CONF_API_VERSION,
-    CONF_EBUS_BROKER_HOST,
-    CONF_EBUS_BROKER_PASSWORD,
-    CONF_EBUS_BROKER_PORT,
-    CONF_EBUS_BROKER_USERNAME,
     DOMAIN,
-    ENABLE_ENERGY_DIP_COMPENSATION,
-    NEW_INSTALL_ENERGY_DIP_COMPENSATION,
-    USE_CIRCUIT_NUMBERS,
-    USE_DEVICE_PREFIX,
 )
-from custom_components.span_panel.control_gate import DEFAULT_ALLOW_CONTEXTLESS_CONTROL
 from custom_components.span_panel.id_builder import build_circuit_unique_id, build_panel_unique_id
-from custom_components.span_panel.migrations import (
-    CURRENT_CONFIG_MINOR_VERSION,
-    CURRENT_CONFIG_VERSION,
-)
-from custom_components.span_panel.options import (
-    ALLOW_CONTEXTLESS_CONTROL,
-    ENERGY_DISPLAY_PRECISION,
-    POWER_DISPLAY_PRECISION,
-)
-from custom_components.span_panel.runtime import loaded_runtime_data
 from custom_components.span_panel.util import SUB_DEVICE_BESS, classify_sub_device_identifier
 
 from .captures_replay import (
     CAPTURES,
-    ReplayClient,
     RetainedTree,
     capture,
     description,
     devices_of_type,
     panel_device_id,
-    replay,
     snapshot,
     without_device,
     without_topics,
 )
+from .replayed_panel import install_replay
 
 FIXTURES: Final = Path(__file__).parent / "fixtures"
 EXPECTED_ENTITIES: Final = FIXTURES / "expected_entities"
@@ -139,23 +115,6 @@ POWER_FLOWS_NODE: Final = "power-flows"
 
 CIRCUIT_TYPE: Final = "energy.ebus.device.circuit"
 CIRCUIT_POWER_TOPIC: Final = "meter/active-power"
-
-PANEL_NAME: Final = "Span Panel"
-"""What the config flow names a first panel, in the entry's title and data."""
-
-_USER_STEP_DEFAULTS: Final[Mapping[str, object]] = STEP_USER_DATA_SCHEMA({})
-"""What the config flow's first step fills in when a user changes nothing."""
-
-FRESH_INSTALL_OPTIONS: Final[Mapping[str, object]] = {
-    # The naming flags the flow writes when no naming pattern was chosen.
-    USE_DEVICE_PREFIX: True,
-    USE_CIRCUIT_NUMBERS: False,
-    POWER_DISPLAY_PRECISION: _USER_STEP_DEFAULTS[POWER_DISPLAY_PRECISION],
-    ENERGY_DISPLAY_PRECISION: _USER_STEP_DEFAULTS[ENERGY_DISPLAY_PRECISION],
-    ENABLE_ENERGY_DIP_COMPENSATION: NEW_INSTALL_ENERGY_DIP_COMPENSATION,
-    ALLOW_CONTEXTLESS_CONTROL: DEFAULT_ALLOW_CONTEXTLESS_CONTROL,
-}
-"""The options the config flow writes when a user accepts every default."""
 
 
 @pytest.fixture(autouse=True)
@@ -240,65 +199,6 @@ def _ids(replays: tuple[Replay, ...]) -> list[str]:
 
 def _updated(item: Replay) -> RetainedTree | None:
     return None if item.updated_to is None else item.updated_to()
-
-
-# ---------------------------------------------------------------------------
-# Installing a replay for real
-# ---------------------------------------------------------------------------
-
-
-async def _install(
-    hass: HomeAssistant,
-    tree: RetainedTree,
-    stem: str,
-    *,
-    updated_to: RetainedTree | None = None,
-) -> MockConfigEntry:
-    """Set the tree up the way a fresh installation of it is set up, its states settled.
-
-    With `updated_to`, the installation is then unloaded and set up again on
-    that tree, as Home Assistant restarting after the panel's firmware update.
-    """
-    adapter = replay(tree)
-    serial = adapter.build_snapshot().serial_number
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        data={
-            CONF_API_VERSION: "v2",
-            CONF_HOST: "192.0.2.10",
-            "device_name": PANEL_NAME,
-            CONF_EBUS_BROKER_HOST: f"{serial}.local",
-            CONF_EBUS_BROKER_USERNAME: "replay-user",
-            CONF_EBUS_BROKER_PASSWORD: "replay-password",
-            CONF_EBUS_BROKER_PORT: 8883,
-        },
-        options=dict(FRESH_INSTALL_OPTIONS),
-        title=PANEL_NAME,
-        entry_id=f"entry-{stem}",
-        unique_id=serial,
-        version=CURRENT_CONFIG_VERSION,
-        minor_version=CURRENT_CONFIG_MINOR_VERSION,
-    )
-    entry.add_to_hass(hass)
-    await _set_up(hass, entry, adapter)
-    if updated_to is not None:
-        assert await hass.config_entries.async_unload(entry.entry_id) is True
-        await hass.async_block_till_done()
-        await _set_up(hass, entry, replay(updated_to))
-    return entry
-
-
-async def _set_up(hass: HomeAssistant, entry: MockConfigEntry, adapter: SchemaAdapter) -> None:
-    with patch("custom_components.span_panel.SpanMqttClient", return_value=ReplayClient(adapter)):
-        assert await hass.config_entries.async_setup(entry.entry_id) is True
-        await hass.async_block_till_done()
-        # What the first streamed snapshot does on a live panel. Without it an
-        # entity whose state is written only from a coordinator update reads
-        # whatever an unrelated update happened to leave, which varies by run.
-        runtime = loaded_runtime_data(entry)
-        assert runtime is not None
-        runtime.coordinator.async_update_listeners()
-        await hass.async_block_till_done()
 
 
 def _device_identifier(device: dr.AnyDeviceEntry) -> str:
@@ -517,7 +417,7 @@ def test_the_unvalued_variant_declares_its_battery_and_publishes_neither_reading
 async def test_a_replay_registers_exactly_the_expected_devices_and_entities(
     hass: HomeAssistant, item: Replay, update_capture_fixtures: bool
 ) -> None:
-    entry = await _install(hass, item.tree(), item.stem, updated_to=_updated(item))
+    entry = await install_replay(hass, item.tree(), item.stem, updated_to=_updated(item))
     actual = _registered(hass, entry)
 
     expected = _compare_or_update(
@@ -542,7 +442,7 @@ async def test_a_replay_answers_the_expected_topology(
     item: Replay,
     update_capture_fixtures: bool,
 ) -> None:
-    entry = await _install(hass, item.tree(), item.stem, updated_to=_updated(item))
+    entry = await install_replay(hass, item.tree(), item.stem, updated_to=_updated(item))
     actual = await _topology(hass, hass_ws_client, entry)
 
     expected = _compare_or_update(TOPOLOGY / f"{item.stem}.json", actual, update_capture_fixtures)
@@ -556,7 +456,7 @@ async def test_a_replay_answers_the_expected_topology(
 async def test_a_reading_the_panel_did_not_publish_reads_unknown(hass: HomeAssistant) -> None:
     """On every line, an unpublished circuit power is unknown, never 0 and never a stale value."""
     tree = _unpublished_readings()
-    entry = await _install(hass, tree, f"{R202639_CAPTURE}-unpublished-readings")
+    entry = await install_replay(hass, tree, f"{R202639_CAPTURE}-unpublished-readings")
     unique_id = build_circuit_unique_id(
         str(entry.unique_id), _drawing_circuit(capture(R202639_CAPTURE).tree()), "instantPowerW"
     )
@@ -569,12 +469,14 @@ async def test_a_reading_the_panel_did_not_publish_reads_unknown(hass: HomeAssis
 
 async def test_a_panel_without_a_battery_gets_no_battery_entity(hass: HomeAssistant) -> None:
     """On every line, a panel with no battery gets no battery card and no entity on one."""
-    entry = await _install(hass, _no_battery(), f"{R202639_CAPTURE}-no-battery")
+    tree = _no_battery()
+    entry = await install_replay(hass, tree, f"{R202639_CAPTURE}-no-battery")
+    serial = snapshot(tree).serial_number
 
     battery_cards = {
         device.id
         for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
-        if classify_sub_device_identifier(_device_identifier(device)) == SUB_DEVICE_BESS
+        if classify_sub_device_identifier(_device_identifier(device), serial) == SUB_DEVICE_BESS
     }
     on_a_battery_card = [
         entity.entity_id
@@ -594,7 +496,7 @@ async def test_a_migrated_install_registers_what_a_new_install_does(hass: HomeAs
     them registered rather than deleting a user's entities. Fails when a new
     install and a migrated one diverge in any of these.
     """
-    entry = await _install(
+    entry = await install_replay(
         hass, capture("r202639-e").tree(), MIGRATED_STEM, updated_to=capture("r202645-e").tree()
     )
     migrated = _registered(hass, entry)

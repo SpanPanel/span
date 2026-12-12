@@ -35,6 +35,14 @@ PARALLEL_UPDATES = 1
 # Sentinel value to distinguish "never synced" from "circuit name is None"
 _NAME_UNSET: object = object()
 
+# Keys from a Circuit Priority select's extra_state_attributes that we omit from
+# the recorder (SpanPanelCircuitsSelect). The circuit's `tabs` and `voltage` change
+# only when the circuit is recommissioned or the panel rewired, while
+# `priority_target` beside them changes whenever the priority is set, and each such
+# change would otherwise copy them into a new attribute row. They stay on the live
+# entity for the UI and automations, as they do on the circuit's power sensor.
+_PRIORITY_SELECT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
+
 
 class SpanPanelSelectEntityDescriptionWrapper:
     """Wrapper class for Span Panel Select entities."""
@@ -84,15 +92,23 @@ CIRCUIT_PRIORITY_DESCRIPTION: Final = SpanPanelSelectEntityDescriptionWrapper(
 class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
     """Represent a select entity for Span Panel circuits."""
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _PRIORITY_SELECT_UNRECORDED_ATTRIBUTES
+    )
+
     # Read in entity code rather than through a description: the wrapper
     # class is not a frozen dataclass description, so it cannot carry the
     # declaration. `priority` is the selected option (`current_option_fn`);
     # `name` and `tabs` name its circuit's device and build its id base
-    # (`__init__`).
+    # (`__init__`); `poles` is what the `voltage` attribute is inferred from
+    # where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.priority",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(

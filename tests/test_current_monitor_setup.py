@@ -33,8 +33,7 @@ from custom_components.span_panel.current_monitor import CurrentMonitor, Monitor
 from custom_components.span_panel.options import NOTIFY_TARGETS
 
 from .captures_replay import ReplayClient, RetainedTree, capture, snapshot
-from .replayed_panel import Panel, replayed_panels
-from .test_expected_entities import FRESH_INSTALL_OPTIONS
+from .replayed_panel import FRESH_INSTALL_OPTIONS, Panel, replayed_panels
 
 _NOTIFY_SERVICE: Final = "synthetic_phone"
 """A notify service standing in for a user's phone."""

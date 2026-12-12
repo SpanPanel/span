@@ -461,10 +461,10 @@
       "message": "El panel no publica una capacidad de interruptor para este circuito, por lo que no se pueden copiar capacidades de la app de SPAN para él."
     },
     "package_ratings_no_service_rating": {
-      "message": "El panel no publica una capacidad de servicio, por lo que las capacidades copiadas de la app de SPAN no se pueden comprobar con ella."
+      "message": "El panel no publica una capacidad de la alimentación principal (su interruptor principal o, si no tiene, la protección aguas arriba), por lo que las capacidades copiadas de la app de SPAN no se pueden comprobar con ella."
     },
     "package_ratings_not_arrived": {
-      "message": "El panel no ha informado la capacidad de este circuito, su espacio de interruptor o su capacidad de servicio, con los que se comprueban las capacidades copiadas, por lo que no se pueden comprobar."
+      "message": "El panel no ha informado la capacidad de este circuito, su espacio de interruptor o su capacidad de la alimentación principal (su interruptor principal o, si no tiene, la protección aguas arriba), con los que se comprueban las capacidades copiadas, por lo que no se pueden comprobar."
     },
     "package_ratings_panel_describes_breakers": {
       "message": "Este panel publica cada circuito de un interruptor de varias cargas con su propia capacidad, y el monitoreo de corriente juzga los circuitos que comparten un medidor según esas capacidades, por lo que no hay capacidades que copiar de la app de SPAN."
@@ -479,7 +479,7 @@
       "message": "La primera capacidad debe ser los {panel_rating} A que el panel publica para este circuito. Introduce las capacidades en el orden en que las muestra la app de SPAN."
     },
     "package_ratings_above_service_rating": {
-      "message": "Las capacidades copiadas de la app de SPAN suman más que la capacidad de servicio del panel, de {service_rating} A."
+      "message": "Las capacidades copiadas de la app de SPAN suman más que la capacidad de la alimentación principal del panel, de {service_rating} A (su interruptor principal o, si no tiene, la protección aguas arriba)."
     },
     "package_ratings_circuit_unknown": {
       "message": "Este panel no tiene ningún circuito con ese identificador."
@@ -724,7 +724,7 @@
     },
     "set_circuit_package_ratings": {
       "name": "Establecer capacidades del paquete del circuito",
-      "description": "Copiar de la app de SPAN las capacidades de un interruptor tándem, en el orden en que las muestra (20-30A es [20, 30]), para que el monitoreo de corriente juzgue el espacio del circuito según ambos interruptores juntos. La primera debe ser la capacidad que el panel publica para el circuito, y solo la capacidad del panel las borra. El sensor de capacidad del interruptor sigue mostrando la capacidad del panel. Solo se ofrece para un circuito en uno o dos espacios de interruptor, con ambos interruptores juntos sin superar la capacidad de servicio del panel, y no en un panel que publica cada circuito de un interruptor de varias cargas con su propia capacidad. Una copia para un circuito que ocupa dos espacios se guarda pero no se aplica, porque el panel informa solo el promedio de las dos fases de ese circuito, lo que puede ocultar una fase sobrecargada.",
+      "description": "Copiar de la app de SPAN las capacidades de un interruptor tándem, en el orden en que las muestra (20-30A es [20, 30]), para que el monitoreo de corriente juzgue el espacio del circuito según ambos interruptores juntos. La primera debe ser la capacidad que el panel publica para el circuito, y solo la capacidad del panel las borra. El sensor de capacidad del interruptor sigue mostrando la capacidad del panel. Solo se ofrece para un circuito en uno o dos espacios de interruptor, con ambos interruptores juntos sin superar la capacidad de la alimentación principal del panel (su interruptor principal o, si no tiene, la protección aguas arriba), y no en un panel que publica cada circuito de un interruptor de varias cargas con su propia capacidad. Una copia para un circuito que ocupa dos espacios se guarda pero no se aplica, porque el panel informa solo el promedio de las dos fases de ese circuito, lo que puede ocultar una fase sobrecargada.",
       "fields": {
         "circuit_id": {
           "name": "Circuito",

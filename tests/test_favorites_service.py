@@ -25,7 +25,7 @@ from custom_components.span_panel.id_builder import (
 from custom_components.span_panel.runtime import SpanPanelRuntimeData
 from custom_components.span_panel.services import _async_register_favorites_services
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import add_panel_entry, register_circuit_device, register_panel_device
 
 
@@ -296,6 +296,7 @@ def _loaded_panel(hass: MagicMock, *circuit_ids: str) -> None:
         panel_device_id="d_main",
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     hass.config_entries.async_get_entry = MagicMock(
@@ -808,6 +809,7 @@ class _CircuitDevicePanel:
             panel_device_id=self.panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         _async_register_favorites_services(hass)

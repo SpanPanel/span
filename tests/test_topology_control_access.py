@@ -48,7 +48,12 @@ from custom_components.span_panel.package_rating_manager import PackageRatingMan
 from custom_components.span_panel.runtime import SpanPanelRuntimeData
 from custom_components.span_panel.websocket import async_register_commands
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import register_panel_device
 from .switch_platform_setup import (
     gated_controls,
@@ -164,6 +169,7 @@ async def _load_panel(
         panel_device_id=device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
         control_policy=replace(ControlPolicy.default(), mode=mode),
     )

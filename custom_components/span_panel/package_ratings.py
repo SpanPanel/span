@@ -95,7 +95,7 @@ _CHANGE_REASONS: Final = frozenset(
 )
 """Every `ChangeReason`, read off the alias so the two cannot drift apart."""
 
-_SERVICE_RATING_PATHS = ("panel.main_breaker_rating_a", "panel.upstream_protection_rating_a")
+_MAINS_LIMIT_PATHS = ("panel.main_breaker_rating_a", "panel.upstream_protection_rating_a")
 
 
 def is_change_reason(value: object) -> TypeIs[ChangeReason]:
@@ -162,12 +162,19 @@ def package_ratings_payload(ratings: PackageRatings | None) -> list[int] | None:
     return None if ratings is None else list(ratings)
 
 
-def service_rating_a(snapshot: SpanPanelSnapshot) -> float | None:
-    """Return the rating the mains legs, and any capacity, are judged against.
+def mains_limit_a(snapshot: SpanPanelSnapshot) -> float | None:
+    """Return the mains limit: the rating the mains legs, and any capacity, are judged against.
 
     The main breaker where the panel has one; otherwise the rating of the
     protection ahead of its upstream lugs, which is what limits a panel with no
     main breaker of its own. None where the panel reports neither.
+
+    Users read it as the panel's mains rating. It is not the utility service
+    rating, `snapshot.service_rating_a`, which Current Power shows as its
+    `service_rating` attribute: that describes the service, not the protection
+    limiting this panel, and nothing judges against it. The stored change
+    reasons and message keys that say "service rating" (`above_service_rating`,
+    `service_rating_undeclared`) predate that attribute and name this limit.
     """
     if snapshot.main_breaker_rating_a:
         return float(snapshot.main_breaker_rating_a)
@@ -251,7 +258,7 @@ def service_rating_declaration(field_metadata: Mapping[str, FieldMetadata] | Non
     """
     if field_metadata is None:
         return "unknown"
-    for path in _SERVICE_RATING_PATHS:
+    for path in _MAINS_LIMIT_PATHS:
         row = field_metadata.get(path)
         if row is not None and row.resolved:
             return "declared"
@@ -414,7 +421,7 @@ def reconcile(
     absent from it has left the panel. Returns the entries to keep, with labels
     refreshed, what each now is, and a change for each entry removed.
     """
-    service_a = service_rating_a(snapshot)
+    service_a = mains_limit_a(snapshot)
     describes_breakers = panel_describes_breakers(snapshot)
     kept: dict[str, StoredPackage] = {}
     states: dict[str, JudgedState] = {}
@@ -510,7 +517,7 @@ def admit(
     spaces, on averaged legs. A verdict that would remove a stored entry is the
     refusal it means here (`_REFUSALS`).
     """
-    service_a = service_rating_a(snapshot)
+    service_a = mains_limit_a(snapshot)
     circuit = snapshot.circuits.get(circuit_id)
     if circuit is None:
         return Refused("circuit_unknown", None, service_a)

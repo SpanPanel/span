@@ -22,10 +22,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import FieldMetadata, SpanPanelSnapshot
 
 from custom_components.span_panel import SpanPanelRuntimeData
-from custom_components.span_panel.package_ratings import service_rating_a
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.curation import CurationOverlay
 from custom_components.span_panel.helpers import construct_voltage_attribute
+from custom_components.span_panel.package_ratings import mains_limit_a
 from custom_components.span_panel.sensor import create_evse_sensors, create_panel_sensors
 from custom_components.span_panel.sensor_circuit import SpanCircuitPowerSensor
 from custom_components.span_panel.sensor_definitions import CIRCUIT_SENSORS
@@ -34,6 +34,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import register_panel_device
@@ -44,6 +45,8 @@ READINGS: Final = {
     "panel.frequency_hz": "frequency",
     "panel.upstream_protection_rating_a": "upstream_protection_rating",
 }
+SERVICE_RATING: Final = "panel.service_rating_a"
+"""Declared like the readings above, and an attribute of Current Power rather than a sensor."""
 ADVERTISED: Final = "evse.advertised_current_a"
 POWER: Final = next(d for d in CIRCUIT_SENSORS if d.key == "circuit_power")
 
@@ -65,6 +68,7 @@ def _coordinator(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator
@@ -85,6 +89,13 @@ def test_each_reading_is_created_only_where_declared(hass: HomeAssistant) -> Non
     assert set(READINGS.values()) <= _panel_keys(hass, declared)
     assert not set(READINGS.values()) & _panel_keys(hass, {})
     assert not set(READINGS.values()) & _panel_keys(hass, None)
+
+
+def test_a_declared_service_rating_creates_no_sensor(hass: HomeAssistant) -> None:
+    """The utility service rating is Current Power's `service_rating` attribute, never a sensor of its own."""
+    declared = {SERVICE_RATING: FieldMetadata(unit="A", datatype="integer")}
+
+    assert "service_rating" not in _panel_keys(hass, declared)
 
 
 def test_a_declared_gap_creates_no_reading(hass: HomeAssistant) -> None:
@@ -120,19 +131,19 @@ def test_the_advertised_current_is_created_only_where_declared(
 
 
 @pytest.mark.parametrize(
-    ("nominal", "tabs", "expected"),
+    ("nominal", "poles", "expected"),
     [
-        (208.0, [1, 3], 208.0),
-        (120.0, [], 120.0),
-        (None, [1, 3], 240),
-        (None, [1], 120),
-        (None, [], None),
+        (208.0, 2, 208.0),
+        (120.0, None, 120.0),
+        (None, 2, 240),
+        (None, 1, 120),
+        (None, None, None),
     ],
 )
 def test_the_declared_nominal_voltage_comes_first(
-    nominal: float | None, tabs: list[int], expected: float | None
+    nominal: float | None, poles: int | None, expected: float | None
 ) -> None:
-    circuit = replace(SpanCircuitSnapshotFactory.create(tabs=tabs), nominal_voltage_v=nominal)
+    circuit = replace(SpanCircuitSnapshotFactory.create(), nominal_voltage_v=nominal, poles=poles)
 
     assert construct_voltage_attribute(circuit) == expected
 
@@ -168,7 +179,7 @@ def test_the_mains_limit_is_the_main_breaker_else_the_upstream_protection(
         upstream_protection_rating_a=upstream,
     )
 
-    assert service_rating_a(snapshot) == expected
+    assert mains_limit_a(snapshot) == expected
 
 
 def test_the_monitor_judges_the_mains_against_the_upstream_protection() -> None:

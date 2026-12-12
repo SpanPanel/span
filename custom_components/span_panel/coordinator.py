@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 from homeassistant.components.persistent_notification import async_create
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from span_panel_api import FieldMetadata, SpanMqttClient, SpanPanelSnapshot
 from span_panel_api.exceptions import (
@@ -30,13 +29,12 @@ from .const import DOMAIN
 from .device_id_migration import DeviceIdGuard, HoldsOldIds
 from .energy_orientation import EnergyCounter, EnergyMeter
 from .entry_issues import entry_removed
-from .entry_reloads import async_request_rebuild, async_update_entry_data_applied
+from .entry_reloads import async_request_rebuild
 from .helpers import (
     circuit_has_a_breaker_switch,
     circuit_has_a_priority_select,
     detect_capabilities,
 )
-from .id_builder import build_circuit_unique_id
 from .leaf_repairs import async_clear_leaf_name_mismatch
 from .package_rating_manager import PackageRatingManager
 from .schema_repairs import async_sync_schema_issues
@@ -109,6 +107,12 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         # Hardware capability tracking — detect when BESS/PV are commissioned
         # and trigger a reload so the factory creates the appropriate sensors.
         self._known_capabilities: frozenset[str] | None = None
+
+        # The panel's declared structure, as `structure_fingerprint` digests it
+        # -- detect a device added or removed, or a declaration changed, and
+        # reload so setup builds what the tree now declares. None until the
+        # first snapshot that carries a fingerprint, which is the baseline.
+        self._known_structure: str | None = None
 
         # Per-circuit control settability — detect when the panel changes its
         # mind about whether a circuit may be operated, in either direction.
@@ -492,6 +496,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         # may judge by one the rule has removed.
         self._reconcile_package_ratings(snapshot)
         self._check_capability_change(snapshot)
+        self._check_structure_change(snapshot)
         self._check_settability_change(snapshot)
         self.async_set_updated_data(snapshot)
         await self._run_post_update_tasks(snapshot)
@@ -676,6 +681,51 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
             self._known_capabilities = current
             self.request_reload()
 
+    # --- Declared structure ---
+
+    def _check_structure_change(self, snapshot: SpanPanelSnapshot) -> None:
+        """Request a reload when the panel's device tree changes, so setup builds what it now declares.
+
+        Setup builds devices and entities from the tree as it stood then, and
+        nothing adds them afterwards: a circuit commissioned, a second battery,
+        a connection that starts declaring a unit count all reach the user only
+        through a setup. `structure_fingerprint` is the library's digest of
+        which devices the tree holds and what each declares. It moves when a
+        device is added or removed or a declaration changes, and never with a
+        value, a description's `version` stamp or a device's `name`, so a panel
+        restart reloads nothing and a rename reloads only through its own name
+        sync.
+
+        Any change, not only an addition. A removed device reloads into a setup
+        that builds nothing for it; its registry rows stay, as they do for
+        every device the integration registered. The library digests only a
+        whole tree, so a tree still arriving after a reconnect is never
+        compared.
+
+        `None` says nothing about the structure -- a snapshot no adapter filled
+        in -- and is skipped: it is never the baseline and never moves it, so
+        the first fingerprint there is becomes the baseline, and reloads
+        nothing.
+
+        Beside `_check_capability_change`, not instead of it. That check sees
+        presence only values show, such as a battery beginning to report; this
+        one sees declarations. Both may ask on the same pass, and the pass
+        reloads once.
+        """
+        current = snapshot.structure_fingerprint
+        if current is None:
+            return
+        if self._known_structure is None:
+            self._known_structure = current
+            return
+        if current != self._known_structure:
+            _LOGGER.info(
+                "%s changed the devices it declares — requesting reload",
+                self.config_entry.title or "SPAN Panel",
+            )
+            self._known_structure = current
+            self.request_reload()
+
     # --- Per-circuit control settability ---
 
     @staticmethod
@@ -749,117 +799,6 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
             )
             self.request_reload()
 
-    # --- Solar entity migration (v1 → v2) ---
-
-    _SOLAR_SUFFIX_TO_DESCRIPTION_KEY: dict[str, str] = {
-        "_solar_current_power": "instantPowerW",
-        "_solar_produced_energy": "producedEnergyWh",
-        "_solar_consumed_energy": "consumedEnergyWh",
-        "_solar_net_energy": "netEnergyWh",
-    }
-
-    async def _handle_solar_migration(self, snapshot: SpanPanelSnapshot) -> None:
-        """Migrate v1 virtual solar entities to v2 PV circuit entities.
-
-        When solar_migration_pending is set in config entry data (by v3→v4
-        config migration), this method finds the PV circuit in the MQTT
-        snapshot and rewrites entity registry unique_ids in-place so that
-        history and statistics are preserved.
-
-        Old pattern: span_{serial}_solar_current_power
-        New pattern: span_{serial}_{pv_uuid}_power
-        """
-        pv_circuits = [c for c in snapshot.circuits.values() if c.device_type == "pv"]
-
-        if len(pv_circuits) == 0:
-            _LOGGER.info("No PV circuits found — removing stale solar entities")
-            self._remove_stale_solar_entities()
-            self._clear_solar_migration_flag()
-            return
-
-        if len(pv_circuits) > 1:
-            _LOGGER.warning(
-                "Found %d PV circuits — cannot auto-migrate solar entities. "
-                "Please reconfigure solar manually.",
-                len(pv_circuits),
-            )
-            async_create(
-                self.hass,
-                "Multiple PV circuits detected on your SPAN Panel. "
-                "Automatic solar entity migration cannot proceed. "
-                "Please reconfigure solar settings in the integration options.",
-                title="SPAN Panel: Solar Migration Required",
-                notification_id=f"span_solar_migration_{self.config_entry.entry_id}",
-            )
-            return
-
-        # Single PV circuit — proceed with unique_id rewrite
-        pv_circuit = pv_circuits[0]
-        pv_uuid = pv_circuit.circuit_id
-        serial = snapshot.serial_number
-        _LOGGER.info(
-            "Found single PV circuit %s — migrating solar entity unique IDs",
-            pv_uuid,
-        )
-
-        entity_registry = er.async_get(self.hass)
-        entries = er.async_entries_for_config_entry(entity_registry, self.config_entry.entry_id)
-        migrated_count = 0
-
-        for entry in entries:
-            if not entry.unique_id:
-                continue
-            for old_suffix, desc_key in self._SOLAR_SUFFIX_TO_DESCRIPTION_KEY.items():
-                if entry.unique_id.endswith(old_suffix):
-                    new_unique_id = build_circuit_unique_id(serial, pv_uuid, desc_key)
-                    _LOGGER.info(
-                        "Migrating solar entity: %s → %s (entity_id=%s)",
-                        entry.unique_id,
-                        new_unique_id,
-                        entry.entity_id,
-                    )
-                    entity_registry.async_update_entity(
-                        entry.entity_id, new_unique_id=new_unique_id
-                    )
-                    migrated_count += 1
-                    break
-
-        _LOGGER.info("Solar migration complete: %d entities migrated", migrated_count)
-        self._clear_solar_migration_flag()
-
-        if migrated_count > 0:
-            # Reload so the platforms register the entities under their new unique
-            # IDs. Requested like every other rebuild, so it starts after this update.
-            self.request_reload()
-
-    def _remove_stale_solar_entities(self) -> None:
-        """Remove v1 virtual solar entities that have no v2 PV equivalent."""
-        entity_registry = er.async_get(self.hass)
-        entries = er.async_entries_for_config_entry(entity_registry, self.config_entry.entry_id)
-        for entry in entries:
-            if not entry.unique_id:
-                continue
-            if any(
-                entry.unique_id.endswith(suffix) for suffix in self._SOLAR_SUFFIX_TO_DESCRIPTION_KEY
-            ):
-                _LOGGER.info(
-                    "Removing stale solar entity: %s (unique_id=%s)",
-                    entry.entity_id,
-                    entry.unique_id,
-                )
-                entity_registry.async_remove(entry.entity_id)
-
-    def _clear_solar_migration_flag(self) -> None:
-        """Clear the solar_migration_pending flag from config entry data.
-
-        The flag is this coordinator's bookkeeping, read by nothing setup builds,
-        so clearing it asks for no reload. The migration asks for its own when it
-        moved an entity.
-        """
-        updated_data = dict(self.config_entry.data)
-        updated_data.pop("solar_migration_pending", None)
-        async_update_entry_data_applied(self.hass, self.config_entry, updated_data)
-
     # --- Post-update maintenance ---
 
     async def _run_post_update_tasks(self, snapshot: SpanPanelSnapshot) -> None:
@@ -879,10 +818,6 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         if not self._schema_validated:
             self._run_schema_validation()
 
-        # Check for pending solar entity migration (v1 solar → v2 PV circuit)
-        if self.config_entry.data.get("solar_migration_pending", False):
-            await self._handle_solar_migration(snapshot)
-
         # Fire persistent notification for any energy dips detected this cycle
         await self._fire_dip_notification()
 
@@ -890,7 +825,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         if self.current_monitor is not None:
             self.current_monitor.process_snapshot(snapshot)
 
-        # Handle reload request if one was made (e.g., name sync, capability change)
+        # Handle reload request if one was made (e.g., name sync, capability or structure change)
         if self._reload_requested:
             self._reload_requested = False
             self._async_schedule_reload()
@@ -942,6 +877,10 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
 
             # Check for new hardware capabilities (BESS, PV, power-flows)
             self._check_capability_change(snapshot)
+
+            # Check whether the panel's device tree changed: a device added or
+            # removed, or a declaration changed.
+            self._check_structure_change(snapshot)
 
             # Check whether the panel changed which circuits it will let a user
             # operate. Both transports run it: the fallback poll is the only

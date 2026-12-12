@@ -84,6 +84,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import PANEL_NAME, register_panel_device
@@ -373,8 +374,9 @@ async def test_new_install_ids_match_today(hass: HomeAssistant) -> None:
 async def test_evse_feed_sensors_stay_on_the_charger_device(hass: HomeAssistant) -> None:
     """The charger's feed circuit keeps its sensors on the charger's device, under bare labels.
 
-    In this capture the feed circuit has neither a breaker switch nor a priority
-    select, so nothing of it goes on a device of its own and it has none.
+    In this capture the panel declares the feed circuit's relay controllable and
+    its priority settable, so its breaker switch and priority select exist and
+    go on a device of its own; its sensors do not follow them there.
     """
     async with _panel(hass, capture(CHARGER_CAPTURE).tree()) as panel:
         snapshot = panel.snapshot
@@ -388,13 +390,9 @@ async def test_evse_feed_sensors_stay_on_the_charger_device(hass: HomeAssistant)
         power = panel.circuit_power(feed)
         assert power.device_id == charger.id
         assert power.original_name == "Power"
-        assert (
-            dr.async_get(hass).async_get_child_device_by_identifier(
-                (DOMAIN, build_circuit_device_identifier(panel.serial, feed)),
-                panel.entry.entry_id,
-            )
-            is None
-        )
+        own = panel.circuit_device(feed)
+        assert panel.entity("switch", build_switch_unique_id(panel.serial, feed)).device_id == own.id
+        assert panel.entity("select", build_select_unique_id(panel.serial, feed)).device_id == own.id
 
 
 # ---------------------------------------------------------------------------
@@ -506,7 +504,6 @@ async def test_a_feed_circuits_controls_go_on_its_own_device(hass: HomeAssistant
         circuit_id=FEED,
         name="Garage Charger",
         device_type="evse",
-        relative_position="DOWNSTREAM",
         tabs=[7, 9],
     )
     evse = SpanEvseSnapshotFactory.create(node_id="evse-0", feed_circuit_id=FEED)
@@ -533,6 +530,7 @@ async def test_a_feed_circuits_controls_go_on_its_own_device(hass: HomeAssistant
         panel_device_id=register_panel_device(hass, entry, SERIAL),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     assert circuit_has_a_breaker_switch(circuit)

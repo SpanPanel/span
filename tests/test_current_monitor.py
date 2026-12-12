@@ -36,7 +36,7 @@ from custom_components.span_panel.options import (
 from custom_components.span_panel.runtime import SpanPanelRuntimeData
 from custom_components.span_panel.services import _async_register_monitoring_services
 from span_panel_api import SpanPanelSnapshot
-from tests.factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from tests.factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 
 # A monitor saves its overrides through Core's own `Store`, which reaches the
 # disk through `hass.async_add_executor_job`, and a mock `hass` from `_make_hass`
@@ -661,6 +661,7 @@ def _panel_with_a_fresh_monitor(
         panel_device_id=f"{entry_id}-device",
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return entry, monitor, snapshot
@@ -778,6 +779,7 @@ class TestSwitchingMonitoringOn:
             panel_device_id="panel_a-device",
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(before),
+            bess_binding=bess_binding_for(before),
             setup_snapshot=before,
         )
         _loaded(hass, entry)

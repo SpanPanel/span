@@ -18,7 +18,7 @@ from custom_components.span_panel.energy_orientation import CircuitMeter, Energy
 from custom_components.span_panel.runtime import loaded_runtime_data
 
 from .captures_replay import CAPTURES, Capture, snapshot
-from .test_expected_entities import _install
+from .replayed_panel import install_replay
 
 COUNTERS = {"consumed": EnergyCounter.CONSUMED, "produced": EnergyCounter.PRODUCED}
 
@@ -56,7 +56,7 @@ async def test_a_flagged_counter_is_shown_as_published_and_never_the_baseline(
     hass: HomeAssistant, captured: Capture
 ) -> None:
     tree = captured.tree()
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     runtime = loaded_runtime_data(entry)
     assert runtime is not None
     sources = runtime.coordinator._energy_offset_sources

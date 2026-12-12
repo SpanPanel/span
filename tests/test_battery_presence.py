@@ -23,7 +23,8 @@ from custom_components.span_panel.util import SUB_DEVICE_BESS, classify_sub_devi
 
 from .captures_replay import snapshot
 from .factories import SpanPanelSnapshotFactory
-from .test_expected_entities import _battery_unvalued, _install, _no_battery
+from .replayed_panel import install_replay
+from .test_expected_entities import _battery_unvalued, _no_battery
 
 
 @pytest.fixture(autouse=True)
@@ -51,12 +52,13 @@ def test_the_declaration_decides_and_the_state_of_charge_decides_without_one(
     assert has_bess(SpanPanelSnapshotFactory.create(battery=battery)) is expected
 
 
-def _battery_devices(hass: HomeAssistant, entry_id: str) -> list[dr.DeviceEntry]:
+def _battery_devices(hass: HomeAssistant, entry_id: str, serial: str) -> list[dr.DeviceEntry]:
     return [
         device
         for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry_id)
         for domain, identifier in device.identifiers
-        if domain == DOMAIN and classify_sub_device_identifier(identifier) == SUB_DEVICE_BESS
+        if domain == DOMAIN
+        and classify_sub_device_identifier(identifier, serial) == SUB_DEVICE_BESS
     ]
 
 
@@ -68,8 +70,8 @@ async def test_a_declared_battery_gets_its_device_before_its_first_reading(
     assert unvalued.present is True
     assert unvalued.soe_percentage is None
 
-    entry = await _install(hass, tree, "battery-declared-unvalued")
-    (battery,) = _battery_devices(hass, entry.entry_id)
+    entry = await install_replay(hass, tree, "battery-declared-unvalued")
+    (battery,) = _battery_devices(hass, entry.entry_id, snapshot(tree).serial_number)
     registry = er.async_get(hass)
     soe = [
         entity
@@ -86,6 +88,6 @@ async def test_a_panel_that_declares_no_battery_gets_none(hass: HomeAssistant) -
     tree = _no_battery()
     assert snapshot(tree).battery.present is False
 
-    entry = await _install(hass, tree, "battery-undeclared")
+    entry = await install_replay(hass, tree, "battery-undeclared")
 
-    assert _battery_devices(hass, entry.entry_id) == []
+    assert _battery_devices(hass, entry.entry_id, snapshot(tree).serial_number) == []

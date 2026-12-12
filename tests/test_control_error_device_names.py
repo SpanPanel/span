@@ -47,6 +47,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import PANEL_NAME, add_panel_entry, add_through_platform
@@ -80,13 +81,11 @@ def _panel() -> SpanPanelSnapshot:
         SpanCircuitSnapshotFactory.create(
             circuit_id=KITCHEN, name="Kitchen Outlets", tabs=[2], is_user_controllable=True
         ),
-        # At a breaker slot, which is what gives a solar circuit a breaker switch.
         SpanCircuitSnapshotFactory.create(
             circuit_id=ROOF,
             name="",
             tabs=[30, 32],
             device_type="pv",
-            relative_position="DOWNSTREAM",
             is_user_controllable=True,
         ),
         SpanCircuitSnapshotFactory.create(
@@ -248,6 +247,7 @@ async def _set_up(hass: HomeAssistant, entry: MockConfigEntry, family: _Family) 
         panel_device_id=await ensure_device_registered(hass, entry, SNAPSHOT, PANEL_NAME),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(SNAPSHOT),
+        bess_binding=bess_binding_for(SNAPSHOT),
         setup_snapshot=SNAPSHOT,
     )
     built: list[Entity] = []

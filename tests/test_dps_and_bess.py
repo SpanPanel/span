@@ -1,11 +1,12 @@
-"""Tests for GFE override buttons and BESS connected binary sensor."""
+"""Tests for GFE override buttons, the GFE sensor's forming device, and BESS sensors."""
 
-from types import SimpleNamespace
+from typing import Final
 from unittest.mock import AsyncMock, MagicMock
 
+from homeassistant.core import HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 import pytest
-from span_panel_api import SpanBatterySnapshot
+from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
 from span_panel_api.exceptions import SpanPanelServerError
 
 from custom_components.span_panel.binary_sensor import BESS_CONNECTED_SENSOR
@@ -14,10 +15,24 @@ from custom_components.span_panel.button import (
     SpanPanelGFEOverrideButton,
 )
 from custom_components.span_panel.helpers import has_bess
-from custom_components.span_panel.sensor_definitions import BESS_METADATA_SENSORS
-from custom_components.span_panel.sensor_panel import _grid_forming_device_name
+from custom_components.span_panel.sensor_definitions import (
+    BESS_METADATA_SENSORS,
+    PANEL_DATA_STATUS_SENSORS,
+)
+from custom_components.span_panel.sensor_panel import SpanPanelPanelStatus
 
+from .adapter_fixtures import schema_one_snapshot, schema_one_tree
 from .factories import SpanPanelSnapshotFactory
+from .helpers import add_through_platform, coordinator_stand_in
+
+MID_DEVICE: Final = "bess-mid"
+"""Device id of the capture's MID."""
+
+BESS_DEVICE: Final = "bess"
+"""Device id of the capture's BESS, whose `$description` names it `Battery`."""
+
+MID_GRID_FORMING_ENTITY: Final = "grid/grid-forming-entity"
+"""The MID topic naming the device that forms the grid, by its device id."""
 
 # ---------------------------------------------------------------------------
 # BESS Connected Binary Sensor
@@ -191,38 +206,81 @@ class TestGFEOverrideButtons:
         assert button.available is True
 
 
+# ---------------------------------------------------------------------------
+# Grid Forming Entity sensor: the forming device's name
+# ---------------------------------------------------------------------------
+
+
+async def _grid_forming_entity_state(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> State:
+    """Add the Grid Forming Entity sensor through a real platform and return its state.
+
+    Asserted on the state Home Assistant holds rather than on the attribute
+    helper: the helper can be right while the class that renders this sensor
+    never attaches what it returns.
+
+    A panel sensor is added `unknown` and reads the panel on its first
+    coordinator update, which is delivered here as the coordinator delivers it.
+    """
+    coordinator, entry = coordinator_stand_in(hass, snapshot)
+    description = next(d for d in PANEL_DATA_STATUS_SENSORS if d.key == "grid_forming_entity")
+    sensor = SpanPanelPanelStatus(coordinator, description, snapshot)
+    await add_through_platform(hass, entry, "sensor", sensor)
+    sensor._handle_coordinator_update()
+    await hass.async_block_till_done()
+    assert sensor.entity_id is not None
+    state = hass.states.get(sensor.entity_id)
+    assert state is not None, f"{sensor.entity_id} has no state"
+    return state
+
+
+def _battery_forming() -> SpanPanelSnapshot:
+    """Return the capture with its MID naming the capture's BESS as the forming device.
+
+    Through the real adapter, so the name is the one it resolves from the BESS's
+    own `$description` rather than a value this test wrote down.
+    """
+    tree = schema_one_tree()
+    tree[MID_DEVICE][MID_GRID_FORMING_ENTITY] = BESS_DEVICE
+    return schema_one_snapshot(tree)
+
+
 class TestGridFormingDeviceAttribute:
-    """The GFE sensor's `grid_forming_device` attribute."""
+    """The Grid Forming Entity sensor's `grid_forming_device` attribute."""
 
-    def test_the_attribute_is_absent_when_the_library_has_no_mid(self) -> None:
-        """Degrades to nothing against span-panel-api 2.6.4, which has no `mid` field.
+    @pytest.mark.asyncio
+    async def test_the_grid_forming_entity_state_carries_the_forming_device(
+        self, hass: HomeAssistant
+    ) -> None:
+        """A Homie device id is not a Home Assistant device id, so the name is shown.
 
-        Also the correct answer on any panel that declares no MID: there is no forming
-        device to name.
+        The state keeps the closed enum automations compare against; the attribute
+        refines it with the part a person recognises.
         """
-        snapshot = SpanPanelSnapshotFactory.create(dominant_power_source="BATTERY")
+        state = await _grid_forming_entity_state(hass, _battery_forming())
 
-        assert _grid_forming_device_name(snapshot) is None
+        assert state.state == "battery"
+        assert state.attributes["grid_forming_device"] == "Battery"
 
-    def test_the_attribute_is_the_display_name_not_the_wire_id(self) -> None:
-        """A Homie device id is not a Home Assistant device id.
+    @pytest.mark.asyncio
+    async def test_the_attribute_is_omitted_when_the_grid_forms(self, hass: HomeAssistant) -> None:
+        """There is no device to name, so the attribute stays off the sensor, never empty."""
+        snapshot = schema_one_snapshot()
+        assert snapshot.mid is not None, "the capture's MID is the premise"
 
-        The state keeps the closed enum automations compare against; this refines it with
-        the part a person recognises.
-        """
-        mid = SimpleNamespace(
-            grid_forming_entity="sim-40t-001-SIM-BESS-40T-001",
-            grid_forming_device_name="Battery",
-        )
-        snapshot = SimpleNamespace(mid=mid)
+        state = await _grid_forming_entity_state(hass, snapshot)
 
-        assert _grid_forming_device_name(snapshot) == "Battery"
+        assert state.state == "grid"
+        assert "grid_forming_device" not in state.attributes
 
-    def test_no_name_when_the_grid_itself_is_forming(self) -> None:
-        """There is no device to name, so the attribute stays off the sensor."""
-        snapshot = SimpleNamespace(mid=SimpleNamespace(grid_forming_device_name=None))
+    @pytest.mark.asyncio
+    async def test_the_attribute_is_omitted_without_a_mid(self, hass: HomeAssistant) -> None:
+        """A panel that declares no MID has no forming device to name."""
+        snapshot = schema_one_snapshot(schema_one_tree(without=MID_DEVICE))
+        assert snapshot.mid is None
 
-        assert _grid_forming_device_name(snapshot) is None
+        state = await _grid_forming_entity_state(hass, snapshot)
+
+        assert "grid_forming_device" not in state.attributes
 
 
 # ---------------------------------------------------------------------------

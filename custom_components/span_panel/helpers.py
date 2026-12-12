@@ -8,10 +8,12 @@ from dataclasses import replace
 from hashlib import sha256
 import logging
 import re
-from typing import Final
+from typing import Final, TypedDict
 
 from homeassistant.helpers import entity_registry as er
 from span_panel_api import (
+    ConnectionPoint,
+    SpanBatterySnapshot,
     SpanCircuitSnapshot,
     SpanPanelSnapshot,
     SpanPVSnapshot,
@@ -20,6 +22,7 @@ from span_panel_api import (
 
 from .entity_resolver import (  # noqa: F401
     build_bess_unique_id_for_entry,
+    build_bess_unit_unique_id_for_entry,
     build_binary_sensor_unique_id_for_entry,
     build_evse_unique_id_for_entry,
     build_mid_unique_id_for_entry,
@@ -39,6 +42,7 @@ from .id_builder import (  # noqa: F401
     PANEL_ENTITY_SUFFIX_MAPPING,
     PANEL_SUFFIX_MAPPING,
     build_bess_unique_id,
+    build_bess_unit_unique_id,
     build_binary_sensor_unique_id,
     build_circuit_unique_id,
     build_evse_unique_id,
@@ -65,10 +69,13 @@ __all__ = [
     "CIRCUIT_SUFFIX_MAPPING",
     "PANEL_ENTITY_SUFFIX_MAPPING",
     "PANEL_SUFFIX_MAPPING",
+    "CircuitFacts",
     "adopted_capability_tokens",
     "build_bess_unique_id",
+    "build_bess_unit_unique_id",
     "build_mid_unique_id",
     "build_bess_unique_id_for_entry",
+    "build_bess_unit_unique_id_for_entry",
     "build_mid_unique_id_for_entry",
     "build_binary_sensor_unique_id",
     "build_binary_sensor_unique_id_for_entry",
@@ -83,6 +90,7 @@ __all__ = [
     "build_switch_unique_id",
     "build_switch_unique_id_for_entry",
     "circuit_device_name",
+    "circuit_facts",
     "circuit_has_a_breaker_switch",
     "circuit_has_a_priority_select",
     "circuit_has_a_relay",
@@ -115,10 +123,13 @@ __all__ = [
     "has_shed_forecast",
     "has_solar_source",
     "identity_digest",
+    "per_device_capability_tokens",
     "pv_inverter_capability_tokens",
     "match_circuit_id",
     "outside_meter_label",
     "remove_withdrawn_controls",
+    "resolve_battery_display_suffix",
+    "resolve_battery_display_suffixes",
     "resolve_evse_display_suffix",
     "resolve_pv_display_suffix",
     "resolve_pv_display_suffixes",
@@ -158,12 +169,13 @@ def circuit_has_a_breaker_switch(circuit: SpanCircuitSnapshot) -> bool:
     It lives here rather than in `switch.py` because the coordinator is the only
     reader that sees every circuit, and `switch.py` imports the coordinator --
     so the predicate has to sit below both of them.
+
+    The panel's declaration decides, for every circuit alike: a circuit that
+    feeds a charger or an inverter gets a switch exactly when the panel
+    declares its relay controllable, as any other circuit does. What a circuit
+    feeds is not a reason to withhold a control the panel offers on it.
     """
-    if not circuit.is_user_controllable:
-        return False
-    # PV/EVSE circuits only get switches if they have a physical breaker
-    # (relative_position == "DOWNSTREAM" means connected at a breaker slot).
-    return not (circuit.device_type in ("pv", "evse") and circuit.relative_position != "DOWNSTREAM")
+    return circuit.is_user_controllable
 
 
 def circuit_has_a_priority_select(circuit: SpanCircuitSnapshot) -> bool:
@@ -176,14 +188,11 @@ def circuit_has_a_priority_select(circuit: SpanCircuitSnapshot) -> bool:
     Priority settability is its own commissioning flag, not the relay's. v1.0
     expresses never-backup as the absence of `$settable` on
     `load-shed/priority`, which the adapter carries here.
+
+    Like the switch, decided by the panel's declaration alone, whatever the
+    circuit feeds.
     """
-    if not circuit.is_user_controllable:
-        return False
-    if circuit.is_never_backup:
-        return False
-    # PV/EVSE circuits only get selects if they have a physical breaker
-    # (relative_position == "DOWNSTREAM" means connected at a breaker slot).
-    return not (circuit.device_type in ("pv", "evse") and circuit.relative_position != "DOWNSTREAM")
+    return circuit.is_user_controllable and not circuit.is_never_backup
 
 
 def remove_withdrawn_controls(
@@ -461,24 +470,53 @@ def construct_voltage_attribute(circuit: SpanCircuitSnapshot) -> float | None:
     rather than publish a guess.
 
     Args:
-        circuit: SpanCircuitSnapshot object with tabs information
+        circuit: SpanCircuitSnapshot object with its declared nominal voltage
+            and its breaker's pole count
 
     Returns:
         The declared nominal voltage where there is one; otherwise 120 for a
-        single-pole circuit, 240 for a two-pole one, or None when there is no
-        tab information or the pole count does not determine it
+        single-pole circuit, 240 for a two-pole one, or None when the circuit
+        publishes no pole count or one that does not determine it
 
     """
     if circuit.nominal_voltage_v is not None:
         return circuit.nominal_voltage_v
-    if not circuit.tabs:
-        return None
-
-    if len(circuit.tabs) == 1:
+    if circuit.poles == 1:
         return 120
-    if len(circuit.tabs) == 2:
+    if circuit.poles == 2:
         return 240
     return None
+
+
+class CircuitFacts(TypedDict):
+    """What a circuit publishes about itself, by the name each is presented under.
+
+    Each is None where the circuit has not published it. Lists rather than the
+    snapshot's tuples, because a state attribute and a websocket payload both
+    present a sequence as a list.
+    """
+
+    tags: list[str] | None
+    locations: list[str] | None
+    dedicated: bool | None
+    poles: int | None
+    connection_point: ConnectionPoint | None
+
+
+def circuit_facts(circuit: SpanCircuitSnapshot) -> CircuitFacts:
+    """Return the circuit's tags, locations, dedication, pole count and connection point.
+
+    The one place these are named, so a circuit's power sensor and its topology
+    record present the same facts under the same names: the sensor omits a
+    None, and the topology carries it as null.
+    """
+    return CircuitFacts(
+        tags=None if circuit.tags is None else list(circuit.tags),
+        locations=None if circuit.locations is None else list(circuit.locations),
+        dedicated=circuit.dedicated,
+        poles=circuit.poles,
+        connection_point=circuit.connection_point,
+    )
 
 
 def has_bess(snapshot: SpanPanelSnapshot) -> bool:
@@ -547,7 +585,14 @@ def resolve_pv_display_suffix(
     Returns None for an inverter no circuit feeds. See
     `resolve_pv_display_suffixes`, which keeps several inverters' names apart.
     """
-    circuit = snapshot.circuits.get(pv.feed_circuit_id) if pv.feed_circuit_id else None
+    return _feeding_circuit_suffix(pv.feed_circuit_id, snapshot, use_circuit_numbers)
+
+
+def _feeding_circuit_suffix(
+    feed_circuit_id: str | None, snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> str | None:
+    """Name a device after the circuit feeding it, in the mode the user names circuits in; see `resolve_pv_display_suffix`."""
+    circuit = snapshot.circuits.get(feed_circuit_id) if feed_circuit_id else None
     if circuit is None:
         return None
     if circuit.measures_outside_panel:
@@ -556,6 +601,41 @@ def resolve_pv_display_suffix(
         name: str = circuit.name
         return name
     return construct_circuit_identifier_from_tabs(circuit.tabs, circuit.circuit_id)
+
+
+def _distinct_suffixes(
+    suffixes: Mapping[str, str | None],
+    fallbacks: Mapping[str, str | None],
+    order: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Make every device's suffix distinct: missing or shared ones take their fallback, then an ordinal.
+
+    Keyed like `suffixes`. A suffix that is missing or that another device
+    shares is replaced by its fallback; whatever is still missing or shared
+    then takes an ordinal, never one another device already holds, assigned
+    in the order of `order`'s values, ties and an absent `order` in key
+    order. `resolve_pv_display_suffixes` and
+    `resolve_battery_display_suffixes` both resolve collisions here.
+    """
+    counts = Counter(suffixes.values())
+    resolved = {
+        key: fallbacks[key] if suffix is None or counts[suffix] > 1 else suffix
+        for key, suffix in suffixes.items()
+    }
+    counts = Counter(resolved.values())
+    taken = {suffix for suffix, count in counts.items() if suffix is not None and count == 1}
+    distinct: dict[str, str] = {}
+    ordinal = 0
+    for key in sorted(resolved, key=lambda key: (key if order is None else order[key], key)):
+        suffix = resolved[key]
+        if suffix is not None and suffix in taken:
+            distinct[key] = suffix
+            continue
+        ordinal += 1
+        while str(ordinal) in taken:
+            ordinal += 1
+        distinct[key] = str(ordinal)
+    return {key: distinct[key] for key in suffixes}
 
 
 def resolve_pv_display_suffixes(
@@ -580,28 +660,71 @@ def resolve_pv_display_suffixes(
     named by its positions rather than by the name the user gave it.
     """
     inverters = snapshot.pv_inverters
-    suffixes = {
+    suffixes: dict[str, str | None] = {
         key: resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers)
         for key, pv in inverters.items()
     }
     if len(suffixes) < 2:
         return suffixes
-    counts = Counter(suffixes.values())
-    for key, pv in inverters.items():
-        if suffixes[key] is None or counts[suffixes[key]] > 1:
-            suffixes[key] = resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers=True)
-    counts = Counter(suffixes.values())
-    taken = {suffix for suffix, count in counts.items() if suffix is not None and count == 1}
-    ordinal = 0
-    for key in sorted(suffixes):
-        suffix = suffixes[key]
-        if suffix is not None and suffix in taken:
-            continue
-        ordinal += 1
-        while str(ordinal) in taken:
-            ordinal += 1
-        suffixes[key] = str(ordinal)
-    return suffixes
+    fallbacks = {
+        key: resolve_pv_display_suffix(pv, snapshot, use_circuit_numbers=True)
+        for key, pv in inverters.items()
+    }
+    return dict(_distinct_suffixes(suffixes, fallbacks))
+
+
+def resolve_battery_display_suffix(
+    battery: SpanBatterySnapshot, snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> str | None:
+    """Resolve the display suffix for one battery's own card: its feeding circuit, else its model.
+
+    The circuit as `resolve_pv_display_suffix` names an inverter's. A battery
+    fed through the panel's lugs has no circuit, and takes its model. None
+    for one with neither; see `resolve_battery_display_suffixes`.
+    """
+    fed = _feeding_circuit_suffix(battery.feed_circuit_id, snapshot, use_circuit_numbers)
+    model: str | None = battery.model
+    return fed if fed is not None else model
+
+
+def resolve_battery_display_suffixes(
+    snapshot: SpanPanelSnapshot, use_circuit_numbers: bool
+) -> dict[str, str]:
+    """Resolve every battery's display suffix, distinct from each other's, and never missing.
+
+    Keyed like `snapshot.batteries`, and resolved over every battery, the one
+    the battery card reads included, as `resolve_pv_display_suffixes` resolves
+    over every inverter. Each starts from `resolve_battery_display_suffix`;
+    where that is missing or shared, a circuit-fed battery falls back to its
+    breaker positions, and whatever is still missing or shared then takes an
+    ordinal. So two batteries of one model and no circuit are numbered, and
+    discovery order never decides a name.
+
+    The ordinals follow the batteries' device ids, as each battery's own card
+    does (`bess_binding.own_card_moves`), not their keys: a serial published
+    late or a battery replaced under the same device id moves its key, and
+    numbering by key would swap two cards' numbers when it did. A battery with
+    no device id is ordered by its key.
+
+    Unlike an inverter's, a battery's suffix is never missing: its card's name
+    always carries one, because `{panel name} Battery` alone is the battery
+    card's name.
+    """
+    batteries = snapshot.batteries
+    return _distinct_suffixes(
+        {
+            key: resolve_battery_display_suffix(battery, snapshot, use_circuit_numbers)
+            for key, battery in batteries.items()
+        },
+        {
+            key: resolve_battery_display_suffix(battery, snapshot, use_circuit_numbers=True)
+            for key, battery in batteries.items()
+        },
+        {
+            key: key if battery.device_id is None else battery.device_id
+            for key, battery in batteries.items()
+        },
+    )
 
 
 def has_power_flows(snapshot: SpanPanelSnapshot) -> bool:
@@ -667,8 +790,28 @@ def has_bess_telemetry(snapshot: SpanPanelSnapshot) -> bool:
     Gated on what the snapshot carries rather than on a firmware version, so a
     BESS that gains these nodes on a firmware upgrade reaches
     `detect_capabilities`, the coordinator reloads, and the sensors appear.
+
+    Asked of every battery, not of `battery`: with several, `battery` describes
+    them together and carries neither field, so a panel whose first battery
+    gains these nodes would reload nothing. Where `batteries` is empty -- the
+    flat schema, an adapter that predates it -- `battery` is the one there is.
+    Whether *this* battery reports is a token of its own
+    (`per_device_capability_tokens`), so a second battery that starts to,
+    beside one that already does, reloads too.
     """
-    return snapshot.battery.power_w is not None or snapshot.battery.communication_state is not None
+    batteries = list(snapshot.batteries.values()) or [snapshot.battery]
+    return any(battery_has_telemetry(battery) for battery in batteries)
+
+
+def battery_has_telemetry(battery: SpanBatterySnapshot) -> bool:
+    """Whether this battery publishes its own `meter` or `status` node, by the fields they fill.
+
+    `has_bess_telemetry` asks it of the panel's batteries and
+    `per_device_capability_tokens` of each; the battery card and each
+    battery's own card ask it of the battery they read, so their two telemetry
+    sensors exist where that battery publishes them.
+    """
+    return battery.power_w is not None or battery.communication_state is not None
 
 
 def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
@@ -680,12 +823,12 @@ def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
     "absence of the `pcs` node means the device does not run (or participate in)
     a Power Control System".
 
-    A value test would be wrong rather than merely awkward. Every property this
-    capability publishes is legally zero — the reference capture is a PCS that
-    exists and is switched off, reporting `0.0` on every limit — so reading the
-    values would delete the entities of every panel whose PCS is unconfigured,
-    which is the state most panels are in and the state a user most wants to
-    see.
+    A value test would be wrong rather than merely awkward. Every limit this
+    capability publishes is legally `0.0`, every flag `false`, every enablement
+    `UNCONFIGURED` and the binding constraint `NONE` — a PCS that exists and is
+    switched off reports exactly that — so reading the values would delete the
+    entities of every panel whose PCS is unconfigured, which is the state most
+    panels are in and the state a user most wants to see.
 
     Gated on what the snapshot carries rather than on a firmware version, so a
     panel that gains the node reaches `detect_capabilities`, the coordinator
@@ -746,8 +889,10 @@ def identity_digest(identity: str) -> str:
     `diagnostics.AdoptedDeviceRow` states and applies to `parent`: a device id can
     embed a serial, because producers derive a DER's id preferring a serial over a
     default slug, which is why this repository holds PV's `info/serial-number`
-    unvalued. The tokens below are the only capability names that carry wire
-    identity, and the capability set is *logged at INFO* by
+    unvalued. The tokens that name a device -- `adopted_capability_tokens`,
+    `pv_inverter_capability_tokens`, `per_device_capability_tokens` -- are the
+    only capability names that carry wire identity, and the capability set is
+    *logged at INFO* by
     `_check_capability_change` whenever it expands. A serial does not belong in
     a line that ends up pasted into an issue.
 
@@ -806,6 +951,31 @@ def pv_inverter_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]
     return frozenset(f"pv_inverter:{identity_digest(key)}" for key in solar_sources(snapshot))
 
 
+def per_device_capability_tokens(snapshot: SpanPanelSnapshot) -> frozenset[str]:
+    """One token per battery that publishes telemetry.
+
+    The sensors these open are created from values at setup: a battery's
+    telemetry where it reads `meter` or `status` (`battery_has_telemetry`).
+    Values move no structure fingerprint, so a battery whose readings arrive
+    after the setup that built its card would otherwise reach the user only
+    at a restart.
+
+    Per device, not one flag for the panel: with one battery already
+    reporting, a second that starts to would leave `bess_telemetry` as it was.
+    Keyed by the device id, the identity the battery card and its own cards
+    follow a battery by, and digested because a device id can embed a serial;
+    see `identity_digest`. A battery without one -- the flat schema's, or a
+    `battery` describing several together -- has no token, and its telemetry
+    is `bess_telemetry`'s. A device id that changes is a new token, so a
+    renumbered battery costs one reload.
+    """
+    return frozenset(
+        f"bess_telemetry:{identity_digest(battery.device_id)}"
+        for battery in snapshot.batteries.values()
+        if battery.device_id is not None and battery_has_telemetry(battery)
+    )
+
+
 def detect_capabilities(snapshot: SpanPanelSnapshot) -> frozenset[str]:
     """Derive the set of optional capabilities present in the snapshot.
 
@@ -839,6 +1009,7 @@ def detect_capabilities(snapshot: SpanPanelSnapshot) -> frozenset[str]:
         caps.add("shed_forecast")
     if has_bess_telemetry(snapshot):
         caps.add("bess_telemetry")
+    caps.update(per_device_capability_tokens(snapshot))
     if has_pcs(snapshot):
         caps.add("pcs")
     if has_der_link_health(snapshot):

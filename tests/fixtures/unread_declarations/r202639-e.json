@@ -1,14 +1,10 @@
 {
-  "circuit/breaker/poles": "reaches circuit.is_240v and stops there; the voltage attribute comes from the declared nominal voltage, or the tab count where none is declared, so no entity or attribute reads the field",
   "circuit/connection/backed-up": "whether the circuit stays powered off-grid; no entity reads it, and the shed priority select already shows how the panel treats the circuit",
   "circuit/connection/count": "no adapter maps it: it counts the physical units aggregated downstream (microinverters, packs), which nothing here models",
   "circuit/connection/fed-by-device-id": "declared and not published on this panel. The library reads it only to find the link status of a battery a circuit names as its feed (connection_status_for), no circuit names one here, and no entity models what feeds a circuit",
   "circuit/connection/fed-by-device-status": "declared and not published on this panel; read only as the link status of a battery a circuit names in fed-by-device-id, and no circuit names one here",
   "circuit/connection/fed-by-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",
   "circuit/connection/feeds-device-type": "redundant: the library resolves a DER's class by dereferencing feeds-device-id against the tree's declared $type",
-  "circuit/info/dedicated": "whether the circuit serves one appliance; commissioning metadata with no Home Assistant counterpart, so not surfaced",
-  "circuit/info/locations": "where the circuit's loads are in the home; descriptive commissioning metadata with no Home Assistant counterpart, so not surfaced",
-  "circuit/info/tags": "free-form commissioning labels; descriptive metadata with no Home Assistant counterpart, so not surfaced",
   "distribution-enclosure/info/address-lines": "site property: it says where the panel is installed, so the library never turns it into a reading",
   "distribution-enclosure/info/country-code": "site property: it says where the panel is installed, so the library never turns it into a reading",
   "distribution-enclosure/info/latitude": "site property: it says where the panel is installed, so the library never turns it into a reading",
@@ -23,9 +19,6 @@
   "lugs/connection/backed-up": "whether the lugs' feed is backed up off-grid; topology no entity models",
   "lugs/connection/count": "no adapter maps it: it counts the physical units aggregated downstream (microinverters, packs), which nothing here models",
   "lugs/connection/fed-by-device-status": "declared and not published on this panel; link health is read only for a battery or inverter the lugs name, and these lugs name none",
-  "lugs/connection/fed-by-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",
   "lugs/connection/feeds-device-status": "feedthrough link-health; the feeds-* half of the downstream lugs record is topology to consume, and no producer publishes it",
-  "lugs/connection/feeds-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes",
-  "lugs/connection/feeds-role": "what the lugs feed; read nowhere, since the lugs' role is fixed by which lugs they are",
-  "lugs/connection/service-rating": "the service's rating ahead of the lugs; no entity reads it, and the current monitor judges the mains by the breaker ahead of them"
+  "lugs/connection/feeds-device-type": "redundant: the id dereferences to the device's declared $type, which is how the library already resolves classes"
 }

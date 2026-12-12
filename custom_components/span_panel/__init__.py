@@ -48,6 +48,7 @@ from .additions import (
     async_forget_announcements,
 )
 from .adoption import async_register_adopted_devices
+from .bess_binding import async_forget_bess_binding, async_resolve_bess_binding
 from .ca_repairs import (
     async_clear_ca_changed,
     async_clear_ca_unusable,
@@ -94,7 +95,11 @@ from .current_monitor import (
     async_adopt_legacy_enable_option,
     async_forget_monitoring,
 )
-from .device_id_rekey import async_migrate_device_ids, entry_holds_old_ids
+from .device_id_rekey import (
+    async_migrate_device_ids,
+    battery_card_rekeyer,
+    entry_holds_old_ids,
+)
 from .entry_issues import async_clear_unlinked_issues, entry_removed
 from .entry_reloads import (
     async_entry_changed,
@@ -176,6 +181,7 @@ from .services import (  # noqa: F401
     _build_set_mains_threshold_schema,
     rotation_in_progress,
 )
+from .solar_migration import async_migrate_v1_solar_entities
 from .util import circuit_id_of_device, snapshot_to_device_info
 from .websocket import async_register_commands
 
@@ -965,6 +971,15 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         # Before the platforms: which inverter the Solar card's PV entities read,
         # recorded once. Nothing is re-keyed. See `pv_binding`.
         pv_binding = await async_resolve_pv_binding(hass, entry, snapshot)
+        # And which battery the battery card's entities read, recorded once and
+        # followed only where its key moved. Before the platforms too, so a
+        # battery card the registry holds is one an earlier setup registered,
+        # and so every other battery's own card whose key moved is re-keyed
+        # before they build it -- and before the curation store loads below.
+        # See `bess_binding`.
+        bess_binding = await async_resolve_bess_binding(
+            hass, entry, snapshot, battery_card_rekeyer(hass, entry, serial_number)
+        )
 
         # Populated here rather than earlier because the panel's registry id is
         # part of it, and that only exists once the device is registered. Nothing
@@ -979,8 +994,14 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             ),
             curation=await async_load_curation(hass, entry),
             pv_binding=pv_binding,
+            bess_binding=bess_binding,
             setup_snapshot=snapshot,
         )
+
+        # After the binding, which names the circuit, and before the forward and
+        # the conversion, so release 1's solar entities are that circuit's when
+        # the platforms build its sensors. See `solar_migration`.
+        await async_migrate_v1_solar_entities(hass, entry, snapshot, pv_binding)
 
         # Before the forward, because a sub-device's `via_device_id` has to name a
         # device that already exists -- and because an adopted device whose whole
@@ -1047,6 +1068,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             dr.async_get(hass),
             er.async_get(hass),
             pv_binding=pv_binding,
+            bess_binding=bess_binding,
         )
 
         # After the platforms, not before: schema validation runs on the first
@@ -1168,6 +1190,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
     await async_forget_announcements(hass, entry)
     await async_forget_curation(hass, entry)
     await async_forget_pv_binding(hass, entry)
+    await async_forget_bess_binding(hass, entry)
     await async_forget_package_ratings(hass, entry)
     await async_forget_monitoring(hass, entry)
     await async_forget_graph_horizons(hass, entry)

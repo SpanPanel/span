@@ -62,7 +62,12 @@ from custom_components.span_panel.util import (
     classify_sub_device_identifier,
 )
 
-from .factories import SpanEvseSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanEvseSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import add_through_platform, register_panel_device
 
 if TYPE_CHECKING:
@@ -401,20 +406,21 @@ def test_a_device_with_no_serial_is_adopted_under_its_wire_id(
 def test_an_adopted_identifier_never_classifies_as_a_curated_sub_device(anchor: str) -> None:
     """The anchor is vendor vocabulary and can spell anything.
 
-    `classify_sub_device_identifier` reads the curated grammar with suffix rules,
-    so a vendor device id ending in `pv` would classify as the panel's solar
-    sub-device -- which is how a device nobody modelled would end up rendered as
-    one that was.
+    `classify_sub_device_identifier` once read the curated grammar with suffix
+    rules, so a vendor device id ending in `pv` would classify as the panel's
+    solar sub-device -- which is how a device nobody modelled would end up
+    rendered as one that was. It reads the token after the panel's identifier
+    now, and `adopted` names no kind.
     """
     identifier = adopted_identifier(PANEL_SERIAL, anchor)
     assert ADOPTED_IDENTIFIER_TOKEN in identifier
-    assert classify_sub_device_identifier(identifier) is None
+    assert classify_sub_device_identifier(identifier, PANEL_SERIAL) is None
 
 
 def test_a_curated_identifier_still_classifies(hass: HomeAssistant) -> None:
     """The other direction: adding the adoption test must not blind the reader."""
-    assert classify_sub_device_identifier(f"{PANEL_SERIAL}_bess") == "bess"
-    assert classify_sub_device_identifier(f"{PANEL_SERIAL}_pv") == "pv"
+    assert classify_sub_device_identifier(f"{PANEL_SERIAL}_bess", PANEL_SERIAL) == "bess"
+    assert classify_sub_device_identifier(f"{PANEL_SERIAL}_pv", PANEL_SERIAL) == "pv"
 
 
 # -- The pending write path is counted rather than hidden --------------------
@@ -1346,6 +1352,7 @@ async def test_a_vendor_format_nothing_can_read_leaves_the_curated_control_stand
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     coordinator.config_entry = entry
