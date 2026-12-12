@@ -1035,9 +1035,29 @@ advertised by SPAN panel …" with the fingerprint.
 **A registered domain is checked once the panel reports the new certificate**, not when registration is requested. The panel regenerates its certificate around
 the FQDN asynchronously, so the flow polls for the name to appear in the SAN rather than assuming the call took effect.
 
-**A pinned entry follows a discovered panel only where its anchor validates the panel there.** It takes a discovered host, or new ports on the host it has,
-only when the HTTPS port it would use there serves a certificate the entry's anchor validates. `async_step_zeroconf` and the by-hand re-add both go through
-that check in `_async_host_update`, because the serial they match on comes from an unauthenticated endpoint anything on the LAN can answer.
+**A pinned entry follows a discovered panel only where its anchor validates the panel there.** It takes a discovered host, or new ports on the host it has, only
+when the HTTPS port it would use there serves a certificate the entry's anchor validates. `async_step_zeroconf` and the by-hand re-add both go through that
+check in `_async_host_update`, because the serial they match on comes from an unauthenticated endpoint anything on the LAN can answer.
+
+**A discovery moves an entry off its host only once that host stops answering for the panel.** A panel with Ethernet and Wi-Fi both up announces from both
+addresses, and an announcement from the one the entry does not store is not a claim that the panel has moved. Taken as one, it flipped the entry between the two
+addresses with a reload on every announcement. So before a discovery carries a new host, `_async_configured_host_answers` reads the status at the stored host
+the way the entry's own connections do, over `panel_rest_transport` on the port the entry connects on: a pinned entry over its pinned transport, hostname check
+included, on the TLS port it stores, whatever `httpsPort` the announcement carried; an unpinned entry in plaintext on the HTTP port it stores. If that returns
+this serial, the flow aborts `already_configured` with no update, so the entry is not written and a loaded entry does not reload. An entry waiting to retry
+setup still reloads: Core reloads a retrying entry on any discovery abort for its unique id, whatever the abort carries, so it is retried sooner at the host it
+already stores. Anything else (no answer, another serial, a certificate the anchor rejects, or an error the read was not expected to raise) lets the move go on
+to the pin check above, so a panel whose stored interface died still follows to the address it announces from. The unexpected error is caught as the pin check's
+own is, and logged at `ERROR` with its traceback: an entry the read cannot even address, such as an unbracketed IPv6 host or a hand-edited TLS port of 80, then
+follows its panel instead of ending the discovery in a traceback. The verdict is logged at `DEBUG` either way, because a panel on two addresses announces many
+times a day. A move that happens is logged once at `INFO`, naming the old and the new host and saying the old one no longer answers. The one `WARNING` the read
+can add is the transport's own: a pinned entry whose stored PEM does not parse is read in plaintext, and `panel_rest_transport` says so each time it is built,
+as it does on every other connection the entry makes. Two moves never ask: new ports on the host the entry already stores, and the by-hand re-add, where a user
+typing a new host is moving the entry on purpose.
+
+The trade-off is that the first address to answer is the one an entry keeps. One read the stored host misses while the other interface announces (a link flap, a
+reboot, a reply slower than the read's timeout) moves the entry, and from then on the new address answers, so nothing moves it back. An entry stored under a
+name, an FQDN or a `.local` host, is replaced by the announcing address the same way. The `INFO` line is the record of it; Reconfigure sets the host back.
 
 ## Linting and Type Checking
 
