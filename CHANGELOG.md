@@ -2,6 +2,55 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.0] - Unreleased
+
+- **Upgrading keeps the entity ID, device and name of each entity you have**, and the "SPAN Panel added new entities" notification lists what this release adds;
+  where the panel lets you control a circuit that feeds an EV charger, the integration reloads once shortly after starting, to add that circuit's controls.
+
+### Added
+
+See the README.md for an explanation of the new attributes.
+
+- **The Current Power sensor carries a `service_rating` attribute giving the utility service rating, on panels that publish one at their upstream lugs**, while
+  current monitoring goes on judging the mains against the main breaker, or the Upstream Protection Rating where there is none.
+- **Circuit sensors carry `tags`, `locations`, `dedicated`, `poles` and `connection_point` attributes where the circuit publishes them**, and the
+  `span_panel/panel_topology` WebSocket response carries the same fields for each circuit.
+- **The Current Power sensor carries a `fed_by_device_type` attribute naming what feeds the panel's upstream lugs**, such as `bess` for a battery or
+  `distribution-enclosure` for another panel, where the panel publishes it.
+- **The Feed Through Power sensor carries a `feeds_role` attribute saying what the feedthrough feeds**, such as `LOADS`, or `UNUSED` where nothing is connected,
+  where the panel publishes it.
+- **The Software Version sensor carries a `data_model_version` attribute**, the eBus data model version the panel publishes.
+- **The battery and PV Nameplate Capacity sensors carry a `unit_count` attribute giving how many physical units stand behind the battery or inverter**, such as
+  battery modules or microinverters, where the panel publishes a count.
+- **When the panel publishes more than one battery, each battery after the first gets a Battery device of its own**, named after the circuit that feeds it, else
+  its model, else a number, and the existing Battery device keeps showing the battery it showed before.
+- **A Battery device follows its battery**, keeping its entity IDs and history when its battery publishes its serial number late or when the panel renumbers its
+  batteries.
+- **The integration reloads on its own when the panel adds or removes a device or changes what one declares**, such as a newly commissioned circuit or a second
+  battery, so the new device and its entities appear without a manual reload.
+
+### Changed
+
+- **Messages about ratings copied from the SPAN app now call the limit they are checked against the panel's mains rating, its main breaker or else the
+  protection ahead of it**, where they called it the service rating, which now names the utility's own rating.
+- **Circuit, panel, battery and solar power sensors, Breaker switches, Circuit Priority selects and the Software Version and Nameplate Capacity sensors keep
+  their fixed attributes, such as tags, tabs, voltage, service rating and unit count, out of the recorder database**, and still show them on the entity.
+
+### Fixed
+
+- **A circuit that feeds an EV charger or a solar inverter now gets its Breaker switch and Circuit Priority select where the panel lets you control it**, on the
+  circuit's own device, where these circuits had neither.
+- **The Grid Forming Entity sensor now carries the `grid_forming_device` attribute naming the device that forms the grid**, which the integration read but did
+  not show.
+- **Diagnostics now mask an EV charger's serial number wherever the download names the charger**, including its entities' unique IDs, as they already did for a
+  battery.
+- **An install first set up on a 1.x release now moves its old solar entities, with their entity IDs and history, onto the circuit feeding its inverter where
+  two circuits feed it, and onto its one solar circuit where the panel shows no inverter**, where before it left them waiting or removed them.
+- **The notice about old solar entities from a 1.x release that could not be moved now says why and that nothing needs doing**, rather than pointing to solar
+  options that no longer exist, and no longer returns on each update after you dismiss it.
+- **An install whose old solar entities from a 1.x release were still waiting to move now loads when its panel shows a single solar circuit**, where it failed
+  to set up, and a notice says the old entities stay as they are.
+
 ## [2.3.4] - 11/2026
 
 This release is a dashboard focused release.
