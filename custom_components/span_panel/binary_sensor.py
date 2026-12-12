@@ -84,6 +84,16 @@ class SpanPanelBinarySensorEntityDescription(
 ):
     """Describes an SpanPanelCircuits sensor entity."""
 
+    present_fn: Callable[[SpanPanelSnapshot], bool] | None = None
+    """The gate an optional node's entity was created by, asked again of every snapshot.
+
+    Set where the entity exists only because the panel declares a node it may
+    stop declaring mid-session. A snapshot the gate refuses makes the entity
+    unavailable, as it makes the node's sensors (`SpanSensorBase.available`),
+    so the node's entities go together. `None` for an entity whose source is
+    always there.
+    """
+
 
 # Door state has been observed to return UNKNOWN if the door
 # has not been operated recently so we check for invalid values
@@ -228,6 +238,7 @@ PCS_ACTIVE_SENSOR = SpanPanelBinarySensorEntityDescription(
     device_class=BinarySensorDeviceClass.RUNNING,
     entity_category=EntityCategory.DIAGNOSTIC,
     value_fn=lambda s: None if s.pcs is None else s.pcs.active,
+    present_fn=has_pcs,
 )
 """Is the Power Control System limiting import right now?
 
@@ -242,9 +253,11 @@ Diagnostic, and enabled by default. It reports the panel constraining the user's
 supply, which is worth seeing, but it belongs beside the other panel-state
 sensors rather than among the power readings.
 
-`None` when the panel runs no PCS, which is what firmware without the node
-reports — but the entity is not created there at all, so the branch is reached
-only if the node disappears mid-session, where unknown is the right answer.
+The entity is created only where `has_pcs` holds, and `present_fn` asks it
+again of every snapshot: a node that disappears mid-session makes this entity
+unavailable together with the PCS sensors, because there is no system left for
+it to report on. `value_fn`'s `None` for a snapshot without the node is
+therefore never shown; it is there because `pcs` is optional on the snapshot.
 
 A plain `field_path` declaration: the adapter maps `pcs/active`, so the
 producible gate covers it, and the entity gets its Repair mention and its
@@ -282,6 +295,7 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         self.entity_description = description
         self._attr_device_class = description.device_class
         self._value_fn = description.value_fn
+        self._present_fn = description.present_fn
 
         self._device_name = data_coordinator.config_entry.data.get(
             CONF_DEVICE_NAME, data_coordinator.config_entry.title
@@ -318,6 +332,9 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         stale `on` -- see `_handle_coordinator_update`. Every other binary
         sensor here reads a snapshot field, and holding one from before the
         transport died is exactly what the transport probe is for.
+
+        An entity whose description carries `present_fn` is unavailable on a
+        snapshot that no longer has the node it was created for.
         """
         if self._reads_an_unresolved_field:
             return False
@@ -327,6 +344,9 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
             return True
 
         if not self._transport_available:
+            return False
+
+        if self._present_fn is not None and not self._present_fn(self.coordinator.data):
             return False
 
         # Hardware status sensors should remain available when offline to show Unknown

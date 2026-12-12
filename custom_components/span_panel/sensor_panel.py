@@ -23,6 +23,8 @@ from .helpers import (
     construct_panel_unique_id_for_entry,
     construct_synthetic_unique_id_for_entry,
     get_panel_entity_suffix,
+    has_mid,
+    has_pcs,
 )
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import (
@@ -311,13 +313,18 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
             self.coordinator, snapshot, description.key, self._device_name
         )
 
+    def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether the snapshot carries a PCS: `has_pcs`, the gate these entities were created by."""
+        return has_pcs(snapshot)
+
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPcsSnapshot:
         """Get the data source for the PCS sensor.
 
         The PCS is optional, so a snapshot without one has no data source.
-        Entities are created only when `has_pcs` is true, and a panel that stops
-        publishing the node makes them unknown rather than reaching this — the
-        same contract `SpanMidSensor` has.
+        Entities are created only when `has_pcs` is true, and a snapshot without
+        the node makes them unavailable rather than reaching this (see
+        `_data_source_present`), the same contract `SpanMidSensor` has. The
+        raise is the guard for a caller that skipped that check.
         """
         pcs = snapshot.pcs
         if pcs is None:
@@ -866,12 +873,17 @@ class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapsh
             self.coordinator, snapshot, description.key, self._device_name
         )
 
+    def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether the snapshot carries a MID: `has_mid`, the gate these entities were created by."""
+        return has_mid(snapshot)
+
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanMidSnapshot:
         """Get the data source for the MID sensor.
 
         The MID is optional, so a snapshot without one has no data source. Entities are
-        only created when `has_mid` is true, and a panel that stops publishing its MID
-        makes them unavailable rather than reaching this.
+        only created when `has_mid` is true, and a snapshot without the MID makes them
+        unavailable rather than reaching this (see `_data_source_present`). The raise
+        is the guard for a caller that skipped that check.
         """
         mid = snapshot.mid
         if mid is None:

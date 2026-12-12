@@ -379,10 +379,16 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
         case: a grace period is a bet that the reading will be true again
         shortly, and a transport that has stopped for good makes that bet
         unpayable.
+
+        So does the source probe, `_data_source_present`: a sensor whose
+        optional node the snapshot does not carry has nothing to read, offline
+        or not.
         """
         if self._reads_an_unresolved_field:
             return False
         if not self._transport_available:
+            return False
+        if not self._data_source_present(self.coordinator.data):
             return False
         if self.coordinator.panel_offline:
             return True
@@ -437,7 +443,15 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
         self._attr_native_value = self._unknown_value()
 
     def _handle_online_state(self) -> None:
-        """Handle sensor state when panel is online."""
+        """Handle sensor state when panel is online.
+
+        A snapshot without this sensor's source is not read at all: the entity
+        is unavailable (see `available`), and asking `get_data_source` would
+        only raise its guard into a WARNING on every update.
+        """
+        if not self._data_source_present(self.coordinator.data):
+            self._attr_native_value = self._unknown_value()
+            return
         value_function: Callable[[D], float | int | str | None] | None = getattr(
             self.entity_description, "value_fn", None
         )
@@ -549,6 +563,18 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> D:
         """Get the data source for the sensor."""
         raise NotImplementedError("Subclasses must implement this method")
+
+    def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether `snapshot` carries the node this sensor reads, so `get_data_source` can answer.
+
+        True here, for every sensor whose source is always on the snapshot. A
+        sensor reading an optional node, the MID or the PCS, answers from the
+        node's presence: a snapshot without it has nothing to read, so the
+        sensor is unavailable rather than unknown, and its value is never
+        asked for. The node can be missing from a snapshot taken while the
+        panel is still announcing its tree, or after it stops publishing one.
+        """
+        return True
 
 
 class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], RestoreSensor, ABC):
