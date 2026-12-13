@@ -100,6 +100,7 @@ from .flat_firmware_repairs import FLAT_FIRMWARE_TRANSLATION_KEY
 from .hardware_guard import registers_by_passphrase_only
 from .http_client import async_get_http_client
 from .migrations import CURRENT_CONFIG_MINOR_VERSION, CURRENT_CONFIG_VERSION
+from .naming import unused_panel_name
 from .options import (
     ALLOW_CONTEXTLESS_CONTROL,
     CONTROL_MODE,
@@ -1632,8 +1633,7 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         self, host: str, serial_number: str, access_token: str
     ) -> ConfigFlowResult:
         """Create a new SPAN panel entry."""
-        base_name = "Span Panel"
-        device_name = self.get_unique_device_name(base_name)
+        device_name = unused_panel_name(self.hass, "Span Panel")
         _LOGGER.debug(
             "CONFIG_FLOW_DEBUG: Creating entry with precision - power: %s, energy: %s",
             self.power_display_precision,
@@ -1759,16 +1759,6 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             self.host,
             fingerprint,
         )
-
-    def get_unique_device_name(self, base_name: str) -> str:
-        """Return a unique device name based on existing config entry titles."""
-        existing_names = {entry.title for entry in self.hass.config_entries.async_entries(DOMAIN)}
-        if base_name not in existing_names:
-            return base_name
-        i = 2
-        while f"{base_name} {i}" in existing_names:
-            i += 1
-        return f"{base_name} {i}"
 
     async def async_step_choose_entity_naming_initial(
         self, user_input: dict[str, Any] | None = None

@@ -21,7 +21,7 @@ from .circuit_object_ids import (
     circuit_object_id_base_now,
     compose_circuit_object_id,
 )
-from .const import CONF_DEVICE_NAME, DOMAIN, USE_CIRCUIT_NUMBERS
+from .const import DOMAIN, USE_CIRCUIT_NUMBERS
 from .control_gate import (
     CONTROL_CALLER,
     async_bind_caller,
@@ -31,7 +31,7 @@ from .control_gate import (
 from .coordinator import SpanPanelCoordinator
 from .field_paths import FieldPathDeclarationMixin
 from .id_builder import build_circuit_device_identifier
-from .naming import circuit_object_id_suffix
+from .naming import circuit_object_id_suffix, panel_device_name
 from .util import circuit_device_info, device_display_name, snapshot_to_device_info
 
 _LOGGER = logging.getLogger(__name__)
@@ -353,11 +353,9 @@ class SpanPanelEntity(CoordinatorEntity[SpanPanelCoordinator]):
         snapshot: SpanPanelSnapshot,
     ) -> DeviceInfo:
         """Construct device info from coordinator and snapshot."""
-        device_name = coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, coordinator.config_entry.title
-        )
-        host = coordinator.config_entry.data.get(CONF_HOST)
-        return snapshot_to_device_info(snapshot, device_name, host=host)
+        entry = coordinator.config_entry
+        host = entry.data.get(CONF_HOST)
+        return snapshot_to_device_info(snapshot, panel_device_name(entry), host=host)
 
     @staticmethod
     def _build_circuit_device_info(
