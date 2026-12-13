@@ -1,0 +1,934 @@
+{
+  "cards": [
+    [
+      "span_panel:xg-4932-86brs_bess",
+      "Garage Panel Battery"
+    ],
+    [
+      "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "Garage Panel Battery (1)"
+    ],
+    [
+      "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "Garage Panel Battery (2)"
+    ],
+    [
+      "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "Garage Panel EV Charger (SPAN Drive)"
+    ],
+    [
+      "span_panel:xg-4932-86brs_mid",
+      "Garage Panel Microgrid Interconnect"
+    ],
+    [
+      "span_panel:xg-4932-86brs_pv",
+      "Garage Panel Solar"
+    ]
+  ],
+  "devices": {
+    "span_panel:xg-4932-86brs": {
+      "name": "Garage Panel",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_bess": {
+      "name": "Garage Panel Battery",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002": {
+      "name": "Garage Panel Battery (1)",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_bess_tg083827807xtx": {
+      "name": "Garage Panel Battery (2)",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1": {
+      "name": "Living room, Primary bedroom / Lights",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10": {
+      "name": "outlet",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "name": "SPAN Drive",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
+      "name": "Bedroom, Primary bedroom, Primary bathro",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3": {
+      "name": "Furnace",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4": {
+      "name": "Air handler",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5": {
+      "name": "Bathroom / Lights & Outlets",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6": {
+      "name": "HVAC",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7": {
+      "name": "Ventilation fan",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8": {
+      "name": "Dining room / Lights",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9": {
+      "name": "Mini-split AC/HP",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_evse_dt-8991-y1u48": {
+      "name": "Garage Panel EV Charger (SPAN Drive)",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_mid": {
+      "name": "Garage Panel Microgrid Interconnect",
+      "name_by_user": null
+    },
+    "span_panel:xg-4932-86brs_pv": {
+      "name": "Garage Panel Solar",
+      "name_by_user": null
+    }
+  },
+  "entities": {
+    "span_xg-4932-86brs_battery_power": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_battery_power",
+      "original_name": "Battery Power"
+    },
+    "span_xg-4932-86brs_battery_power_flow": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_battery_power_flow",
+      "original_name": "Battery Power Flow"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_battery_level": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_battery_level",
+      "original_name": "Battery Level"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_bess_connected": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "binary_sensor.garage_panel_battery_1_bess_connected",
+      "original_name": "BESS Connected"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_communication_state": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_communication_state",
+      "original_name": "Communication State"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_firmware_version": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_firmware_version",
+      "original_name": "Firmware Version"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_meter_power": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_meter_power",
+      "original_name": "Meter Power"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_model": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_model",
+      "original_name": "Model"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_nameplate_capacity": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_nameplate_capacity",
+      "original_name": "Nameplate Capacity"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_part_number": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_part_number",
+      "original_name": "Part Number"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_serial_number": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_serial_number",
+      "original_name": "Serial Number"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_soe_kwh": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_state_of_energy",
+      "original_name": "State of Energy"
+    },
+    "span_xg-4932-86brs_bess_SYNTHETIC-BESS-0002_vendor": {
+      "device": "span_panel:xg-4932-86brs_bess_SYNTHETIC-BESS-0002",
+      "entity_id": "sensor.garage_panel_battery_1_vendor",
+      "original_name": "Vendor"
+    },
+    "span_xg-4932-86brs_bess_connected": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "binary_sensor.garage_panel_battery_bess_connected",
+      "original_name": "BESS Connected"
+    },
+    "span_xg-4932-86brs_bess_firmware_version": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_firmware_version",
+      "original_name": "Firmware Version"
+    },
+    "span_xg-4932-86brs_bess_model": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_model",
+      "original_name": "Model"
+    },
+    "span_xg-4932-86brs_bess_nameplate_capacity": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_nameplate_capacity",
+      "original_name": "Nameplate Capacity"
+    },
+    "span_xg-4932-86brs_bess_part_number": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_part_number",
+      "original_name": "Part Number"
+    },
+    "span_xg-4932-86brs_bess_serial_number": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_serial_number",
+      "original_name": "Serial Number"
+    },
+    "span_xg-4932-86brs_bess_soe_kwh": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_state_of_energy",
+      "original_name": "State of Energy"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_battery_level": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_battery_level",
+      "original_name": "Battery Level"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_bess_connected": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "binary_sensor.garage_panel_battery_2_bess_connected",
+      "original_name": "BESS Connected"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_communication_state": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_communication_state",
+      "original_name": "Communication State"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_firmware_version": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_firmware_version",
+      "original_name": "Firmware Version"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_meter_power": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_meter_power",
+      "original_name": "Meter Power"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_model": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_model",
+      "original_name": "Model"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_nameplate_capacity": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_nameplate_capacity",
+      "original_name": "Nameplate Capacity"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_part_number": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_part_number",
+      "original_name": "Part Number"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_serial_number": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_serial_number",
+      "original_name": "Serial Number"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_soe_kwh": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_state_of_energy",
+      "original_name": "State of Energy"
+    },
+    "span_xg-4932-86brs_bess_tg083827807xtx_vendor": {
+      "device": "span_panel:xg-4932-86brs_bess_tg083827807xtx",
+      "entity_id": "sensor.garage_panel_battery_2_vendor",
+      "original_name": "Vendor"
+    },
+    "span_xg-4932-86brs_bess_vendor": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_vendor",
+      "original_name": "Vendor"
+    },
+    "span_xg-4932-86brs_busbar_current": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_busbar_current",
+      "original_name": "Busbar Current"
+    },
+    "span_xg-4932-86brs_current_power": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_current_power",
+      "original_name": "Current Power"
+    },
+    "span_xg-4932-86brs_current_run_config": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_current_run_config",
+      "original_name": "Current Run Config"
+    },
+    "span_xg-4932-86brs_doorState": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_door_state",
+      "original_name": "Door State"
+    },
+    "span_xg-4932-86brs_dsm_grid_state": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_dsm_grid_state",
+      "original_name": "DSM Grid State"
+    },
+    "span_xg-4932-86brs_dsm_state": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_dsm_state",
+      "original_name": "DSM State"
+    },
+    "span_xg-4932-86brs_eth0Link": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_ethernet_link",
+      "original_name": "Ethernet Link"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_charge_current_limit": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "number.garage_panel_ev_charger_span_drive_evse_charge_current_limit",
+      "original_name": "EVSE Charge Current Limit"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_charging": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "binary_sensor.garage_panel_ev_charger_span_drive_charging",
+      "original_name": "Charging"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_ev_connected": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "binary_sensor.garage_panel_ev_charger_span_drive_ev_connected",
+      "original_name": "EV Connected"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_lock_state": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_lock_state",
+      "original_name": "Lock State"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_panel_link": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "binary_sensor.garage_panel_ev_charger_span_drive_evse_panel_link",
+      "original_name": "EVSE Panel Link"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_part_number": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_part_number",
+      "original_name": "Part Number"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_evse_status": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_charger_status",
+      "original_name": "Charger Status"
+    },
+    "span_xg-4932-86brs_evse_dt-8991-y1u48_lock": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "lock.garage_panel_ev_charger_span_drive_evse_lock",
+      "original_name": "EVSE Lock"
+    },
+    "span_xg-4932-86brs_feed_through_consumed_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_feed_through_consumed_energy",
+      "original_name": "Feed Through Consumed Energy"
+    },
+    "span_xg-4932-86brs_feed_through_net_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_feed_through_net_energy",
+      "original_name": "Feed Through Net Energy"
+    },
+    "span_xg-4932-86brs_feed_through_power": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_feed_through_power",
+      "original_name": "Feed Through Power"
+    },
+    "span_xg-4932-86brs_feed_through_produced_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_feed_through_produced_energy",
+      "original_name": "Feed Through Produced Energy"
+    },
+    "span_xg-4932-86brs_frequency": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_frequency",
+      "original_name": "Frequency"
+    },
+    "span_xg-4932-86brs_gfe_override": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "button.garage_panel_gfe_override_grid_connected",
+      "original_name": "GFE Override: Grid Connected"
+    },
+    "span_xg-4932-86brs_grid_forming_entity": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_grid_forming_entity",
+      "original_name": "Grid Forming Entity"
+    },
+    "span_xg-4932-86brs_grid_islandable": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_grid_islandable",
+      "original_name": "Grid Islandable"
+    },
+    "span_xg-4932-86brs_grid_power_flow": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_grid_power",
+      "original_name": "Grid Power"
+    },
+    "span_xg-4932-86brs_l1_voltage": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_l1_voltage",
+      "original_name": "L1 Voltage"
+    },
+    "span_xg-4932-86brs_l2_voltage": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_l2_voltage",
+      "original_name": "L2 Voltage"
+    },
+    "span_xg-4932-86brs_main_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_main_breaker_rating",
+      "original_name": "Main Breaker Rating"
+    },
+    "span_xg-4932-86brs_main_meter_consumed_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_main_meter_consumed_energy",
+      "original_name": "Main Meter Consumed Energy"
+    },
+    "span_xg-4932-86brs_main_meter_net_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_main_meter_net_energy",
+      "original_name": "Main Meter Net Energy"
+    },
+    "span_xg-4932-86brs_main_meter_produced_energy": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_main_meter_produced_energy",
+      "original_name": "Main Meter Produced Energy"
+    },
+    "span_xg-4932-86brs_main_relay_state": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_main_relay_state",
+      "original_name": "Main Relay State"
+    },
+    "span_xg-4932-86brs_mid_mid_grid_state": {
+      "device": "span_panel:xg-4932-86brs_mid",
+      "entity_id": "sensor.garage_panel_microgrid_interconnect_grid_state",
+      "original_name": "Grid State"
+    },
+    "span_xg-4932-86brs_panel_status": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_panel_status",
+      "original_name": "Panel Status"
+    },
+    "span_xg-4932-86brs_pcs_active": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_pcs_active",
+      "original_name": "PCS Active"
+    },
+    "span_xg-4932-86brs_pcs_binding_constraint": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_binding_constraint",
+      "original_name": "Binding Constraint"
+    },
+    "span_xg-4932-86brs_pcs_import_limit": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_import_limit",
+      "original_name": "Import Limit"
+    },
+    "span_xg-4932-86brs_pv_nameplate_capacity": {
+      "device": "span_panel:xg-4932-86brs_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_nameplate_capacity",
+      "original_name": "PV Nameplate Capacity"
+    },
+    "span_xg-4932-86brs_pv_power": {
+      "device": "span_panel:xg-4932-86brs_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_power",
+      "original_name": "PV Power"
+    },
+    "span_xg-4932-86brs_pv_power_flow": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_pv_power_flow",
+      "original_name": "PV Power Flow"
+    },
+    "span_xg-4932-86brs_pv_product": {
+      "device": "span_panel:xg-4932-86brs_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_product",
+      "original_name": "PV Product"
+    },
+    "span_xg-4932-86brs_pv_vendor": {
+      "device": "span_panel:xg-4932-86brs_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_vendor",
+      "original_name": "PV Vendor"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "switch.garage_panel_outlet_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11",
+      "entity_id": "switch.garage_panel_span_drive_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "switch.garage_panel_bedroom_primary_bedroom_primary_bathro_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "switch.garage_panel_air_handler_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "switch.garage_panel_bathroom_lights_outlets_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "switch.garage_panel_hvac_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "switch.garage_panel_ventilation_fan_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "switch.garage_panel_dining_room_lights_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "switch.garage_panel_mini_split_ac_hp_breaker",
+      "original_name": "Breaker"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "select.garage_panel_outlet_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11",
+      "entity_id": "select.garage_panel_span_drive_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "select.garage_panel_bedroom_primary_bedroom_primary_bathro_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "select.garage_panel_bathroom_lights_outlets_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "select.garage_panel_hvac_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "select.garage_panel_ventilation_fan_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "select.garage_panel_dining_room_lights_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_select_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "select.garage_panel_mini_split_ac_hp_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_xg-4932-86brs_shed_total_time_remaining": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_backup_time_remaining",
+      "original_name": "Backup Time Remaining"
+    },
+    "span_xg-4932-86brs_site_power": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_site_power",
+      "original_name": "Site Power"
+    },
+    "span_xg-4932-86brs_software_version": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_software_version",
+      "original_name": "Software Version"
+    },
+    "span_xg-4932-86brs_storage_battery_percentage": {
+      "device": "span_panel:xg-4932-86brs_bess",
+      "entity_id": "sensor.garage_panel_battery_battery_level",
+      "original_name": "Battery Level"
+    },
+    "span_xg-4932-86brs_time_to_priority_shed": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_time_to_priority_shed",
+      "original_name": "Time to Priority Shed"
+    },
+    "span_xg-4932-86brs_upstream_l1_current": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_upstream_l1_current",
+      "original_name": "Upstream L1 Current"
+    },
+    "span_xg-4932-86brs_upstream_l2_current": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_upstream_l2_current",
+      "original_name": "Upstream L2 Current"
+    },
+    "span_xg-4932-86brs_upstream_protection_rating": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_upstream_protection_rating",
+      "original_name": "Upstream Protection Rating"
+    },
+    "span_xg-4932-86brs_vendor_cloud": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "sensor.garage_panel_vendor_cloud",
+      "original_name": "Vendor Cloud"
+    },
+    "span_xg-4932-86brs_wlanLink": {
+      "device": "span_panel:xg-4932-86brs",
+      "entity_id": "binary_sensor.garage_panel_wi_fi_link",
+      "original_name": "Wi-Fi Link"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",
+      "entity_id": "sensor.garage_panel_outlet_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_current": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_energy_net": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-11_power": {
+      "device": "span_panel:xg-4932-86brs_evse_dt-8991-y1u48",
+      "entity_id": "sensor.garage_panel_ev_charger_span_drive_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-1",
+      "entity_id": "sensor.garage_panel_living_room_primary_bedroom_lights_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-2",
+      "entity_id": "sensor.garage_panel_bedroom_primary_bedroom_primary_bathro_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-3",
+      "entity_id": "sensor.garage_panel_furnace_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-4",
+      "entity_id": "sensor.garage_panel_air_handler_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-5",
+      "entity_id": "sensor.garage_panel_bathroom_lights_outlets_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-6",
+      "entity_id": "sensor.garage_panel_hvac_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-7",
+      "entity_id": "sensor.garage_panel_ventilation_fan_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-8",
+      "entity_id": "sensor.garage_panel_dining_room_lights_power",
+      "original_name": "Power"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_breaker_rating": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_current": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_current",
+      "original_name": "Current"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_energy_consumed": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_energy_net": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_energy_produced": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_xg-4932-86brs_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9_power": {
+      "device": "span_panel:xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-9",
+      "entity_id": "sensor.garage_panel_mini_split_ac_hp_power",
+      "original_name": "Power"
+    }
+  }
+}
