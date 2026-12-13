@@ -31,15 +31,22 @@ label can be reworded without touching a single id.
 
 `CIRCUIT_SUFFIX_MAPPING` in `id_builder` builds unique ids and is closed; the
 tables here govern entity ids only.
+
+The panel's part of every id is its device's name, which the config flow takes
+from `unused_panel_name` when the panel is added.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from itertools import chain, count
 
-from homeassistant.helpers import entity_registry as er
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
+
+from .const import CONF_DEVICE_NAME, DOMAIN
 
 ENTITY_ID_SUFFIX_FORMS: dict[str, frozenset[str]] = {
     "power": frozenset({"power", "current_power"}),
@@ -538,3 +545,45 @@ def trim_leading_circuit_name(name: str, circuit_name: str) -> str | None:
     if not first_word.islower():
         return rest
     return rest[0].upper() + rest[1:]
+
+
+def unused_panel_name(hass: HomeAssistant, base_name: str) -> str:
+    """Name a new panel: `base_name`, else `base_name 2`, `3`, ..., the first no panel set up holds.
+
+    The name becomes the new entry's title, its stored `device_name` and its
+    panel device's name, and Home Assistant composes every entity ID on the
+    panel from the device's name. So a name is held where its entity-ID form,
+    Core's `slugify`, is that of any name a panel already set up goes by
+    (`_panel_names`). Comparing titles alone let a panel added after another
+    was retitled take that one's device name, and its entity IDs then took
+    Core's `_2` beside the other panel's.
+    """
+    held = {slugify(name) for name in _panel_names(hass)}
+    names = chain((base_name,), (f"{base_name} {number}" for number in count(2)))
+    return next(name for name in names if slugify(name) not in held)
+
+
+def _panel_names(hass: HomeAssistant) -> Iterator[str]:
+    """Every name each SPAN entry's panel goes by.
+
+    The entry's title and the `device_name` it stored, which part ways when the
+    entry is retitled, and its panel device's `name` and the `name_by_user` the
+    user gave it, which is the one Core composes entity IDs from. The device is
+    found by its identifier, the panel's serial, within the entry, as setup
+    registers it.
+    """
+    registry = dr.async_get(hass)
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        yield entry.title
+        stored = entry.data.get(CONF_DEVICE_NAME)
+        if isinstance(stored, str):
+            yield stored
+        if entry.unique_id is None:
+            continue
+        device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+        if device is None:
+            continue
+        if device.name is not None:
+            yield device.name
+        if device.name_by_user is not None:
+            yield device.name_by_user

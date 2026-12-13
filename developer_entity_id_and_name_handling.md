@@ -561,6 +561,10 @@ circuit-numbers offer. The other rows, the three uncaused ones among them, are s
 | Unnamed charger circuit whose sensors are not on the charger's device, in circuit-names mode, on `ev_charger` IDs | `circuit_7…`                                                                        | **uncaused** — the circuit's device is named by its tabs (noted below); accepted and documented, by the maintainer's ruling of 2026-11-15                      |
 | Inverter card a remote CT feeds, on a panel with several inverters, either mode                                   | `…_remote_ct_3_{pv_panel_link, pv_nameplate_capacity, pv_product, pv_vendor}`       | **uncaused** — the card's name was built from the remote CT's wire id, which no name may be; accepted and documented, by the maintainer's ruling of 2026-11-20 |
 
+The second panel's row starts from the name the config flow gives a new panel (`naming.unused_panel_name`): `Span Panel`, else `Span Panel 2`, `3` and so on,
+the first whose entity-ID form (`slugify`) matches no existing SPAN entry's title or stored `device_name`, nor its panel device's `name` or `name_by_user`, so a
+new panel's entity IDs never take Core's `_2` beside those of a panel that was retitled or renamed.
+
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"
 while its switch and select were named by its tabs, and its device takes the tabs (§4.1). Besides the offer, its never-renamed sensors change displayed name, in

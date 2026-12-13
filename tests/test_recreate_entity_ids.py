@@ -1070,7 +1070,7 @@ async def test_a_rename_across_the_suffix_word_is_offered_the_id_it_has(
 # --- A panel device name this integration generated ---------------------------
 #
 # The config flow names the device: the second panel on a system becomes "Span
-# Panel 2" without anyone typing it (`get_unique_device_name`). Composition
+# Panel 2" without anyone typing it (`naming.unused_panel_name`). Composition
 # spells the DEVICE part from that name, while every circuit id already on that
 # panel says `span_panel_` -- the literal the deleted preset builder fell back to
 # on every install. Recreate therefore offers `sensor.span_panel_2_...`: that is
