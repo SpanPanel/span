@@ -37,7 +37,7 @@ options, title or unique ID differ from what the running setup was built from.
 A preference or a discovery key written to the entry asks for nothing: Home
 Assistant reloads for the polling preference itself, and nothing here reads the
 others. A writer that applies its own change, as setup does when it pins a CA or
-renames an entry titled with its serial, or removes the legacy monitoring option,
+renames an entry titled with its serial or a blank title, or removes the legacy monitoring option,
 writes through `async_update_entry_data_applied`, `async_update_entry_title_applied`
 or `async_update_entry_options_applied` and asks for nothing either.
 """
@@ -187,8 +187,8 @@ def async_update_entry_data_applied(
 def async_update_entry_title_applied(hass: HomeAssistant, entry: ConfigEntry, title: str) -> bool:
     """Write the entry's title for a writer that applies it itself, asking for no reload.
 
-    For setup's rename of an entry titled with its serial. Only the title is
-    written and recorded; see `_async_write_applied`.
+    For setup's rename of an entry titled with its serial, or whose title is
+    blank. Only the title is written and recorded; see `_async_write_applied`.
     """
     return _async_write_applied(
         hass,

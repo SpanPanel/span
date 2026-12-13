@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -547,25 +548,46 @@ def trim_leading_circuit_name(name: str, circuit_name: str) -> str | None:
     return rest[0].upper() + rest[1:]
 
 
+def is_blank_name(name: str) -> bool:
+    """Whether `name` names nothing: empty, or spaces alone.
+
+    Home Assistant takes any string as an entry's title
+    (`config_entries/update`), so a user can empty one or leave it spaces.
+    Such a title is no panel's name: setup retitles an entry that has one
+    before anything reads the panel's name (`panel_device_name`).
+    """
+    return not name.strip()
+
+
 def panel_device_name(entry: ConfigEntry) -> str:
-    """Name the entry's panel device: the `device_name` the entry stored, else its title, else "Span Panel".
+    """Name the entry's panel device: the `device_name` the entry stored, else its title.
 
     The one source for it, read by setup where it registers the device, by
     every entity's device info, which Home Assistant writes to the device's
     `name` before it composes an entity ID from it, and by each sub-device
     named after the panel ("Span Panel Battery").
 
-    "Span Panel" stands in for an empty name. An entry from before 1.20 stored
-    no `device_name`, so it is named by its title, and Home Assistant lets a
-    user set a title to the empty string (`config_entries/update`).
+    A blank stored name (`is_blank_name`) is passed over. The title is never
+    blank here: every reader runs in setup after it retitles an entry whose
+    title is blank, or in a platform setup that follows, and a title emptied
+    while the entry is loaded reloads it before anything reads the name again.
+    An entry from before 1.20 stored no `device_name` and is named by its title.
+    A name is returned as it is, spaces around it included: a device holds the
+    name it was given, and trimming it would rename a device whose title was
+    never emptied.
     """
     stored = entry.data.get(CONF_DEVICE_NAME)
-    name = stored if isinstance(stored, str) else entry.title
-    return name or "Span Panel"
+    if isinstance(stored, str) and not is_blank_name(stored):
+        return stored
+    return entry.title
+
+
+type PanelBaseName = Literal["Span Panel", "SPAN Panel"]
+"""The names a panel's name is numbered from: never blank, so neither is any name numbered from one."""
 
 
 def unused_panel_name(
-    hass: HomeAssistant, base_name: str, *, besides: ConfigEntry | None = None
+    hass: HomeAssistant, base_name: PanelBaseName, *, besides: ConfigEntry | None = None
 ) -> str:
     """Name a panel: `base_name`, else `base_name 2`, `3`, ..., the first no existing SPAN entry holds.
 

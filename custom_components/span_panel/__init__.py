@@ -143,7 +143,7 @@ from .hardware_repairs import (
 from .http_client import async_get_http_client
 from .leaf_repairs import async_clear_leaf_name_mismatch, async_raise_leaf_name_mismatch
 from .migrations import CURRENT_CONFIG_VERSION, async_migrate_entry  # noqa: F401
-from .naming import panel_device_name, unused_panel_name
+from .naming import is_blank_name, panel_device_name, unused_panel_name
 from .notices import async_forget, async_restore
 from .options import SNAPSHOT_UPDATE_INTERVAL
 from .package_rating_manager import async_forget_package_ratings
@@ -938,12 +938,21 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         snapshot: SpanPanelSnapshot = coordinator.data
         serial_number = snapshot.serial_number
 
-        # Update config entry title if it's currently the serial number, to a
-        # name no other entry holds, by the rule a new panel is named by. Applied
-        # by this setup, whose platforms read the title only after this line.
+        # Retitle an entry still titled with its serial, or whose title is
+        # blank, to a name no other entry holds, by the rule a new panel is named
+        # by. Applied by this setup, whose platforms read the title only after
+        # this line, and before anything reads the panel's name
+        # (`panel_device_name`), which so never sees a blank title. A blank title
+        # is numbered from "Span Panel", the name the panel device took while an
+        # emptied title named it, so an entry named by its title keeps that name
+        # where no other panel has it.
         if entry.title == serial_number:
             async_update_entry_title_applied(
                 hass, entry, unused_panel_name(hass, "SPAN Panel", besides=entry)
+            )
+        elif is_blank_name(entry.title):
+            async_update_entry_title_applied(
+                hass, entry, unused_panel_name(hass, "Span Panel", besides=entry)
             )
 
         # Before the platforms: which inverter the Solar card's PV entities read,

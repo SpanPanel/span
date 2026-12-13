@@ -565,8 +565,11 @@ The second panel's row starts from the name the config flow gives a new panel (`
 the first whose entity-ID form (`slugify`) matches no existing SPAN entry's title or stored `device_name`, nor its panel device's `name` or `name_by_user`. So a
 new panel never takes a name an existing panel's entry or device still goes by, which is how a retitled entry used to lose its name to the next panel. The rule
 reads names only: an entity ID that outlived the name it was composed from, or a name on a device that is not a SPAN panel's, is not held. Setup titles an entry
-still titled with its serial by the same rule, and names the panel device by `naming.panel_device_name`: the entry's stored `device_name` else its title, as
-every entity's device info does.
+still titled with its serial by the same rule, and so an entry whose title is blank (empty, or spaces alone), numbered from `Span Panel`. It names the panel
+device by `naming.panel_device_name`, as every entity's device info and every sub-device named after the panel do: the entry's stored `device_name`, else its
+title, passing over a blank stored name; setup retitles a blank title before anything reads it. An entry from before 1.20 stored no `device_name`, and Home
+Assistant accepts any string as a title, so before this rule a title of spaces alone gave such a panel's device a blank name, and its sub-devices names that
+began with spaces.
 
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"
