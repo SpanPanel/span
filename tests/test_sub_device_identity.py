@@ -696,7 +696,6 @@ async def test_setup_registers_a_replaced_battery_as_the_new_unit(hass: HomeAssi
     assert again.name == card.name
 
 
-
 async def test_a_row_the_card_does_not_show_is_kept_for_another_unit(hass: HomeAssistant) -> None:
     """A replaced unit clears the rows its card shows and does not publish, never a row the card does not show.
 
@@ -717,6 +716,7 @@ async def test_a_row_the_card_does_not_show_is_kept_for_another_unit(hass: HomeA
     assert after.serial_number == "EXAMPLE-BESS-40T-009"
     assert after.sw_version is None
     assert after.hw_version == "rev-stored"
+
 
 def _sub_device_identifiers(snapshot: SpanPanelSnapshot) -> dict[str, tuple[str, str]]:
     """Return the identifier of every card the capture's setup builds, by what it describes.

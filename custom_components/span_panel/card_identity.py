@@ -192,11 +192,8 @@ def rows_for_new(
     identity: CardIdentity, fallback_manufacturer: str, fallback_model: str
 ) -> IdentityRows:
     """Return what a new card is created with: what the panel publishes, and the fallbacks where it has no manufacturer or model."""
-    rows = IdentityRows(
-        manufacturer=_published(identity["manufacturer"]) or fallback_manufacturer,
-        model=_published(identity["model"]) or fallback_model,
-    )
+    rows = IdentityRows(manufacturer=fallback_manufacturer, model=fallback_model)
     for row in IDENTITY_ROWS:
-        if row not in rows and (value := _published(identity.get(row))) is not None:
+        if (value := _published(identity.get(row))) is not None:
             rows[row] = value
     return rows
