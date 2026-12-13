@@ -591,11 +591,12 @@ beside each binding, and the sensor builder and the topology ask the same functi
   (`helpers.battery_has_own_meter`). A battery with a meter shows it as Meter Power, and two power rows on one card would show one reading twice. A further
   inverter's card reads its `feed_circuit_id` wherever there is one.
 
-Each reads positive while its unit delivers to the house. `instant_power_w` is into-the-device, so the reading is its negation
-(`sensor_definitions._delivered`): a producing inverter's generation circuit, and a discharging battery's breaker, read the same figure as the circuit's own
-Power and, for a battery, as Meter Power. A feeding circuit that publishes no reading reads unknown, as its own Power does; one that leaves the panel reads
-unavailable until the reload its departure asks for. The readings are `sensor_feed.SpanFeedPowerSensor`s; the Solar and battery cards' keep the unique ids they
-had when they read the flows.
+Each reads positive while its unit delivers to the house (`sensor_definitions._delivered`). The library gives `instant_power_w` in two frames. A breaker in the
+panel is into-the-device, so the reading is its negation: a producing inverter's generation circuit, and a discharging battery's breaker, read the same figure
+as the circuit's own Power and, for a battery, as Meter Power. A meter outside the panel (`measures_outside_panel`) is import-positive, positive while power
+flows into the panel, so the reading is the value as published. A feeding circuit that publishes no reading reads unknown, as its own Power does; one that
+leaves the panel reads unavailable until the reload its departure asks for. The readings are `sensor_feed.SpanFeedPowerSensor`s; the Solar and battery cards'
+keep the unique ids they had when they read the flows.
 
 An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
 inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.

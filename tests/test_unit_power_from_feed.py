@@ -10,13 +10,18 @@ and it has no meter of its own (`bess_binding.own_card_feed`).
 
 Each reads positive while its unit delivers to the house: an inverter
 producing, a battery discharging. `SpanCircuitSnapshot.instant_power_w` is in
-the into-the-device frame, so the reading is its negation, which is the
-generation circuit's own Power for an inverter and the battery's own meter for
-a battery (`bess_meter_power`, discharge-positive). The captures fix the
-inverter's direction; none has a battery circuit carrying power, so the
-battery's is set as SPAN documents it: a battery on a panel breaker reports the
-same sign in its BESS meter as its breaker's circuit meter, positive while
-discharging into the panel.
+the into-the-device frame for a breaker in the panel, so the reading is its
+negation, which is the generation circuit's own Power for an inverter and the
+battery's own meter for a battery (`bess_meter_power`, discharge-positive).
+For a meter outside the panel it is import-positive, positive while power
+flows into the panel, so the reading is the value as published.
+
+The captures fix a breaker-fed inverter's direction. None has a battery circuit
+carrying power, or a unit behind a meter outside the panel, so those are set
+as SPAN and the library document them: a battery on a panel breaker reports
+the same sign in its BESS meter as its breaker's circuit meter, positive while
+discharging into the panel, and a remote CT reads power into the panel as
+positive.
 """
 
 from __future__ import annotations
@@ -61,6 +66,8 @@ from .captures_replay import (
     devices_of_type,
     panel_device_id,
     snapshot,
+    with_circuit_feeding,
+    with_device_from,
     without_device,
     without_topics,
 )
@@ -299,6 +306,64 @@ async def test_a_discharging_battery_reads_positive_and_agrees_with_its_meter(
 
     assert battery_power == meter == flow == "2400.0"
     assert _state_of(panel, panel.power(feed)) == "-2400.0"
+
+
+async def test_an_inverter_behind_a_meter_outside_the_panel_reads_positive_while_producing(
+    panels: Callable[..., Panel],
+) -> None:
+    """A remote CT is import-positive, so power flowing into the panel, the inverter producing, reads as published."""
+    tree, remote = derived_tree()
+    tree[remote][METER_TOPIC] = "1500"
+    panel = panels(tree)
+    await panel.set_up(tree)
+    circuit = panel.snapshot.circuits[remote]
+    assert circuit.measures_outside_panel and circuit.instant_power_w == 1500.0, "the premise"
+    assert panel.runtime.pv_binding.has_own_card(remote)
+
+    reading = _state(
+        panel, build_pv_inverter_unique_id(panel.serial, remote, PV_INVERTER_POWER_SENSOR.key)
+    )
+
+    assert reading == "1500.0"
+
+
+def battery_behind_a_meter_outside_the_panel(watts: float) -> tuple[RetainedTree, str]:
+    """Return a tree whose one battery is fed through a remote CT and discharges `watts`, and that CT's id.
+
+    No capture has a battery behind a meter outside the panel, so the battery
+    is `FED_BATTERY`'s, published on the derived remote-CT tree, with the CT
+    feeding it. Discharging, power flows into the panel, so the CT reads
+    positive (import-positive), as the battery's own meter does
+    (discharge-positive).
+    """
+    tree, remote = derived_tree()
+    donor_tree = capture(FED_BATTERY).tree()
+    (donor,) = devices_of_type(donor_tree, BESS_TYPE)
+    battery = f"{panel_device_id(tree)}-bess-1"
+    tree = with_device_from(tree, donor_tree, donor, device_id=battery)
+    tree = with_circuit_feeding(tree, remote, battery)
+    tree[remote][METER_TOPIC] = str(watts)
+    tree[battery][METER_TOPIC] = str(watts)
+    return tree, remote
+
+
+async def test_a_battery_behind_a_meter_outside_the_panel_reads_positive_while_discharging(
+    panels: Callable[..., Panel],
+) -> None:
+    """Battery Power reads the CT as published, and agrees with the battery's own meter."""
+    tree, remote = battery_behind_a_meter_outside_the_panel(2400.0)
+    panel = panels(tree)
+    await panel.set_up(tree)
+    (battery,) = panel.snapshot.batteries.values()
+    assert battery.feed_circuit_id == remote, "the premise: the CT feeds the battery"
+    assert panel.snapshot.circuits[remote].measures_outside_panel
+    assert panel.snapshot.circuits[remote].instant_power_w == 2400.0, "import-positive"
+    assert battery_card_feed(panel.runtime.bess_binding, panel.snapshot) == remote
+
+    battery_power = _state(panel, build_panel_unique_id(panel.serial, BATTERY_POWER_SENSOR.key))
+    meter = _state(panel, f"span_{panel.serial}_bess_meter_power")
+
+    assert battery_power == meter == "2400.0"
 
 
 # ---------- T4: a further unit's own card ----------

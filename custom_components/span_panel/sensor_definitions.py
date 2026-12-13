@@ -1184,13 +1184,19 @@ BATTERY_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
 def _delivered(circuit: SpanCircuitSnapshot) -> float | None:
     """Return a feeding circuit's power as its unit delivers it: positive while the unit delivers to the house.
 
-    `instant_power_w` is in the into-the-device frame, a load reading positive,
-    so a unit delivering power through its circuit reads negative there. An
-    inverter producing and a battery discharging both deliver, so both read
-    positive here: the inverter's as its generation circuit's Power does, and
-    the battery's as its own meter does (`bess_meter_power`, discharge-positive).
-    `None`, never 0, where the circuit publishes no reading.
+    The library reads `instant_power_w` in one of two frames. A breaker in the
+    panel is into-the-device, a load reading positive, so a unit delivering
+    through it reads negative there and is negated here. A meter outside the
+    panel (`measures_outside_panel`) is import-positive, positive while power
+    flows into the panel, which is the unit delivering, so it is read as
+    published. An inverter producing and a battery discharging both deliver, so
+    both read positive in either case; through a breaker, the inverter's as its
+    generation circuit's Power does and the battery's as its own meter does
+    (`bess_meter_power`, discharge-positive). `None`, never 0, where the
+    circuit publishes no reading.
     """
+    if circuit.measures_outside_panel:
+        return circuit.instant_power_w
     return _negated(circuit.instant_power_w)
 
 
