@@ -105,6 +105,9 @@ from .util import bess_device_identifier, pv_device_identifier
 
 _TRANSLATION_KEY: Final = "power_flows_moved"
 
+UPGRADE_URL: Final = "https://github.com/SpanPanel/span/blob/main/power-flows-upgrade.md"
+"""The upgrade page the notice links to, passed as a placeholder: Home Assistant refuses a URL in a translation."""
+
 _NAMES: Final = "names"
 _AREAS: Final = "areas"
 _ENABLED: Final = "enabled"
@@ -353,6 +356,7 @@ def async_raise_power_flows_notice(
         translation_key=_TRANSLATION_KEY,
         translation_placeholders={
             "panel": panel_name(hass, entry),
+            "upgrade_url": UPGRADE_URL,
             **moved.labels,
             **{listed: markdown_list(lines) for listed, lines in lists.items()},
         },

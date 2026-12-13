@@ -48,6 +48,7 @@ from custom_components.span_panel.power_flow_move import (
     PV_POWER_FLOW,
     MovedPowerFlow,
     PowerFlow,
+    UPGRADE_URL,
     PowerFlowsMoved,
     async_raise_power_flows_notice,
     power_flows_notice_issue_id,
@@ -1151,3 +1152,8 @@ async def test_the_notice_names_both_entities_by_their_labels_in_the_configured_
         if language != "en":
             assert "Battery Power" not in shown, part
             assert "PV Power" not in shown, part
+    description = strings[f"{prefix}.description"].format(**issue.translation_placeholders)
+    assert f"]({UPGRADE_URL})" in description
+    assert "http" not in strings[f"{prefix}.description"], "a URL in a translation fails hassfest"
+    page = UPGRADE_URL.rsplit("/blob/main/", 1)[1]
+    assert (COMPONENT.parent.parent / page).is_file(), "the link names a page in the repository"
