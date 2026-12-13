@@ -25,7 +25,7 @@ from .helpers import (
     construct_voltage_attribute,
     remove_withdrawn_controls,
 )
-from .naming import release_registry_name_written_by_older_release
+from .naming import panel_device_name, release_registry_name_written_by_older_release
 from .runtime import SpanPanelConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
@@ -397,8 +397,7 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
     snapshot: SpanPanelSnapshot = config_entry.runtime_data.setup_snapshot
 
-    # Get device name from config entry data
-    device_name = config_entry.data.get("device_name", config_entry.title)
+    device_name = panel_device_name(config_entry)
 
     remove_withdrawn_controls(
         er.async_get(hass),

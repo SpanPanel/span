@@ -21,7 +21,6 @@ from .bess_binding import (
     own_card_power_held,
 )
 from .const import (
-    CONF_DEVICE_NAME,
     ENABLE_PANEL_NET_ENERGY_SENSORS,
     USE_CIRCUIT_NUMBERS,
 )
@@ -40,6 +39,7 @@ from .helpers import (
     resolve_evse_display_suffix,
     resolve_pv_display_suffixes,
 )
+from .naming import panel_device_name
 from .pv_binding import solar_card_feed, solar_card_reads_a_source
 from .runtime import SpanPanelConfigEntry
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
@@ -277,10 +277,7 @@ def _build_evse_device_info_map(
     if not snapshot.evse:
         return {}
 
-    panel_name = (
-        coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-        or "Span Panel"
-    )
+    panel_name = panel_device_name(coordinator.config_entry)
     panel_identifier = snapshot.serial_number
 
     use_circuit_numbers = coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
@@ -346,10 +343,7 @@ def _build_bess_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
     """DeviceInfo for the battery card, describing the battery its entities read; see `bess_binding`."""
-    panel_name = (
-        coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-        or "Span Panel"
-    )
+    panel_name = panel_device_name(coordinator.config_entry)
 
     return resolve_sub_device_info(
         coordinator.hass,
@@ -367,10 +361,7 @@ def _build_mid_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
     """DeviceInfo for the Microgrid Interconnect sub-device."""
-    panel_name = (
-        coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-        or "Span Panel"
-    )
+    panel_name = panel_device_name(coordinator.config_entry)
     mid = snapshot.mid
     if mid is None:
         raise ValueError("cannot build MID device info for a snapshot with no MID")
@@ -545,7 +536,7 @@ def create_battery_unit_sensors(
     for card in own_battery_cards(
         coordinator.config_entry.runtime_data.bess_binding,
         snapshot,
-        _panel_name(coordinator),
+        panel_device_name(coordinator.config_entry),
         use_circuit_numbers=coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
         panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
     ):
@@ -580,13 +571,6 @@ def create_battery_unit_sensors(
     return entities
 
 
-def _panel_name(coordinator: SpanPanelCoordinator) -> str:
-    return (
-        coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-        or "Span Panel"
-    )
-
-
 def _build_pv_device_info(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> DeviceInfo:
@@ -597,7 +581,7 @@ def _build_pv_device_info(
         pv_device_info(
             snapshot.serial_number,
             coordinator.config_entry.runtime_data.pv_binding.source(snapshot),
-            _panel_name(coordinator),
+            panel_device_name(coordinator.config_entry),
             panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
         ),
     )
@@ -626,7 +610,7 @@ def create_pv_inverter_sensors(
                 snapshot.serial_number,
                 key,
                 inverter,
-                _panel_name(coordinator),
+                panel_device_name(coordinator.config_entry),
                 suffixes[key],
                 panel_device_id=coordinator.config_entry.runtime_data.panel_device_id,
             ),

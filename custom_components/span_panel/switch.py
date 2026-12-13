@@ -36,7 +36,7 @@ from .helpers import (
     construct_voltage_attribute,
     remove_withdrawn_controls,
 )
-from .naming import release_registry_name_written_by_older_release
+from .naming import panel_device_name, release_registry_name_written_by_older_release
 from .runtime import SpanPanelConfigEntry
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -594,8 +594,7 @@ async def async_setup_entry(
     if policy.mode is ControlMode.DISABLED:
         return
 
-    # Get device name from config entry data
-    _device_name = config_entry.data.get("device_name", config_entry.title)
+    _device_name = panel_device_name(config_entry)
 
     entities: list[SpanPanelCircuitsSwitch | AdoptedSwitch | SpanPanelControlLockSwitch] = []
 

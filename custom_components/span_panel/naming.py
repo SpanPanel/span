@@ -548,16 +548,20 @@ def trim_leading_circuit_name(name: str, circuit_name: str) -> str | None:
 
 
 def panel_device_name(entry: ConfigEntry) -> str:
-    """Name the entry's panel device: the `device_name` the entry stored, else its title.
+    """Name the entry's panel device: the `device_name` the entry stored, else its title, else "Span Panel".
 
-    The one source for it, read by setup where it registers the device and by
+    The one source for it, read by setup where it registers the device, by
     every entity's device info, which Home Assistant writes to the device's
-    `name` before it composes an entity ID from it.
+    `name` before it composes an entity ID from it, and by each sub-device
+    named after the panel ("Span Panel Battery").
+
+    "Span Panel" stands in for an empty name. An entry from before 1.20 stored
+    no `device_name`, so it is named by its title, and Home Assistant lets a
+    user set a title to the empty string (`config_entries/update`).
     """
     stored = entry.data.get(CONF_DEVICE_NAME)
-    if isinstance(stored, str):
-        return stored
-    return entry.title
+    name = stored if isinstance(stored, str) else entry.title
+    return name or "Span Panel"
 
 
 def unused_panel_name(

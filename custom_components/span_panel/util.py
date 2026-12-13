@@ -176,7 +176,7 @@ def pv_device_ref(identifier: str, panel_identifier: str) -> PvDeviceRef | None:
 
 def snapshot_to_device_info(
     snapshot: SpanPanelSnapshot,
-    device_name: str | None = None,
+    device_name: str,
     host: str | None = None,
 ) -> DeviceInfo:
     """Convert a SpanPanelSnapshot to a Home Assistant device info object.
@@ -204,7 +204,7 @@ def snapshot_to_device_info(
         # "SPAN Panel" on a card whose whole job is saying which hardware this
         # is -- and the generic string remains for anything that publishes none.
         model=snapshot.model or "SPAN Panel",
-        name=device_name or "Span Panel",
+        name=device_name,
         sw_version=snapshot.firmware_version,
         hw_version=snapshot.hardware_version,
         configuration_url=configuration_url,

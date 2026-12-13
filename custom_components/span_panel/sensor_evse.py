@@ -6,9 +6,10 @@ import logging
 
 from span_panel_api import SpanEvseSnapshot, SpanPanelSnapshot
 
-from .const import CONF_DEVICE_NAME, USE_CIRCUIT_NUMBERS
+from .const import USE_CIRCUIT_NUMBERS
 from .coordinator import SpanPanelCoordinator
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
+from .naming import panel_device_name
 from .sensor_base import SpanSensorBase
 from .sensor_definitions import SpanEvseSensorEntityDescription
 from .util import EMPTY_EVSE, charger_for, evse_device_info, resolve_sub_device_info
@@ -35,12 +36,7 @@ class SpanEvseSensor(SpanSensorBase[SpanEvseSensorEntityDescription, SpanEvseSna
         super().__init__(data_coordinator, description, snapshot)
 
         # Override device_info to point to EVSE sub-device instead of panel
-        panel_name = (
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            )
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(data_coordinator.config_entry)
         panel_identifier = snapshot.serial_number
 
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)

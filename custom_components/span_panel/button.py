@@ -7,11 +7,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from span_panel_api import SpanPanelSnapshot
 
-from .const import CONF_DEVICE_NAME
 from .control_gate import ControlMode
 from .coordinator import SpanPanelCoordinator
 from .entity import SpanPanelEntity
 from .helpers import construct_panel_unique_id_for_entry, has_bess
+from .naming import panel_device_name
 from .runtime import SpanPanelConfigEntry
 
 PARALLEL_UPDATES = 1
@@ -51,9 +51,7 @@ class SpanPanelGFEOverrideButton(SpanPanelEntity, ButtonEntity):
 
         self._attr_device_info = self._build_device_info(coordinator, snapshot)
 
-        device_name = coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, coordinator.config_entry.title
-        )
+        device_name = panel_device_name(coordinator.config_entry)
         self._attr_unique_id = construct_panel_unique_id_for_entry(
             coordinator, snapshot, description.key, device_name
         )
