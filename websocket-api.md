@@ -441,6 +441,10 @@ Battery Power Flow and PV Power Flow, the site's totals, are on the panel's devi
 Battery Power and PV Power. The `battery` block names Battery Power Flow for the Battery device's tile, as the `solar` block's `site_power_entity_id` names PV
 Power Flow for the Solar device's. Whether the Battery device carries the block is as of the integration's last setup.
 
+Battery Power and PV Power read the circuit that feeds the battery or inverter their device describes, where one does, and the site's flow otherwise. On a Solar
+device a circuit feeds, PV Power therefore reads what `power_entity_id` does. An additional inverter's device carries PV Power where a circuit feeds it, and an
+additional battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own.
+
 ### Errors
 
 | Code             | Description                                                        |

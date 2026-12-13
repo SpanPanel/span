@@ -332,6 +332,57 @@ def with_battery_like(
     return result
 
 
+FEEDS_RECORD: Final = ("feeds-device-id", "feeds-device-status", "feeds-device-type")
+"""The `connection` properties a circuit says what it feeds with."""
+
+
+def unfed_hosted_circuit(tree: RetainedTree) -> str:
+    """Return a circuit in breaker spaces that feeds nothing, the first by id: one a test can make feed a unit."""
+    replayed = snapshot(tree)
+    return min(
+        circuit_id
+        for circuit_id, circuit in replayed.circuits.items()
+        if not circuit.measures_outside_panel
+        and circuit.device_type == "circuit"
+        and "connection/feeds-device-id" not in tree.get(circuit_id, {})
+    )
+
+
+def with_circuit_feeding(tree: RetainedTree, circuit_id: str, device_id: str) -> RetainedTree:
+    """Return the tree with circuit `circuit_id` declaring and publishing that it feeds device `device_id`.
+
+    The `connection` record a hosted circuit already declares where it feeds a
+    unit, copied from a circuit of the tree that declares it, and published
+    with the device's type, as `r202639-c`'s battery circuit publishes it.
+    """
+    declaring = next(
+        other
+        for other, topics in tree.items()
+        if "connection/feeds-device-id" in topics and "$description" in topics
+    )
+    nodes = description(tree, declaring)["nodes"]
+    assert isinstance(nodes, dict)
+    connection = nodes["connection"]
+    assert isinstance(connection, dict)
+    result = {other: dict(topics) for other, topics in tree.items()}
+    circuit = dict(description(result, circuit_id))
+    circuit_nodes = circuit.setdefault("nodes", {})
+    assert isinstance(circuit_nodes, dict)
+    node = circuit_nodes.setdefault(
+        "connection", {key: connection[key] for key in ("name", "type")}
+    )
+    declared = node.setdefault("properties", {})
+    for prop in FEEDS_RECORD:
+        declared.setdefault(prop, connection["properties"][prop])
+    result[circuit_id]["$description"] = json.dumps(circuit)
+    device_type = description(tree, device_id)["type"]
+    assert isinstance(device_type, str)
+    result[circuit_id]["connection/feeds-device-id"] = device_id
+    result[circuit_id]["connection/feeds-device-status"] = "OK"
+    result[circuit_id]["connection/feeds-device-type"] = device_type
+    return result
+
+
 CONNECTION_POINT: Final = "connection-point"
 """Whether the enclosure hosts a circuit or only measures it, which r202645 circuits declare."""
 

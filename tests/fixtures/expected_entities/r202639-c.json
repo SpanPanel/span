@@ -67,7 +67,7 @@
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
-      "state": "0.0",
+      "state": "-0.1",
       "state_class": "measurement",
       "translation_key": "battery_power",
       "unit_of_measurement": "W"

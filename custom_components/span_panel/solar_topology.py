@@ -31,7 +31,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
-from .pv_binding import solar_card_reads_a_source
+from .pv_binding import solar_card_feed, solar_card_reads_a_source
 from .solar_sources import solar_sources
 from .util import EMPTY_PV
 
@@ -103,19 +103,17 @@ def _site(
 ) -> SolarTopology | None:
     """Return the Solar device's block, while the device is built.
 
-    Its circuit is the one feeding the source the Solar device describes and
-    that has no tile of its own: `legacy_key`, not `bound_key`, as a bound key
-    that also holds a card (a store restored from an older backup) already has
-    its own tile, and drawing its circuit here too would show one reading
-    twice. A source is keyed as `solar_sources` keys it, so an inverter's is its
-    feeding circuit, None for an upstream inverter, and a circuit whose role is
-    solar is its own.
+    Its circuit is the one the Solar card's PV Power reads
+    (`pv_binding.solar_card_feed`): the circuit feeding the source the Solar
+    device describes, which has no tile of its own. A source is keyed as
+    `solar_sources` keys it, so an inverter's is its feeding circuit, None for
+    an upstream inverter, and a circuit whose role is solar is its own.
     """
     if not solar_card_reads_a_source(binding, setup):
         return None
     source = binding.source(live)
     described = solar_sources(setup).get(binding.legacy_key) if binding.legacy_key else None
-    feed = described.feed_circuit_id if described is not None else None
+    feed = solar_card_feed(binding, setup)
     block = SolarTopology(
         role="site",
         vendor=source.vendor_name,

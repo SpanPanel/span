@@ -19,7 +19,10 @@ from custom_components.span_panel.id_builder import (
     build_panel_unique_id,
     build_pv_inverter_unique_id,
 )
-from custom_components.span_panel.sensor_definitions import PV_POWER_FLOW_SENSOR
+from custom_components.span_panel.sensor_definitions import (
+    PV_INVERTER_POWER_SENSOR,
+    PV_POWER_FLOW_SENSOR,
+)
 from custom_components.span_panel.websocket import handle_panel_topology
 
 from .adapter_fixtures import (
@@ -188,7 +191,11 @@ async def test_a_single_tab_inverter_circuit_resolves_its_power(hass: HomeAssist
 async def test_inverter_card_entities_never_take_the_circuits_power_role(
     hass: HomeAssistant,
 ) -> None:
-    """Their unique ids embed the circuit id (spec F8); only the circuit's own sensor is its power."""
+    """Their unique ids embed the circuit id (spec F8); only the circuit's own sensor is its power.
+
+    The inverter card's PV Power reads that circuit, and its id ends as the
+    circuit's power does, so it is told apart by the card's ids, not the suffix.
+    """
     one = schema_one_snapshot()
     entry = add_panel_entry(hass, "entry-ws-guard", one.serial_number)
     await _unload(await _setup(hass, entry, one))
@@ -197,6 +204,7 @@ async def test_inverter_card_entities_never_take_the_circuits_power_role(
     registry = er.async_get(hass)
     serial = two.serial_number
     for domain, unique_id in (
+        ("sensor", build_pv_inverter_unique_id(serial, C2, PV_INVERTER_POWER_SENSOR.key)),
         ("sensor", build_pv_inverter_unique_id(serial, C2, "pv_vendor")),
         ("binary_sensor", build_pv_inverter_unique_id(serial, C2, PV_PANEL_LINK_KEY)),
         ("sensor", f"span_{serial}_adopted_pv_{C2}/inverter/power"),

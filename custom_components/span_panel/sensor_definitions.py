@@ -1180,6 +1180,51 @@ BATTERY_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
 )
 """Battery Power Flow: the panel's own reading of the site's battery flow, on the panel's device; see `PV_POWER_FLOW_SENSOR`."""
 
+
+def _delivered(circuit: SpanCircuitSnapshot) -> float | None:
+    """Return a feeding circuit's power as its unit delivers it: positive while the unit delivers to the house.
+
+    `instant_power_w` is in the into-the-device frame, a load reading positive,
+    so a unit delivering power through its circuit reads negative there. An
+    inverter producing and a battery discharging both deliver, so both read
+    positive here: the inverter's as its generation circuit's Power does, and
+    the battery's as its own meter does (`bess_meter_power`, discharge-positive).
+    `None`, never 0, where the circuit publishes no reading.
+    """
+    return _negated(circuit.instant_power_w)
+
+
+PV_POWER_FROM_FEED_SENSOR: Final = SpanPanelCircuitsSensorEntityDescription(
+    key=PV_POWER_SENSOR.key,
+    field_path="circuit.instant_power_w",
+    translation_key=PV_POWER_SENSOR.translation_key,
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=_delivered,
+)
+"""PV Power on the Solar card, read from the circuit that feeds the inverter the card describes.
+
+`PV_POWER_SENSOR`'s key, so the same unique id, and its label; the reading
+is the feeding circuit's, through the gate the circuit's own Power passes
+(`circuit.instant_power_w`). The card reads the flow instead where no circuit
+feeds what it describes (`pv_binding.solar_card_feed`).
+"""
+
+BATTERY_POWER_FROM_FEED_SENSOR: Final = replace(
+    PV_POWER_FROM_FEED_SENSOR,
+    key=BATTERY_POWER_SENSOR.key,
+    translation_key=BATTERY_POWER_SENSOR.translation_key,
+)
+"""Battery Power on the battery card, read from the circuit that feeds its bound battery; see `bess_binding.battery_card_feed`."""
+
+PV_INVERTER_POWER_SENSOR: Final = replace(PV_POWER_FROM_FEED_SENSOR, key="pv_power")
+"""PV Power on a further inverter's own card, read from the circuit that feeds it, built only where one does."""
+
+BESS_UNIT_POWER_SENSOR: Final = replace(BATTERY_POWER_FROM_FEED_SENSOR, key="battery_power")
+"""Battery Power on a further battery's own card, read from the circuit that feeds it; see `bess_binding.own_card_feed`."""
+
 # Grid power flow sensor (conditionally created when power-flows data is available)
 GRID_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(
     key="gridPowerFlowW",
@@ -1530,6 +1575,10 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         PV_POWER_SENSOR,
         BATTERY_POWER_FLOW_SENSOR,
         PV_POWER_FLOW_SENSOR,
+        PV_POWER_FROM_FEED_SENSOR,
+        BATTERY_POWER_FROM_FEED_SENSOR,
+        PV_INVERTER_POWER_SENSOR,
+        BESS_UNIT_POWER_SENSOR,
         GRID_POWER_FLOW_SENSOR,
         SITE_POWER_SENSOR,
         L1_VOLTAGE_SENSOR,
@@ -1559,7 +1608,9 @@ def sensor_descriptions_by_field_path() -> dict[str, SensorEntityDescription]:
     names rather than a second copy of the gate's rule.
 
     A field path can have more than one reader: Battery Power and Battery
-    Power Flow read the same flow, as PV Power and PV Power Flow do. Only the
+    Power Flow read the same flow, as PV Power and PV Power Flow do, and a
+    unit's power read from its feeding circuit reads `circuit.instant_power_w`
+    as the circuit's Power does. Only the
     first is kept, which is safe only while the readers agree on
     `native_unit_of_measurement`, all this map is consulted for;
     `test_readers_of_the_same_field_path_agree_on_unit` pins that rather than

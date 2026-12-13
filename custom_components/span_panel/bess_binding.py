@@ -2,7 +2,9 @@
 
 Every install with a battery has its entities on the panel's `{serial}_bess`
 card -- Battery Power, state of charge, the battery's metadata and telemetry,
-`bess_connected` -- under panel-scoped unique ids. Before the library reported
+`bess_connected` -- under panel-scoped unique ids. Battery Power reads the
+circuit that feeds the bound battery where one does, and the panel's
+`power-flows/battery` otherwise (`battery_card_feed`). Before the library reported
 each battery, those that read a battery read `snapshot.battery`, which was the
 first battery in tree order. The battery is
 recorded once, at the first setup that sees one, by its `batteries` key and
@@ -77,12 +79,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 
 from .const import BESS_CONNECTED_KEY, DOMAIN
-from .helpers import has_bess, resolve_battery_display_suffixes
+from .helpers import battery_has_own_meter, has_bess, resolve_battery_display_suffixes
 from .id_builder import build_bess_unit_unique_id
 from .sensor_definitions import (
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
+    BESS_UNIT_POWER_SENSOR,
 )
 from .util import EMPTY_BATTERY, SubDeviceInfo, bess_device_identifier, bess_unit_device_info
 
@@ -97,6 +100,7 @@ _LOGGER = logging.getLogger(__name__)
 _STORE_VERSION: Final = 1
 
 _CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
+    ("sensor", BESS_UNIT_POWER_SENSOR.key),
     ("sensor", BESS_UNIT_BATTERY_SENSOR.key),
     *(("sensor", description.key) for description in BESS_METADATA_SENSORS),
     *(("sensor", description.key) for description in BESS_TELEMETRY_SENSORS),
@@ -484,6 +488,33 @@ def _stored(record: StoredBessBinding, own_cards: dict[str, str]) -> StoredBatte
     return StoredBatteries(
         battery_key=record["battery_key"], device_id=record["device_id"], own_cards=own_cards
     )
+
+
+def battery_card_feed(binding: BessBinding, snapshot: SpanPanelSnapshot) -> str | None:
+    """Return the circuit the battery card's Battery Power reads, or `None` for the panel's `power-flows/battery`.
+
+    Bound, the circuit that feeds the bound battery, found as the card finds
+    it (`battery_for`), where the panel says one does. Unbound, undecided, or
+    bound to a battery no circuit feeds, the card reads the site's battery
+    flow. Decided once per setup, from the setup's snapshot.
+    """
+    if binding.mode != "battery" or binding.bound_key is None:
+        return None
+    return battery_for(snapshot, binding.bound_key, binding.bound_device_id).feed_circuit_id
+
+
+def own_card_feed(battery: SpanBatterySnapshot) -> str | None:
+    """Return the circuit a further battery's own Battery Power reads, or `None` where its card has none.
+
+    Only a battery a circuit feeds and with no meter of its own: a battery
+    whose meter publishes its power has that reading on its card already, as
+    Meter Power (`bess_meter_power`), and the two would read alike. The meter
+    is the one Meter Power is built from, so the two rows never stand on one
+    card.
+    """
+    if battery.feed_circuit_id is None or battery_has_own_meter(battery):
+        return None
+    return battery.feed_circuit_id
 
 
 def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapshot) -> bool:

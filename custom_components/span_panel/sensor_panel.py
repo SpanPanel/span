@@ -41,6 +41,11 @@ from .sensor_definitions import (
 from .util import EMPTY_PV, resolve_sub_device_info
 
 if TYPE_CHECKING:
+    from datetime import date, datetime
+    from decimal import Decimal
+
+    from homeassistant.helpers.typing import StateType
+
     from .bess_binding import BessBinding, OwnBatteryCard
     from .pv_binding import PvBinding
 
@@ -56,7 +61,22 @@ if TYPE_CHECKING:
 # them. They stay on the live entity for the UI and automations. `amperage` and
 # `grid_forming_device` are not among them: one follows the reading, the other names
 # whichever device forms the grid now, and both are history worth keeping.
-_PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+
+
+def power_attributes(value: StateType | date | datetime | Decimal) -> dict[str, int | float | None]:
+    """Return what a power sensor publishes beside its reading: the voltage, and the amperage it implies.
+
+    The standard panel voltage, and the amperage the reading implies at it
+    (P = V * I, so I = P / V). A power the panel did not report, offline or
+    otherwise, has no amperage either. Shared by the panel's power sensors and
+    a unit's power read from its feeding circuit (`sensor_feed`), which record
+    `voltage` alike (`PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES`).
+    """
+    amperage = round(float(value) / 240.0, 2) if isinstance(value, int | float) else None
+    return {"voltage": 240, "amperage": amperage}
+
+
 _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
     {"at_service_entrance", "fed_by_device_type", "service_rating"}
 )
@@ -520,7 +540,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     # the hierarchy's, so the parent's set is carried in explicitly, as each
     # subclass carries this one in.
     _unrecorded_attributes = (
-        SpanSensorBase._unrecorded_attributes | _PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+        SpanSensorBase._unrecorded_attributes | PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
     )
 
     def __init__(
@@ -554,19 +574,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return additional state attributes including amperage calculation."""
-        attributes: dict[str, Any] = {}
-
-        # Add voltage attribute (standard panel voltage)
-        attributes["voltage"] = 240
-
-        # Calculate amperage from power (P = V * I, so I = P / V). A power the
-        # panel did not report, offline or otherwise, has no amperage either.
-        if isinstance(self.native_value, int | float):
-            attributes["amperage"] = round(float(self.native_value) / 240.0, 2)
-        else:
-            attributes["amperage"] = None
-
-        return attributes
+        return {**power_attributes(self.native_value)}
 
 
 class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):

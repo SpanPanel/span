@@ -184,14 +184,15 @@ On **Import Limit**, and present only when the panel publishes them. These are t
 | Battery Power Flow | Power        | W    | The site's battery charge/discharge (**+discharging, −charging**). Only when the panel reports a battery flow |
 | PV Power Flow      | Power        | W    | The site's PV generation (+producing). Only when the panel reports solar                                      |
 
-These are on the panel's device. Battery Power and PV Power, on the Battery and Solar devices, read the same flows there.
+These are on the panel's device. Battery Power, on the Battery device, and PV Power, on the Solar device, read the circuit that feeds their battery or inverter
+where one does, and these flows otherwise.
 
 Grid Power, Site Power, Battery Power Flow and PV Power Flow read unknown until the panel publishes them, and every power sensor reads unknown while the panel
 is offline. They read 0 W only when the panel reports 0 W, so an automation or template that uses them needs to handle unknown.
 
 ### PV Metadata Sensors (on the Solar sub-device)
 
-A panel that reports solar gets a **Solar** device holding PV Power, the panel's total solar output, PV Panel Link, and the sensors below.
+A panel that reports solar gets a **Solar** device holding PV Power, PV Panel Link, and the sensors below.
 
 | Sensor                | Device Class | Unit | Notes                                                                                                                                                                                             |
 | --------------------- | ------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -203,7 +204,10 @@ A panel that reports solar gets a **Solar** device holding PV Power, the panel's
 - **More than one inverter:** each additional inverter gets a **Solar Inverter** device, named after the circuit that feeds it where one does, with its own PV
   Vendor, PV Product and PV Nameplate Capacity, and PV Panel Link where the panel reports one. The Solar device's sensors describe the first inverter the
   integration found, or all inverters together when the panel cannot tell them apart, such as behind a Tesla Gateway.
-- **Inverter power:** each inverter's power is the power of the circuit that feeds it. An inverter upstream of the panel counts toward PV Power only.
+- **PV Power** (+producing) is the power of the circuit that feeds the inverter the Solar device describes. Where no circuit feeds it, or the device describes
+  all inverters together, it is the panel's solar total, as PV Power Flow is.
+- **Inverter power:** each Solar Inverter device that a circuit feeds has PV Power, the power of that circuit. An inverter upstream of the panel counts toward
+  PV Power Flow only.
 - **Solar circuits:** a circuit marked as a solar feed reports its Power and Net Energy as generation.
 - **Solar without an inverter**, such as solar DC-coupled into a battery: PV Power still reports it, and PV Vendor, PV Product and PV Nameplate Capacity are
   unknown.
@@ -350,14 +354,15 @@ When a Battery Energy Storage System (BESS) is commissioned, the integration cre
 device uses manufacturer, model, serial number, and software version from battery metadata as device info attributes.
 
 - **More than one battery:** each additional battery gets its own **Battery** device, named after the circuit that feeds it, else its model, else a number. Each
-  Battery device stays with its battery, keeping its entity IDs and history.
+  Battery device stays with its battery, keeping its entity IDs and history. A battery that reports its own meter has Meter Power; one that does not, fed by a
+  circuit, has Battery Power from that circuit.
 
 #### BESS Sensors
 
 | Sensor              | Device Class   | Unit | Notes                                                                                                                                                 |
 | ------------------- | -------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Battery Level       | Battery        | %    | State of energy as percentage                                                                                                                         |
-| Battery Power       | Power          | W    | The battery's charge/discharge (**+discharging, −charging**), from the panel's battery flow                                                           |
+| Battery Power       | Power          | W    | The battery's charge/discharge (**+discharging, −charging**), from the circuit that feeds it, else the panel's battery flow                           |
 | Meter Power         | Power          | W    | The BESS's own meter (**+discharging, −charging**), agreeing with Battery Power                                                                       |
 | Communication State | —              | —    | The BESS's report of its own link health (diagnostic, disabled by default)                                                                            |
 | BESS Vendor         | —              | —    | Battery system vendor (diagnostic)                                                                                                                    |

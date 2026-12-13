@@ -1815,7 +1815,7 @@
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",
-      "state": "1622.0",
+      "state": "1565.7",
       "state_class": "measurement",
       "translation_key": "pv_power",
       "unit_of_measurement": "W"

@@ -34,6 +34,7 @@ from .package_ratings import (
     package_ratings_payload,
     panel_describes_breakers,
 )
+from .pv_binding import inverter_card_unique_ids
 from .runtime import SpanPanelRuntimeData, loaded_runtime_data
 from .solar_topology import SolarTopology, solar_topology
 from .util import (
@@ -174,7 +175,15 @@ async def handle_panel_topology(
     # feed circuit's sensors on the EVSE sub-device, so we search all entities
     # for the config entry, whatever device each is on.
     circuit_ids = set(snapshot.circuits)
-    entity_map = _build_circuit_entity_map(circuit_ids, all_entities)
+    entity_map = _build_circuit_entity_map(
+        circuit_ids,
+        all_entities,
+        not_the_circuits={
+            unique_id
+            for circuit_id in circuit_ids
+            for unique_id in inverter_card_unique_ids(snapshot.serial_number, circuit_id).values()
+        },
+    )
     # The `power` role of every circuit, for the `solar` blocks below.
     circuit_power = {cid: roles["power"] for cid, roles in entity_map.items() if "power" in roles}
 
@@ -516,6 +525,8 @@ def _offered_roles(
 def _build_circuit_entity_map(
     circuit_ids: Collection[str],
     entities: list[er.RegistryEntry],
+    *,
+    not_the_circuits: Collection[str] = (),
 ) -> dict[str, dict[str, str]]:
     """Build a circuit_id to {role: entity_id} map in a single pass.
 
@@ -523,6 +534,12 @@ def _build_circuit_entity_map(
     names among the known circuit ids (`match_circuit_id`). The match is on
     whole `_`-separated segments, so neither `1` inside `15` nor `b-7` inside
     `sub-b-7` is taken for the other, whichever id is tried first.
+
+    `not_the_circuits` are unique ids that name a circuit and are not its own
+    entities: an inverter's card keyed by the circuit that feeds it, whose PV
+    Power reads that circuit and would otherwise take its `power` role. They
+    are built with the card's own builder (`inverter_card_unique_ids`), not
+    recognised by their shape.
     """
     result: dict[str, dict[str, str]] = {}
 
@@ -530,7 +547,7 @@ def _build_circuit_entity_map(
         uid = entity.unique_id
 
         # Skip entities without a unique_id, as we cannot reliably match them.
-        if not uid:
+        if not uid or uid in not_the_circuits:
             continue
 
         matched_circuit_id = match_circuit_id(uid, circuit_ids)

@@ -57,6 +57,7 @@ from custom_components.span_panel.id_builder import (
 from custom_components.span_panel.sensor_definitions import (
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
+    BESS_UNIT_POWER_SENSOR,
 )
 from custom_components.span_panel.util import (
     SUB_DEVICE_BESS,
@@ -72,6 +73,8 @@ from .captures_replay import (
     RetainedTree,
     renamed_devices,
     snapshot as snapshot_of,
+    unfed_hosted_circuit,
+    with_circuit_feeding,
     with_second_battery,
     without_device,
     without_topics,
@@ -1007,22 +1010,38 @@ async def test_no_own_card_id_can_be_a_battery_card_id(
     ] == []
 
 
+def fed_and_unmetered(tree: RetainedTree) -> RetainedTree:
+    """`two_batteries(tree)` with the second battery fed by a circuit and its meter publishing no power."""
+    two = two_batteries(tree)
+    fed = with_circuit_feeding(two, unfed_hosted_circuit(two), second_device(tree))
+    fed[second_device(tree)].pop("meter/active-power")
+    return fed
+
+
 async def test_the_migration_builds_every_id_an_own_card_carries(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """`own_card_unique_ids` is the closed set the platforms build an own card from, telemetry included."""
+    """`own_card_unique_ids` is the closed set the platforms build an own card from, telemetry included.
+
+    Battery Power and Meter Power never stand on one card, so the set is
+    covered by two: a battery with its own meter, and one a circuit feeds
+    with none.
+    """
     one = one_battery()
-    two = two_batteries(one)
     panel = panels(one)
     await panel.set_up(one)
-    await panel.restart_on(two)
-
-    on_card = entities_on(hass, own_card(hass, panel, SECOND_SERIAL))
     built = own_card_unique_ids(panel.serial, SECOND_SERIAL)
+    power = built["sensor", BESS_UNIT_POWER_SENSOR.key]
+
+    await panel.restart_on(two_batteries(one))
+    on_card = entities_on(hass, own_card(hass, panel, SECOND_SERIAL))
+    assert set(on_card) == set(built.values()) - {power}, "its own meter: no Battery Power"
+
+    await panel.restart_on(fed_and_unmetered(one))
+    on_card = entities_on(hass, own_card(hass, panel, SECOND_SERIAL))
     assert set(on_card) == set(built.values())
-    assert {
-        (on_card[unique_id].domain, key) for (_domain, key), unique_id in built.items()
-    } == set(built)
+    kinds = {(on_card[unique_id].domain, key) for (_domain, key), unique_id in built.items()}
+    assert kinds == set(built)
 
 
 def test_a_battery_unit_identifier_classifies_as_a_battery() -> None:

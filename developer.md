@@ -578,6 +578,28 @@ to the binding, so it gets a card of its own, "Battery (suffix)", with its own e
 its device id has not been observed; where it does, the replacement is followed in place, and the changed-serial rule above gives the card the new unit's
 identity.
 
+## A unit's power reads the circuit that feeds it
+
+Battery Power and PV Power are on the cards they have always been on, and read the unit the card describes. Which circuit, if any, is decided once per setup,
+beside each binding, and the sensor builder and the topology ask the same function, so the card's reading and its tile never disagree:
+
+- **`pv_binding.solar_card_feed`** answers the Solar card: the circuit that feeds the source it describes (`legacy_key`). Unbound, undecided, or with the bound
+  circuit holding its own card from a restored backup, there is none, and PV Power reads `power-flows/pv` as PV Power Flow does.
+- **`bess_binding.battery_card_feed`** answers the battery card: the bound battery's `feed_circuit_id`. Unbound or undecided, or bound to a battery no circuit
+  feeds, Battery Power reads `power-flows/battery`.
+- **`bess_binding.own_card_feed`** answers a further battery's card: its `feed_circuit_id`, but only while the battery publishes no meter of its own
+  (`helpers.battery_has_own_meter`). A battery with a meter shows it as Meter Power, and two power rows on one card would show one reading twice. A further
+  inverter's card reads its `feed_circuit_id` wherever there is one.
+
+Each reads positive while its unit delivers to the house. `instant_power_w` is into-the-device, so the reading is its negation
+(`sensor_definitions._delivered`): a producing inverter's generation circuit, and a discharging battery's breaker, read the same figure as the circuit's own
+Power and, for a battery, as Meter Power. A feeding circuit that publishes no reading reads unknown, as its own Power does; one that leaves the panel reads
+unavailable until the reload its departure asks for. The readings are `sensor_feed.SpanFeedPowerSensor`s; the Solar and battery cards' keep the unique ids they
+had when they read the flows.
+
+An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
+inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.
+
 ## Deleting a sub-device's card
 
 The owner deletes a card from its device page, which asks `async_remove_config_entry_device` first; `sub_device_removal` answers for every sub-device card, by
