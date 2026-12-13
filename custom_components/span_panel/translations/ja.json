@@ -218,8 +218,8 @@
       "battery_power": {
         "name": "バッテリー電力"
       },
-      "battery_power_from_battery_card": {
-        "name": "Battery バッテリー電力"
+      "battery_power_flow": {
+        "name": "バッテリー電力フロー"
       },
       "bess_firmware_version": {
         "name": "ファームウェアバージョン"
@@ -390,8 +390,8 @@
       "pv_power": {
         "name": "PV電力"
       },
-      "pv_power_from_solar_card": {
-        "name": "Solar PV電力"
+      "pv_power_flow": {
+        "name": "PV電力フロー"
       },
       "pv_product": {
         "name": "PV製品"
@@ -1069,10 +1069,6 @@
     "breaker_switch_in_area": {
       "title": "SPAN Panel のブレーカースイッチがエリアに入りました",
       "description": "{switch} は、デバイスが {area} にある回路の新しいブレーカースイッチであるため、このスイッチも {area} に入っています。{area} のすべてをオフにするなど、エリア全体に対する操作で、このブレーカーがオフになるようになりました。そうした操作の対象から外すには、スイッチに別の独自のエリアを設定するか、回路のデバイスからエリアを解除してください。内容を確認したら、この通知を無視してください。"
-    },
-    "power_flows_moved": {
-      "title": "SPAN Panel の {battery_power} と {pv_power} がパネルに移動しました",
-      "description": "{panel} が自ら計測する電力フローである {battery_power} と {pv_power} は、Battery デバイスと Solar デバイスではなく、パネルのデバイスに属するようになりました。エンティティ ID と履歴は変わらないため、エンティティ ID を使用するオートメーション、スクリプト、ダッシュボードはそのまま動作します。\n\n**表示名が変わったもの:**\n\n{names}\n\n**エリアが変わったもの** (独自のエリアを持たないエンティティは、そのデバイスのエリアに属するため):\n\n{areas}\n\n**再び有効になったもの** (Battery または Solar デバイスとともに無効になっていましたが、パネルのデバイスに移ったため有効になりました。エンティティの設定から再び無効にできます):\n\n{enabled}\n\n`device_entities` やデバイストリガーなど、Battery または Solar デバイスを通じてこれらのエンティティを見つけるテンプレート、オートメーション、カードは、今後はパネルのデバイスを使う必要があります。[パネルのデバイス上の {battery_power} と {pv_power}]({upgrade_url}) を参照してください。内容を確認したら、この通知を無視してください。"
     }
   }
 }

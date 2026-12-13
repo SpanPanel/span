@@ -317,7 +317,7 @@
   "panel_device_id": "xg-1334-066e8",
   "panel_entities": {
     "battery_level": "sensor.span_panel_battery_battery_level",
-    "battery_power": "sensor.span_panel_battery_power",
+    "battery_power": "sensor.span_panel_battery_power_flow",
     "current_power": "sensor.span_panel_current_power",
     "downstream_l1_current": "sensor.span_panel_downstream_l1_current",
     "downstream_l2_current": "sensor.span_panel_downstream_l2_current",
@@ -337,7 +337,7 @@
   "sub_devices": {
     "xg-1334-066e8_bess": {
       "battery": {
-        "site_power_entity_id": "sensor.span_panel_battery_power"
+        "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       },
       "entities": {
         "binary_sensor.span_panel_battery_bess_connected": {
@@ -349,6 +349,11 @@
           "domain": "sensor",
           "original_name": "Battery Level",
           "unique_id": "span_xg-1334-066e8_storage_battery_percentage"
+        },
+        "sensor.span_panel_battery_battery_power": {
+          "domain": "sensor",
+          "original_name": "Battery Power",
+          "unique_id": "span_xg-1334-066e8_battery_power"
         },
         "sensor.span_panel_battery_communication_state": {
           "domain": "sensor",

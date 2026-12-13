@@ -471,7 +471,7 @@
   "panel_device_id": "nt-6854-b816w",
   "panel_entities": {
     "battery_level": "sensor.span_panel_battery_battery_level",
-    "battery_power": "sensor.span_panel_battery_power",
+    "battery_power": "sensor.span_panel_battery_power_flow",
     "current_power": "sensor.span_panel_current_power",
     "downstream_l1_current": "sensor.span_panel_downstream_l1_current",
     "downstream_l2_current": "sensor.span_panel_downstream_l2_current",
@@ -482,7 +482,7 @@
     "l2_voltage": "sensor.span_panel_l2_voltage",
     "main_breaker_rating": "sensor.span_panel_main_breaker_rating",
     "panel_status": "binary_sensor.span_panel_panel_status",
-    "pv_power": "sensor.span_panel_pv_power",
+    "pv_power": "sensor.span_panel_pv_power_flow",
     "site_power": "sensor.span_panel_site_power",
     "upstream_l1_current": "sensor.span_panel_upstream_l1_current",
     "upstream_l2_current": "sensor.span_panel_upstream_l2_current"
@@ -493,7 +493,7 @@
   "sub_devices": {
     "nt-6854-b816w_bess": {
       "battery": {
-        "site_power_entity_id": "sensor.span_panel_battery_power"
+        "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       },
       "entities": {
         "binary_sensor.span_panel_battery_bess_connected": {
@@ -505,6 +505,11 @@
           "domain": "sensor",
           "original_name": "Battery Level",
           "unique_id": "span_nt-6854-b816w_storage_battery_percentage"
+        },
+        "sensor.span_panel_battery_battery_power": {
+          "domain": "sensor",
+          "original_name": "Battery Power",
+          "unique_id": "span_nt-6854-b816w_battery_power"
         },
         "sensor.span_panel_battery_communication_state": {
           "domain": "sensor",
@@ -581,6 +586,11 @@
           "original_name": "PV Nameplate Capacity",
           "unique_id": "span_nt-6854-b816w_pv_nameplate_capacity"
         },
+        "sensor.span_panel_solar_pv_power": {
+          "domain": "sensor",
+          "original_name": "PV Power",
+          "unique_id": "span_nt-6854-b816w_pv_power"
+        },
         "sensor.span_panel_solar_pv_product": {
           "domain": "sensor",
           "original_name": "PV Product",
@@ -601,7 +611,7 @@
         "model": "IQ7PLUS-72-x-US-&",
         "power_entity_id": null,
         "role": "site",
-        "site_power_entity_id": "sensor.span_panel_pv_power",
+        "site_power_entity_id": "sensor.span_panel_pv_power_flow",
         "vendor": "Enphase Energy"
       },
       "sw_version": null,

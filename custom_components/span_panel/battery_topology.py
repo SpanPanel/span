@@ -1,11 +1,11 @@
 """What the dashboard card draws for the battery card: the site's battery flow, which is on the panel's device.
 
-Battery Power is the panel's own reading of the battery flow, so it is on the
-panel's device, not on the battery card (`power_flow_move`). The card's tile
-still shows it, as the Solar tile shows PV Power, so the topology command names
-it on the battery card's record, as an entity id, in a `battery` block that
-mirrors the Solar device's `solar` block and its `site_power_entity_id`. An
-entity id rather than a key, because the favorites view copies sub-devices
+Battery Power Flow is the panel's own reading of the battery flow, the site's
+total, on the panel's device. The card's tile shows it beside the battery's
+own reading, as the Solar tile shows PV Power Flow, so the topology command
+names it on the battery card's record, as an entity id, in a `battery` block
+that mirrors the Solar device's `solar` block and its `site_power_entity_id`.
+An entity id rather than a key, because the favorites view copies sub-devices
 verbatim from several panels' topologies, and an entity id survives that.
 
 Structure comes from the setup snapshot and the binding resolved from it, the
@@ -30,7 +30,7 @@ class BatteryTopology(TypedDict):
     """The `battery` block on the battery card's record in `span_panel/panel_topology`."""
 
     site_power_entity_id: str | None
-    """Battery Power, the site's battery flow, on the panel's device; `None` where it is not registered."""
+    """Battery Power Flow, the site's battery flow, on the panel's device; `None` where it is not registered."""
 
 
 def battery_topology(

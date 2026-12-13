@@ -9,7 +9,8 @@ panel's sub-device has:
    refused, as a live circuit's device already is. The unit is what the card
    reads: the battery card's bound battery, or the batteries together while
    it is unbound (`battery_card_reads_a_battery`); the Solar card's bound
-   source, or the sources together (`solar_card_reads_a_source`); a battery's,
+   source, or the panel's solar together, its `power-flows/pv` reading
+   included, while it is unbound (`solar_card_reads_a_source`); a battery's,
    an inverter's or a charger's own unit; the microgrid interconnect; or an
    adopted device. The same test builds each card, so a card is refused
    while the next setup would build it, but for two cases that last only
@@ -26,9 +27,9 @@ panel's sub-device has:
    and an adopted device are built only from what the panel publishes, so
    nothing records them.
 
-The panel's own Battery Power and PV Power are on the panel's device
-(`power_flow_move`), so deleting the battery card or the Solar card takes
-neither with it.
+Deleting the battery card or the Solar card takes its Battery Power or PV
+Power with it, so only a bound card can go, once its unit has; the site's
+flows stay on the panel's device as Battery Power Flow and PV Power Flow.
 
 No other unit is linked to a deleted card: a unit published beside it keeps
 its own card, entity ids and history. A unit that returns after its card was

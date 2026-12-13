@@ -1,9 +1,8 @@
 """Which inverter the Solar card's PV entities read: the one first seen, by its circuit.
 
 An install with solar has PV entities on the panel's `{serial}_pv` Solar card
--- `pv_vendor`, `pv_product`, `pv_nameplate_capacity`, `pv_panel_link` -- under
-panel-scoped unique ids. PV Power, the panel's own reading of the solar flow,
-is not among them: it is on the panel's device (`power_flow_move`). Before firmware
+-- `pv_power`, `pv_vendor`, `pv_product`, `pv_nameplate_capacity`,
+`pv_panel_link` -- under panel-scoped unique ids. Before firmware
 r202639 a panel published one inverter, and only its feeding circuit carried a
 connection record (SPAN's r202639 CHANGELOG), so that inverter was already read
 by its circuit. The circuit is recorded once, at the first setup that sees an
@@ -24,11 +23,12 @@ The record is needed because the moment it matters -- a second inverter
 appearing -- is the moment neither the wire nor the registry can say which
 inverter came first.
 
-**The card is its source's.** It is built only while the source it reads is
-published: the bound circuit's source, or any solar source while the record is
-unbound or undecided (`solar_card_reads_a_source`). The same test refuses its
-deletion (`sub_device_removal`). A panel whose solar shows only in its
-`power-flows/pv` reading has PV Power on its device and no Solar card.
+**A bound card is its source's.** Bound, the card is built only while the
+source it is bound to is published; unbound or undecided, while the panel has
+solar at all (`has_pv`), its `power-flows/pv` reading included
+(`solar_card_reads_a_source`). The same test refuses its deletion
+(`sub_device_removal`), so a bound card whose source has gone can be deleted,
+and a card reading the panel's solar together is kept while there is any.
 
 **A circuit whose role is solar is a source too.** Where a panel says where its
 solar is without publishing an inverter device behind the circuit (eBus
@@ -53,6 +53,7 @@ from span_panel_api import SpanPVSnapshot
 
 from .const import DOMAIN, PV_PANEL_LINK_KEY
 from .entity_resolver import entity_id_in_entry
+from .helpers import has_pv
 from .id_builder import build_binary_sensor_unique_id, build_pv_inverter_unique_id
 from .sensor_definitions import PV_METADATA_SENSORS
 from .solar_sources import SolarSource, solar_sources
@@ -398,20 +399,21 @@ async def async_rekey_circuit_ids(
 
 
 def solar_card_reads_a_source(binding: PvBinding, snapshot: SpanPanelSnapshot) -> bool:
-    """Whether the Solar card's unit is published: what builds the card, and what refuses its deletion.
+    """Whether the Solar card is built: what builds the card, and what refuses its deletion.
 
-    Bound, the unit is the bound circuit's source. Unbound, or with nothing
-    decided, it is the sources together, so any solar source the panel
-    publishes. Not `has_pv`: the `power-flows/pv` reading is the panel's own
-    measurement, PV Power on the panel's device, and no unit the Solar card can
-    describe, so a panel whose solar shows only there has no Solar card.
+    Bound, while the bound circuit's source is published. A bound circuit that
+    is published without its source, its record pending or the circuit no
+    longer feeding solar, is no unit: the two read alike.
 
-    A bound circuit that is published without its source, its record pending
-    or the circuit no longer feeding solar, is no unit: the two read alike.
+    Unbound, or with nothing decided, the card reads the panel's solar
+    together, so while the panel has any (`has_pv`): a source, or the
+    `power-flows/pv` reading alone, as where solar is DC-coupled into a
+    battery. PV Power on such a card is the panel's only reading of that
+    solar, so the card stays while the reading does.
     """
     if binding.mode == "inverter" and binding.bound_key is not None:
         return binding.bound_key in solar_sources(snapshot)
-    return bool(solar_sources(snapshot))
+    return has_pv(snapshot)
 
 
 async def async_forget_pv_binding(hass: HomeAssistant, entry: ConfigEntry) -> None:

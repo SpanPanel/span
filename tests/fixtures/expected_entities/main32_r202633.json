@@ -1291,17 +1291,31 @@
       "unit_of_measurement": "W"
     },
     "span_nt-0000-panel_battery_power": {
-      "device": "nt-0000-panel",
+      "device": "nt-0000-panel_bess",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_power",
+      "entity_id": "sensor.span_panel_battery_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_nt-0000-panel_battery_power_flow": {
+      "device": "nt-0000-panel",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_nt-0000-panel_bess_communication_state": {
@@ -2271,17 +2285,31 @@
       "unit_of_measurement": "W"
     },
     "span_nt-0000-panel_pv_power": {
-      "device": "nt-0000-panel",
+      "device": "nt-0000-panel_pv",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_pv_power",
+      "entity_id": "sensor.span_panel_solar_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_nt-0000-panel_pv_power_flow": {
+      "device": "nt-0000-panel",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_nt-0000-panel_pv_product": {

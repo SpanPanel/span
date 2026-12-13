@@ -2,11 +2,11 @@
 
 Every inverter is represented alike. Its identity is on its device, and its
 power is its feeding circuit's power; no entity duplicates a circuit reading.
-The Solar device is the bound inverter's device. PV Power, the site's total, is
-on the panel's device, and the Solar device's block names it so the tile can
-show it. The card cannot tell which circuit feeds which inverter and must
-not guess, so the topology command says so for each PV device, as an *entity id*.
-An entity id rather than a circuit id, because the favorites view merges
+The Solar device is the bound inverter's device. PV Power Flow, the site's
+total, is on the panel's device, and the Solar device's block names it so the
+tile can show it. The card cannot tell which circuit feeds which inverter and
+must not guess, so the topology command says so for each PV device, as an
+*entity id*. An entity id rather than a circuit id, because the favorites view merges
 several panels' topologies: it re-keys and filters their circuits but copies
 their sub-devices verbatim, so an entity id survives the merge and a circuit id
 does not.
@@ -20,7 +20,7 @@ and PV Product sensors read it: a vendor or model published after setup changes
 no capability, so nothing reloads for it, and the tile would otherwise lag the
 sensors beside it until something else did. The Solar device's block follows
 `solar_card_reads_a_source`, the test that builds the device. A Solar device
-left from an earlier setup whose solar is gone gets none.
+left from an earlier setup whose bound source is gone gets none.
 
 On SPAN a hybrid's PV is an ordinary `pv` child of the panel: circuit-fed when
 in-panel, identity-only when upstream, like span#269's inverters.
@@ -54,7 +54,7 @@ class SolarTopology(TypedDict):
     power_entity_id: str | None
     """The inverter's own power reading: its feeding circuit's power entity, or `None` where no circuit feeds it."""
     site_power_entity_id: str | None
-    """PV Power, the site's total, on the Solar device's block only."""
+    """PV Power Flow, the site's total, on the panel's device; on the Solar device's block only."""
     identity: NotRequired[Literal["role"]]
     """`role` where the source is a circuit whose role is solar and no inverter is published behind it.
 

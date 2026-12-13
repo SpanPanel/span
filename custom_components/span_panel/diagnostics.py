@@ -80,8 +80,6 @@ class EntityRow(TypedDict):
     disabled_by: str | None
     hidden_by: str | None
     device_id: str | None
-    translation_key: str | None
-    """Which label the row carries: for Battery Power and PV Power, card-named or standard (`power_flow_move`)."""
 
 
 def _entity_registry_rows(
@@ -133,7 +131,6 @@ def _entity_registry_rows(
                 else None,
                 hidden_by=registry_entry.hidden_by.value if registry_entry.hidden_by else None,
                 device_id=registry_entry.device_id,
-                translation_key=registry_entry.translation_key,
             )
             for registry_entry in er.async_entries_for_config_entry(registry, entry.entry_id)
         ),
@@ -346,9 +343,8 @@ class PvBlock(TypedDict):
 def _pv_power_without_source(snapshot: SpanPanelSnapshot) -> float | None:
     """Return the PV flow the panel publishes with no solar source to attribute it to, or None.
 
-    Reported as published, 0.0 included. Such a flow makes PV Power on the
-    panel's device (`has_pv`), and no Solar device, since there is no inverter
-    or solar circuit behind it (`solar_card_reads_a_source`).
+    Reported as published, 0.0 included. Such a flow makes the Solar device on
+    its own (`has_pv`), with no inverter or solar circuit behind it.
     """
     power = snapshot.power_flow_pv
     if power is None or has_solar_source(snapshot):

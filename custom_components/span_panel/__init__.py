@@ -146,11 +146,6 @@ from .migrations import CURRENT_CONFIG_VERSION, async_migrate_entry  # noqa: F40
 from .notices import async_forget, async_restore
 from .options import SNAPSHOT_UPDATE_INTERVAL
 from .package_rating_manager import async_forget_package_ratings
-from .power_flow_move import (
-    async_move_power_flows_to_panel,
-    async_raise_power_flows_notice,
-    power_flow_on_device,
-)
 from .pv_binding import async_forget_pv_binding, async_resolve_pv_binding
 
 # Re-exported: the types themselves live in a leaf module (see `runtime.py`), but
@@ -1019,14 +1014,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             hass, entry, snapshot, entry.runtime_data.panel_device_id
         )
 
-        # Before the forward, for the conversion's reason: Battery Power and PV
-        # Power left on the Battery and Solar cards by an earlier release are
-        # moved to the panel's device, and the platforms then build them there.
-        # See `power_flow_move`.
-        power_flows_moved = await async_move_power_flows_to_panel(
-            hass, entry, serial_number, entry.runtime_data.panel_device_id
-        )
-
         # Read before the forward, so a breaker switch the platforms add can be
         # told from one that was already registered.
         breaker_switches_before = async_registered_breaker_switches(hass, entry, snapshot)
@@ -1056,7 +1043,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         # After the forward, so the names it lists as changed are the ones Home
         # Assistant composes for the entities as the platforms left them.
         async_raise_conversion_notice(hass, entry, conversion)
-        async_raise_power_flows_notice(hass, entry, power_flows_moved)
 
         # After the forward too: only then is a new breaker switch certain to be
         # in the registry, on its circuit's device, where it may have joined an
@@ -1228,15 +1214,7 @@ async def async_remove_config_entry_device(
     remove is what has gone from the panel: the device of a circuit the panel
     no longer publishes, and a sub-device's card whose unit has gone, which
     `sub_device_removal` keeps from being built again.
-
-    A card still holding the panel's Battery Power or PV Power is refused
-    whatever the entry's state: no setup has moved them to the panel's device
-    yet (`power_flow_move`), so they would go with it. Otherwise, while the
-    entry is not loaded, nothing can judge what the panel publishes, and the
-    deletion is allowed.
     """
-    if power_flow_on_device(hass, config_entry, device_entry.id):
-        return False
     runtime_data = loaded_runtime_data(config_entry)
     if runtime_data is None:
         return True

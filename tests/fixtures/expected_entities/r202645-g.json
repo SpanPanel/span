@@ -79,21 +79,44 @@
       "serial_number": "tg638755243wpt-hre",
       "sw_version": null,
       "via_device": "xg-4932-86brs"
+    },
+    "xg-4932-86brs_pv": {
+      "hw_version": null,
+      "manufacturer": "Unknown",
+      "model": "Solar Inverter",
+      "name": "Span Panel Solar",
+      "serial_number": null,
+      "sw_version": null,
+      "via_device": "xg-4932-86brs"
     }
   },
   "entities": {
     "span_xg-4932-86brs_battery_power": {
-      "device": "xg-4932-86brs",
+      "device": "xg-4932-86brs_bess",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_power",
+      "entity_id": "sensor.span_panel_battery_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-4932-86brs_battery_power_flow": {
+      "device": "xg-4932-86brs",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-4932-86brs_bess_communication_state": {
@@ -740,12 +763,26 @@
       "translation_key": "pcs_import_limit",
       "unit_of_measurement": "A"
     },
+    "span_xg-4932-86brs_pv_nameplate_capacity": {
+      "device": "xg-4932-86brs_pv",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_nameplate_capacity",
+      "hidden_by": null,
+      "original_name": "PV Nameplate Capacity",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "pv_nameplate_capacity",
+      "unit_of_measurement": "W"
+    },
     "span_xg-4932-86brs_pv_power": {
-      "device": "xg-4932-86brs",
+      "device": "xg-4932-86brs_pv",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_pv_power",
+      "entity_id": "sensor.span_panel_solar_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",
@@ -753,6 +790,48 @@
       "state_class": "measurement",
       "translation_key": "pv_power",
       "unit_of_measurement": "W"
+    },
+    "span_xg-4932-86brs_pv_power_flow": {
+      "device": "xg-4932-86brs",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-4932-86brs_pv_product": {
+      "device": "xg-4932-86brs_pv",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_product",
+      "hidden_by": null,
+      "original_name": "PV Product",
+      "platform": "sensor",
+      "state": "unknown",
+      "state_class": null,
+      "translation_key": "pv_product",
+      "unit_of_measurement": null
+    },
+    "span_xg-4932-86brs_pv_vendor": {
+      "device": "xg-4932-86brs_pv",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_vendor",
+      "hidden_by": null,
+      "original_name": "PV Vendor",
+      "platform": "sensor",
+      "state": "unknown",
+      "state_class": null,
+      "translation_key": "pv_vendor",
+      "unit_of_measurement": null
     },
     "span_xg-4932-86brs_relay_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10": {
       "device": "xg-4932-86brs_circuit_xg-4932-86brs-b0ec9cea4cb9cdbb-1-16-10",

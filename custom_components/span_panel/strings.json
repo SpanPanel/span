@@ -218,8 +218,8 @@
       "battery_power": {
         "name": "Battery Power"
       },
-      "battery_power_from_battery_card": {
-        "name": "Battery Battery Power"
+      "battery_power_flow": {
+        "name": "Battery Power Flow"
       },
       "bess_firmware_version": {
         "name": "Firmware Version"
@@ -390,8 +390,8 @@
       "pv_power": {
         "name": "PV Power"
       },
-      "pv_power_from_solar_card": {
-        "name": "Solar PV Power"
+      "pv_power_flow": {
+        "name": "PV Power Flow"
       },
       "pv_product": {
         "name": "PV Product"
@@ -1069,10 +1069,6 @@
     "breaker_switch_in_area": {
       "title": "SPAN Panel breaker switch joined an area",
       "description": "{switch} is a new breaker switch on a circuit whose device is in {area}, so the switch is in {area} too. An area-wide action, such as turning off everything in {area}, now turns this breaker off. To keep it out of such actions, give the switch a different area of its own or remove the area from its circuit's device. Dismiss this notice once you have read it."
-    },
-    "power_flows_moved": {
-      "title": "SPAN Panel {battery_power} and {pv_power} moved to the panel",
-      "description": "{battery_power} and {pv_power}, the power flows {panel} measures itself, are now on the panel's device instead of the Battery and Solar devices. Their entity IDs and history are unchanged, so automations, scripts and dashboards that use entity IDs keep working.\n\n**Displayed names that changed:**\n\n{names}\n\n**Areas that changed**, because an entity with no area of its own is in its device's area:\n\n{areas}\n\n**Enabled again**, because each was disabled with its Battery or Solar device and is now on the panel's device. You can disable it again in its entity settings:\n\n{enabled}\n\nTemplates, automations and cards that find these entities through the Battery or Solar device, such as `device_entities` or a device trigger, now need the panel's device. See [{battery_power} and {pv_power} on the panel's device]({upgrade_url}). Dismiss this notice once you have read it."
     }
   }
 }

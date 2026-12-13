@@ -67,17 +67,31 @@
   },
   "entities": {
     "span_xg-1334-066e8_battery_power": {
-      "device": "xg-1334-066e8",
+      "device": "xg-1334-066e8_bess",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_power",
+      "entity_id": "sensor.span_panel_battery_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-1334-066e8_battery_power_flow": {
+      "device": "xg-1334-066e8",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-1334-066e8_bess_communication_state": {

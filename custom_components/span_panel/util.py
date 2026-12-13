@@ -573,12 +573,10 @@ def pv_device_info(
     than as a value arriving. `{panel serial}_pv` answers the only question an
     identifier has to answer, "which panel's inverter", on a panel with one.
     The card describes what its PV entities read: the inverter they are bound
-    to, or the inverters together, and is built only while that is published;
-    see `pv_binding`. PV Power, the panel's own reading of the solar flow, is
-    on the panel's device, not on this card (`power_flow_move`). The
-    serial is not on the card either, for the same reason it is not in the
-    identifier: nothing in this integration should start depending on it before
-    a producer publishes one.
+    to, or the inverters together, and is built while `pv_binding` says
+    (`solar_card_reads_a_source`). The serial is not on the card either, for
+    the same reason it is not in the identifier: nothing in this integration
+    should start depending on it before a producer publishes one.
 
     **No area is seeded**, so an upgraded installation has to assign this card to
     an area the way it assigned the battery's and the chargers'. Two routes were

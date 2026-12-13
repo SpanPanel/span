@@ -280,7 +280,7 @@ def test_create_circuit_sensors_honors_optional_net_sensors(hass: HomeAssistant)
 def test_create_battery_sensors_returns_expected_entities_when_bess_present(
     hass: HomeAssistant,
 ) -> None:
-    """Battery helpers should create SoE and metadata sensors; Battery Power is the panel's, not the card's."""
+    """Battery helpers should create battery power, SoE, and metadata sensors."""
     snapshot = SpanPanelSnapshotFactory.create(
         battery=SpanBatterySnapshotFactory.create(
             soe_percentage=75.0, vendor_name="Tesla", model="Powerwall"
@@ -308,19 +308,15 @@ def test_create_battery_sensors_returns_expected_entities_when_bess_present(
     entities = create_battery_sensors(coordinator, snapshot)
     keys = [entity.entity_description.key for entity in entities]
 
-    assert len(entities) == 8
-    assert "batteryPowerW" not in keys
+    assert len(entities) == 9
+    assert "batteryPowerW" in keys
     assert "storage_battery_percentage" in keys
     assert "vendor" in keys
     assert "part_number" in keys
 
 
 def test_create_power_flow_sensors_gate_pv_and_site_flow(hass: HomeAssistant) -> None:
-    """Power-flow helper should add PV and site/grid entities only when available.
-
-    The PV flow alone, with no inverter or solar circuit behind it, is PV Power
-    on the panel's device and no Solar card, so no PV metadata.
-    """
+    """Power-flow helper should add PV and site/grid entities only when available."""
     snapshot = SpanPanelSnapshotFactory.create(
         power_flow_pv=-3500.0,
         power_flow_grid=-1200.0,
@@ -348,7 +344,7 @@ def test_create_power_flow_sensors_gate_pv_and_site_flow(hass: HomeAssistant) ->
     assert "pvPowerW" in keys
     assert "gridPowerFlowW" in keys
     assert "sitePowerW" in keys
-    assert "pv_vendor" not in keys
+    assert "pv_vendor" in keys
 
 
 def test_create_evse_sensors_creates_all_descriptions_for_each_charger(hass: HomeAssistant) -> None:

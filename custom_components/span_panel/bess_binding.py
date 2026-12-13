@@ -1,11 +1,10 @@
 """Which battery the battery card's entities read: the one first seen, by its key.
 
 Every install with a battery has its entities on the panel's `{serial}_bess`
-card -- state of charge, the battery's metadata and telemetry, `bess_connected`
--- under panel-scoped unique ids. Battery Power, the panel's own reading of the
-battery flow, is not among them: it is on the panel's device
-(`power_flow_move`). Before the library reported each battery, they read
-`snapshot.battery`, which was the first battery in tree order. The battery is
+card -- Battery Power, state of charge, the battery's metadata and telemetry,
+`bess_connected` -- under panel-scoped unique ids. Before the library reported
+each battery, those that read a battery read `snapshot.battery`, which was the
+first battery in tree order. The battery is
 recorded once, at the first setup that sees one, by its `batteries` key and
 its device id, and those entities read it from then on (`source`). Every other
 battery gets a card of its own (`has_own_card`, `own_battery_cards`).
@@ -492,9 +491,10 @@ def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapsh
 
     Bound, the unit is the bound battery, found as the card finds it
     (`battery_for`). Unbound, or with nothing decided, it is the batteries
-    together, so any battery the panel declares (`has_bess`). The card carries
-    none of the panel's own readings, so a card whose unit is gone is not
-    built, as no battery's own card is, and can be deleted for good.
+    together, so any battery the panel declares (`has_bess`). A card whose
+    bound unit is gone is not built, as no battery's own card is, and can be
+    deleted for good; the site's battery flow stays on the panel's device as
+    Battery Power Flow.
     """
     if binding.mode == "battery" and binding.bound_key is not None:
         return (

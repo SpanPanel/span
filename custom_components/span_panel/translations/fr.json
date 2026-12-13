@@ -218,8 +218,8 @@
       "battery_power": {
         "name": "Puissance de la Batterie"
       },
-      "battery_power_from_battery_card": {
-        "name": "Battery Puissance de la Batterie"
+      "battery_power_flow": {
+        "name": "Flux de Puissance de la Batterie"
       },
       "bess_firmware_version": {
         "name": "Version du Micrologiciel"
@@ -390,8 +390,8 @@
       "pv_power": {
         "name": "Puissance PV"
       },
-      "pv_power_from_solar_card": {
-        "name": "Solar Puissance PV"
+      "pv_power_flow": {
+        "name": "Flux de Puissance PV"
       },
       "pv_product": {
         "name": "Produit PV"
@@ -1069,10 +1069,6 @@
     "breaker_switch_in_area": {
       "title": "Un interrupteur de disjoncteur du SPAN Panel a rejoint une zone",
       "description": "{switch} est un nouvel interrupteur de disjoncteur sur un circuit dont l'appareil se trouve dans {area} ; l'interrupteur se trouve donc lui aussi dans {area}. Une action sur toute la zone, comme tout éteindre dans {area}, coupe désormais ce disjoncteur. Pour le tenir à l'écart de telles actions, attribuez à l'interrupteur une autre zone qui lui soit propre ou retirez la zone de l'appareil de son circuit. Ignorez cet avis une fois que vous l'avez lu."
-    },
-    "power_flows_moved": {
-      "title": "{battery_power} et {pv_power} du SPAN Panel ont été déplacées vers le panneau",
-      "description": "{battery_power} et {pv_power}, les flux de puissance que {panel} mesure lui-même, se trouvent désormais sur l'appareil du panneau au lieu des appareils Battery et Solar. Leurs identifiants d'entité et leur historique ne changent pas ; les automatisations, les scripts et les tableaux de bord qui utilisent des identifiants d'entité continuent donc de fonctionner.\n\n**Noms affichés qui ont changé :**\n\n{names}\n\n**Zones qui ont changé**, parce qu'une entité sans zone propre se trouve dans la zone de son appareil :\n\n{areas}\n\n**Réactivées**, parce que chacune était désactivée avec son appareil Battery ou Solar et se trouve désormais sur l'appareil du panneau. Vous pouvez la désactiver à nouveau dans les paramètres de l'entité :\n\n{enabled}\n\nLes modèles, automatisations et cartes qui trouvent ces entités par l'appareil Battery ou Solar, comme `device_entities` ou un déclencheur d'appareil, ont désormais besoin de l'appareil du panneau. Voir [{battery_power} et {pv_power} sur l'appareil du panneau]({upgrade_url}). Ignorez cet avis une fois que vous l'avez lu."
     }
   }
 }

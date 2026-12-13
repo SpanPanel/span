@@ -1165,21 +1165,20 @@ PV_POWER_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntit
     value_fn=lambda s: _negated(s.power_flow_pv),
 )
 
-BATTERY_POWER_FROM_BATTERY_CARD_SENSOR: SpanPanelDataSensorEntityDescription = replace(
-    BATTERY_POWER_SENSOR, translation_key="battery_power_from_battery_card"
+PV_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    PV_POWER_SENSOR, key="pv_power_flow", translation_key="pv_power_flow"
 )
-"""Battery Power labelled "Battery Battery Power", for a row that moved off the Battery card.
+"""PV Power Flow: the panel's own reading of the site's solar, on the panel's device.
 
-The same sensor in every other respect, its key and so its unique id
-included. A row that had no area of its own when `power_flow_move` moved it
-showed the Battery card's name in front of its label, and on the panel's
-device the card's word keeps that name; see `power_flow_move`.
+PV Power's description under a key of its own, so a unique id of its own. PV
+Power is the Solar card's reading; this is the site's total wherever the solar
+is.
 """
 
-PV_POWER_FROM_SOLAR_CARD_SENSOR: SpanPanelDataSensorEntityDescription = replace(
-    PV_POWER_SENSOR, translation_key="pv_power_from_solar_card"
+BATTERY_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    BATTERY_POWER_SENSOR, key="battery_power_flow", translation_key="battery_power_flow"
 )
-"""PV Power labelled "Solar PV Power", for a row that moved off the Solar card; see `BATTERY_POWER_FROM_BATTERY_CARD_SENSOR`."""
+"""Battery Power Flow: the panel's own reading of the site's battery flow, on the panel's device; see `PV_POWER_FLOW_SENSOR`."""
 
 # Grid power flow sensor (conditionally created when power-flows data is available)
 GRID_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(
@@ -1528,9 +1527,9 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         BATTERY_SENSOR,
         BESS_UNIT_BATTERY_SENSOR,
         BATTERY_POWER_SENSOR,
-        BATTERY_POWER_FROM_BATTERY_CARD_SENSOR,
         PV_POWER_SENSOR,
-        PV_POWER_FROM_SOLAR_CARD_SENSOR,
+        BATTERY_POWER_FLOW_SENSOR,
+        PV_POWER_FLOW_SENSOR,
         GRID_POWER_FLOW_SENSOR,
         SITE_POWER_SENSOR,
         L1_VOLTAGE_SENSOR,
@@ -1559,9 +1558,9 @@ def sensor_descriptions_by_field_path() -> dict[str, SensorEntityDescription]:
     entry here; including it keeps this map a plain index of what each sensor
     names rather than a second copy of the gate's rule.
 
-    A field path can have more than one reader: Battery Power and PV Power each
-    have a standard description and a card-named one (`power_flow_move`). Only
-    the first is kept, which is safe only while the readers agree on
+    A field path can have more than one reader: Battery Power and Battery
+    Power Flow read the same flow, as PV Power and PV Power Flow do. Only the
+    first is kept, which is safe only while the readers agree on
     `native_unit_of_measurement`, all this map is consulted for;
     `test_readers_of_the_same_field_path_agree_on_unit` pins that rather than
     leaving it to chance.

@@ -34,12 +34,13 @@ from .helpers import (
     resolve_evse_display_suffix,
     resolve_pv_display_suffixes,
 )
-from .power_flow_move import BATTERY_POWER_FLOW, PV_POWER_FLOW, power_flow_description
 from .pv_binding import solar_card_reads_a_source
 from .runtime import SpanPanelConfigEntry
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_circuit import SpanCircuitEnergySensor, SpanCircuitPowerSensor
 from .sensor_definitions import (
+    BATTERY_POWER_FLOW_SENSOR,
+    BATTERY_POWER_SENSOR,
     BATTERY_SENSOR,
     BESS_METADATA_SENSORS,
     BESS_TELEMETRY_SENSORS,
@@ -59,6 +60,8 @@ from .sensor_definitions import (
     PANEL_ENERGY_SENSORS,
     PCS_SENSORS,
     PV_METADATA_SENSORS,
+    PV_POWER_FLOW_SENSOR,
+    PV_POWER_SENSOR,
     SHED_FORECAST_SENSORS,
     SITE_POWER_SENSOR,
     STATUS_SENSORS,
@@ -447,15 +450,14 @@ def create_pcs_sensors(
 
 def create_battery_sensors(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
-) -> list[SpanPanelBattery | SpanBessMetadataSensor]:
+) -> list[SpanPanelBattery | SpanPanelPowerSensor | SpanBessMetadataSensor]:
     """Create the battery card's sensors while the battery it reads is published.
 
-    The card reads the battery `bess_binding` binds it to, or the batteries
+    All BESS sensors live on the BESS sub-device. Every one of them but Battery
+    Power reads the battery `bess_binding` binds the card to, or the batteries
     together, so another battery published beside it changes nothing on the
-    card; and it is built only while that unit is published
-    (`battery_card_reads_a_battery`), as every battery's own card is. Battery
-    Power, the panel's own reading of the battery flow, is on the panel's
-    device (`create_power_flow_sensors`).
+    card. The card is built only while that unit is published
+    (`battery_card_reads_a_battery`), as every battery's own card is.
     """
     identity = coordinator.config_entry.runtime_data.bess_binding
     if not battery_card_reads_a_battery(identity, snapshot):
@@ -464,7 +466,10 @@ def create_battery_sensors(
     bess_info = _build_bess_device_info(coordinator, snapshot)
     battery = identity.source(snapshot)
 
-    entities: list[SpanPanelBattery | SpanBessMetadataSensor] = [
+    entities: list[SpanPanelBattery | SpanPanelPowerSensor | SpanBessMetadataSensor] = [
+        SpanPanelPowerSensor(
+            coordinator, BATTERY_POWER_SENSOR, snapshot, device_info_override=bess_info
+        ),
         SpanPanelBattery(
             coordinator, BATTERY_SENSOR, snapshot, identity, device_info_override=bess_info
         ),
@@ -505,8 +510,8 @@ def create_battery_unit_sensors(
 
     The battery card's sensors, read from that battery: state of charge, the
     metadata, and the telemetry the battery publishes, gated as the battery
-    card gates its own. Not the panel's battery power flow, which is a site
-    figure on the panel's device.
+    card gates its own. Not Battery Power, which reads the site's battery flow
+    and is on the battery card alone.
     """
     entities: list[SpanBessUnitSensor] = []
     for card in own_battery_cards(
@@ -584,60 +589,50 @@ def create_pv_inverter_sensors(
 def create_power_flow_sensors(
     coordinator: SpanPanelCoordinator, snapshot: SpanPanelSnapshot
 ) -> list[SpanPanelPowerSensor | SpanPVMetadataSensor]:
-    """Create the power-flow sensors, each where the panel publishes it, and the Solar card's metadata.
+    """Create the power-flow sensors, each where the panel publishes it, and the Solar card's.
 
-    Battery Power -- while a battery is commissioned (`has_bess`).
-    PV Power -- while PV is commissioned (`has_pv`).
+    PV Power and the PV metadata sensors -- on the Solar card, while it is
+    built (`solar_card_reads_a_source`).
+    PV Power Flow -- on the panel's device, while PV is commissioned (`has_pv`).
+    Battery Power Flow -- on the panel's device, while a battery is
+    commissioned (`has_bess`).
     Grid Power and Site Power -- while the power-flows node is publishing.
-    PV metadata sensors -- on the Solar card, while the solar it reads is
-    published (`solar_card_reads_a_source`).
 
-    The four flows are on the panel's device, where the wire puts them: the
-    `power-flows` node is a property of the distribution enclosure, the panel
-    itself, not of a battery or an inverter, each of which publishes its own
-    power beside it. Battery Power was on the Battery card from 2.0.8 and PV
-    Power on the Solar card from 2.1.0, to 2.4.0b1; `power_flow_move` moved
-    them, and a row it moved off a card keeps that card's word in its label
-    (`power_flow_description`).
+    The site's totals are on the panel's device, where the wire puts them: the
+    `power-flows` node is a property of the distribution enclosure. PV Power is
+    on the Solar card, as Battery Power is on the battery card, and the PV
+    metadata sensors beside it read through `pv_binding`. Every other
+    inverter's metadata is `create_pv_inverter_sensors`'.
 
-    The Solar card carries the PV metadata sensors, which read through
-    `pv_binding`. Every other inverter's metadata is
-    `create_pv_inverter_sensors`'. Nothing pins an entity_id: an installation
-    that already has these keeps the ids it has, because the registry never
-    renames an entity it already knows; a new one gets whatever Home Assistant
-    derives from its device's name. The two shapes differ by install date and
+    Nothing pins an entity_id. An installation that already has the Solar
+    card's five keeps the ids it has, because the registry never renames an
+    entity it already knows; a new one gets whatever Home Assistant derives
+    from the card's name, which is the standard assignment and what every
+    other sub-device entity gets. The two shapes differ by install date and
     that is deliberate -- see `test_pv_device.py`.
     """
     entities: list[SpanPanelPowerSensor | SpanPVMetadataSensor] = []
-    registry = er.async_get(coordinator.hass)
-    entry_id = coordinator.config_entry.entry_id
-    serial = snapshot.serial_number
-
-    if has_bess(snapshot):
-        entities.append(
-            SpanPanelPowerSensor(
-                coordinator,
-                power_flow_description(registry, entry_id, serial, BATTERY_POWER_FLOW),
-                snapshot,
-            )
-        )
-
-    if has_pv(snapshot):
-        entities.append(
-            SpanPanelPowerSensor(
-                coordinator,
-                power_flow_description(registry, entry_id, serial, PV_POWER_FLOW),
-                snapshot,
-            )
-        )
 
     identity = coordinator.config_entry.runtime_data.pv_binding
     if solar_card_reads_a_source(identity, snapshot):
         pv_info = _build_pv_device_info(coordinator, snapshot)
+        entities.append(
+            SpanPanelPowerSensor(
+                coordinator,
+                PV_POWER_SENSOR,
+                snapshot,
+                device_info_override=pv_info,
+            )
+        )
         entities.extend(
             SpanPVMetadataSensor(coordinator, desc, snapshot, pv_info, identity)
             for desc in PV_METADATA_SENSORS
         )
+
+    if has_pv(snapshot):
+        entities.append(SpanPanelPowerSensor(coordinator, PV_POWER_FLOW_SENSOR, snapshot))
+    if has_bess(snapshot):
+        entities.append(SpanPanelPowerSensor(coordinator, BATTERY_POWER_FLOW_SENSOR, snapshot))
 
     if has_power_flows(snapshot):
         entities.append(SpanPanelPowerSensor(coordinator, GRID_POWER_FLOW_SENSOR, snapshot))

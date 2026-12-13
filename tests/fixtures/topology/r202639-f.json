@@ -1046,7 +1046,7 @@
   "panel_device_id": "MASKED-PANEL",
   "panel_entities": {
     "battery_level": "sensor.span_panel_battery_battery_level",
-    "battery_power": "sensor.span_panel_battery_power",
+    "battery_power": "sensor.span_panel_battery_power_flow",
     "current_power": "sensor.span_panel_current_power",
     "downstream_l1_current": "sensor.span_panel_downstream_l1_current",
     "downstream_l2_current": "sensor.span_panel_downstream_l2_current",
@@ -1056,7 +1056,7 @@
     "l1_voltage": "sensor.span_panel_l1_voltage",
     "l2_voltage": "sensor.span_panel_l2_voltage",
     "panel_status": "binary_sensor.span_panel_panel_status",
-    "pv_power": "sensor.span_panel_pv_power",
+    "pv_power": "sensor.span_panel_pv_power_flow",
     "site_power": "sensor.span_panel_site_power",
     "upstream_l1_current": "sensor.span_panel_upstream_l1_current",
     "upstream_l2_current": "sensor.span_panel_upstream_l2_current"
@@ -1067,7 +1067,7 @@
   "sub_devices": {
     "MASKED-PANEL_bess": {
       "battery": {
-        "site_power_entity_id": "sensor.span_panel_battery_power"
+        "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       },
       "entities": {
         "binary_sensor.span_panel_battery_bess_connected": {
@@ -1079,6 +1079,11 @@
           "domain": "sensor",
           "original_name": "Battery Level",
           "unique_id": "span_masked-panel_storage_battery_percentage"
+        },
+        "sensor.span_panel_battery_battery_power": {
+          "domain": "sensor",
+          "original_name": "Battery Power",
+          "unique_id": "span_masked-panel_battery_power"
         },
         "sensor.span_panel_battery_communication_state": {
           "domain": "sensor",
@@ -1227,6 +1232,44 @@
       "serial_number": "MASKED-MID-1",
       "sw_version": null,
       "type": "mid"
+    },
+    "MASKED-PANEL_pv": {
+      "entities": {
+        "sensor.span_panel_solar_pv_nameplate_capacity": {
+          "domain": "sensor",
+          "original_name": "PV Nameplate Capacity",
+          "unique_id": "span_masked-panel_pv_nameplate_capacity"
+        },
+        "sensor.span_panel_solar_pv_power": {
+          "domain": "sensor",
+          "original_name": "PV Power",
+          "unique_id": "span_masked-panel_pv_power"
+        },
+        "sensor.span_panel_solar_pv_product": {
+          "domain": "sensor",
+          "original_name": "PV Product",
+          "unique_id": "span_masked-panel_pv_product"
+        },
+        "sensor.span_panel_solar_pv_vendor": {
+          "domain": "sensor",
+          "original_name": "PV Vendor",
+          "unique_id": "span_masked-panel_pv_vendor"
+        }
+      },
+      "manufacturer": "Unknown",
+      "model": "Solar Inverter",
+      "name": "Span Panel Solar",
+      "serial_number": null,
+      "solar": {
+        "feed_circuit_id": null,
+        "model": null,
+        "power_entity_id": null,
+        "role": "site",
+        "site_power_entity_id": "sensor.span_panel_pv_power_flow",
+        "vendor": null
+      },
+      "sw_version": null,
+      "type": "pv"
     }
   }
 }

@@ -131,6 +131,15 @@
       "serial_number": "MASKED-MID-1",
       "sw_version": null,
       "via_device": "MASKED-PANEL"
+    },
+    "MASKED-PANEL_pv": {
+      "hw_version": null,
+      "manufacturer": "Unknown",
+      "model": "Solar Inverter",
+      "name": "Span Panel Solar",
+      "serial_number": null,
+      "sw_version": null,
+      "via_device": "MASKED-PANEL"
     }
   },
   "entities": {
@@ -1129,17 +1138,31 @@
       "unit_of_measurement": null
     },
     "span_masked-panel_battery_power": {
-      "device": "MASKED-PANEL",
+      "device": "MASKED-PANEL_bess",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_battery_power",
+      "entity_id": "sensor.span_panel_battery_battery_power",
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
       "state": "-93.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_masked-panel_battery_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "-93.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_masked-panel_busbar_current": {
@@ -3480,12 +3503,26 @@
       "translation_key": "pcs_import_limit",
       "unit_of_measurement": "A"
     },
+    "span_masked-panel_pv_nameplate_capacity": {
+      "device": "MASKED-PANEL_pv",
+      "device_class": null,
+      "disabled_by": "integration",
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_nameplate_capacity",
+      "hidden_by": null,
+      "original_name": "PV Nameplate Capacity",
+      "platform": "sensor",
+      "state": null,
+      "state_class": null,
+      "translation_key": "pv_nameplate_capacity",
+      "unit_of_measurement": "W"
+    },
     "span_masked-panel_pv_power": {
-      "device": "MASKED-PANEL",
+      "device": "MASKED-PANEL_pv",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_pv_power",
+      "entity_id": "sensor.span_panel_solar_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",
@@ -3493,6 +3530,48 @@
       "state_class": "measurement",
       "translation_key": "pv_power",
       "unit_of_measurement": "W"
+    },
+    "span_masked-panel_pv_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "3247.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
+      "unit_of_measurement": "W"
+    },
+    "span_masked-panel_pv_product": {
+      "device": "MASKED-PANEL_pv",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_product",
+      "hidden_by": null,
+      "original_name": "PV Product",
+      "platform": "sensor",
+      "state": "unknown",
+      "state_class": null,
+      "translation_key": "pv_product",
+      "unit_of_measurement": null
+    },
+    "span_masked-panel_pv_vendor": {
+      "device": "MASKED-PANEL_pv",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "diagnostic",
+      "entity_id": "sensor.span_panel_solar_pv_vendor",
+      "hidden_by": null,
+      "original_name": "PV Vendor",
+      "platform": "sensor",
+      "state": "unknown",
+      "state_class": null,
+      "translation_key": "pv_vendor",
+      "unit_of_measurement": null
     },
     "span_masked-panel_shed_total_time_remaining": {
       "device": "MASKED-PANEL",

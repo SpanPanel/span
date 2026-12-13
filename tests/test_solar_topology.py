@@ -222,12 +222,19 @@ def test_a_bound_key_holding_a_card_leaves_the_site_tile_on_the_site_total() -> 
     assert own is not None and own["power_entity_id"] == POWER[C]
 
 
-def test_pv_commissioned_with_no_inverter_published_has_no_block() -> None:
-    """The PV flow alone builds no Solar device, so there is no block: PV Power is on the panel's device."""
+def test_pv_commissioned_with_no_inverter_published_heads_the_site_tile_with_the_total() -> None:
+    """The unbound Solar device exists while PV is commissioned, the flow alone included, so its block does too."""
     snapshot = _no_inverter_published()
     assert has_pv(snapshot)
 
-    assert _site(pv_binding_for(snapshot), snapshot) is None
+    assert _site(pv_binding_for(snapshot), snapshot) == SolarTopology(
+        role="site",
+        vendor=None,
+        model=None,
+        feed_circuit_id=None,
+        power_entity_id=None,
+        site_power_entity_id=SITE,
+    )
 
 
 def test_a_pending_record_with_no_inverter_published_leaves_no_block() -> None:

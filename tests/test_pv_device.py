@@ -122,25 +122,14 @@ with itself. `test_a_fresh_install_still_builds_the_unique_ids_users_already_hav
 is what holds the literals to the code.
 """
 
-_PV_POWER_ENTITY: Final[tuple[str, str, str]] = _LEGACY_PV_ENTITIES[0]
-"""PV Power, the panel's own reading of the solar flow, which stays on the panel's device.
-
-The same `entity_id` on an upgraded installation and a new one: the device it
-is on is the panel's, so Home Assistant derives the id the release held.
-"""
-
-_CARD_PV_ENTITIES: Final[tuple[tuple[str, str, str], ...]] = tuple(
-    entity for entity in _LEGACY_PV_ENTITIES if entity != _PV_POWER_ENTITY
-)
-"""The four of `_LEGACY_PV_ENTITIES` the inverter's card carries."""
-
 _FRESH_PV_ENTITIES: Final[tuple[tuple[str, str, str], ...]] = (
+    ("sensor", "pv_power", "sensor.span_panel_solar_pv_power"),
     ("sensor", "pv_vendor", "sensor.span_panel_solar_pv_vendor"),
     ("sensor", "pv_product", "sensor.span_panel_solar_pv_product"),
     ("sensor", "pv_nameplate_capacity", "sensor.span_panel_solar_pv_nameplate_capacity"),
     ("binary_sensor", "pv_panel_link", "binary_sensor.span_panel_solar_pv_panel_link"),
 )
-"""The card's four as a *new* installation gets them, on the inverter's own card.
+"""The same five as a *new* installation gets them, on the inverter's own card.
 
 `{device name} {entity name}`, slugified — Home Assistant's own derivation, with
 the device being `SPAN Panel Solar` rather than `SPAN Panel`. Literals for the
@@ -545,8 +534,7 @@ async def test_a_fresh_install_still_builds_the_unique_ids_users_already_have(
     quietly rebuilt. This holds the recorded ids to the builders.
 
     Only the `unique_id`s. The `entity_id`s a fresh installation gets are the
-    ones on `_FRESH_PV_ENTITIES`, which is the intended fork, and PV Power's,
-    the one a release held, as it is on the panel's device.
+    ones on `_FRESH_PV_ENTITIES`, which is the intended fork.
     """
     entry = await _install(hass, _pv_snapshot(), "entry-pv-uids")
 
@@ -554,24 +542,17 @@ async def test_a_fresh_install_still_builds_the_unique_ids_users_already_have(
     assert {entity.unique_id for entity in found.values()} == {
         f"span_{entry.unique_id}_{suffix}" for _platform, suffix, _entity_id in _LEGACY_PV_ENTITIES
     }
-    assert set(found) == {
-        _PV_POWER_ENTITY[2],
-        *(entity_id for _platform, _suffix, entity_id in _FRESH_PV_ENTITIES),
-    }
+    assert set(found) == {entity_id for _platform, _suffix, entity_id in _FRESH_PV_ENTITIES}
 
 
-async def test_every_pv_entity_lands_on_the_inverters_card_but_pv_power(hass: HomeAssistant) -> None:
-    """The card's four, none of them left behind on the panel; PV Power, the panel's own reading, on the panel's."""
+async def test_every_pv_entity_lands_on_the_inverters_card(hass: HomeAssistant) -> None:
+    """All five, and none of them left behind on the panel."""
     entry = await _install(hass, _pv_snapshot(), "entry-pv-home")
 
     device = _pv_device(hass, entry)
     assert device is not None
-    assert entry.runtime_data is not None
     for entity_id, entity in _pv_entities(hass, entry).items():
-        if entity_id == _PV_POWER_ENTITY[2]:
-            assert entity.device_id == entry.runtime_data.panel_device_id
-        else:
-            assert entity.device_id == device.id, f"{entity_id} is not on the inverter's card"
+        assert entity.device_id == device.id, f"{entity_id} is not on the inverter's card"
 
 
 def test_the_fresh_ids_are_what_the_inverters_card_derives() -> None:
@@ -644,8 +625,6 @@ async def test_the_migration_moves_the_device_and_nothing_else(
 
     device = _pv_device(hass, entry)
     assert device is not None
-    assert entry.runtime_data is not None
-    panel_device_id = entry.runtime_data.panel_device_id
     registry = er.async_get(hass)
     for platform, suffix, entity_id in _LEGACY_PV_ENTITIES:
         unique_id = f"span_{entry.unique_id}_{suffix}"
@@ -654,10 +633,7 @@ async def test_the_migration_moves_the_device_and_nothing_else(
         assert entity.unique_id == unique_id, f"{entity_id} changed unique_id"
         assert entity.platform == DOMAIN
         assert entity.domain == platform
-        if entity_id == _PV_POWER_ENTITY[2]:
-            assert entity.device_id == panel_device_id, f"{entity_id} left the panel"
-        else:
-            assert entity.device_id == device.id, f"{entity_id} did not move to the inverter"
+        assert entity.device_id == device.id, f"{entity_id} did not move to the inverter"
 
 
 async def test_the_migration_leaves_no_duplicate_and_no_orphan(
@@ -684,15 +660,13 @@ async def test_the_migration_leaves_no_duplicate_and_no_orphan(
     unique_ids = [entity.unique_id for entity in entities]
     assert len(unique_ids) == len(set(unique_ids)), "an entity re-registered under a second id"
 
-    pv_unique_ids = {f"span_{entry.unique_id}_{suffix}" for _p, suffix, _e in _CARD_PV_ENTITIES}
+    pv_unique_ids = {f"span_{entry.unique_id}_{suffix}" for _p, suffix, _e in _LEGACY_PV_ENTITIES}
     left_behind = [
         entity.entity_id
         for entity in entities
         if entity.unique_id in pv_unique_ids and entity.device_id != device.id
     ]
     assert not left_behind, f"still on the panel card: {left_behind}"
-    pv_power = er.async_get(hass).async_get(_PV_POWER_ENTITY[2])
-    assert pv_power is not None and pv_power.device_id == panel.id
 
     pv_devices = [
         candidate
@@ -737,7 +711,7 @@ async def test_a_fresh_install_and_a_migrated_one_differ_only_in_entity_id(
         fresh = await _install(second, snapshot, "entry-pv-shape-new")
         fresh_shape = _registry_shape(second, fresh)
 
-    legacy_ids = {entity_id for _platform, _suffix, entity_id in _CARD_PV_ENTITIES}
+    legacy_ids = {entity_id for _platform, _suffix, entity_id in _LEGACY_PV_ENTITIES}
     fresh_ids = {entity_id for _platform, _suffix, entity_id in _FRESH_PV_ENTITIES}
 
     # The literals, both ways round: the upgraded installation kept every id it
@@ -747,8 +721,7 @@ async def test_a_fresh_install_and_a_migrated_one_differ_only_in_entity_id(
     assert fresh_ids <= set(fresh_shape)
     assert not (legacy_ids & set(fresh_shape)), "a new installation was given the legacy shape"
 
-    # Everything that is not one of the card's four is identical, PV Power on
-    # the panel's device among it, so the fork is exactly
+    # Everything that is not one of the five is identical, so the fork is exactly
     # as wide as it is meant to be and no other entity moved or was renamed.
     assert {
         entity_id: value
@@ -758,7 +731,7 @@ async def test_a_fresh_install_and_a_migrated_one_differ_only_in_entity_id(
         entity_id: value for entity_id, value in fresh_shape.items() if entity_id not in fresh_ids
     }
 
-    # And across the fork the four are the same four: same identity, same card.
+    # And across the fork the five are the same five: same identity, same card.
     assert {migrated_shape[entity_id] for entity_id in legacy_ids} == {
         fresh_shape[entity_id] for entity_id in fresh_ids
     }

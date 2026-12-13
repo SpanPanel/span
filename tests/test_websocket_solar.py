@@ -19,7 +19,7 @@ from custom_components.span_panel.id_builder import (
     build_panel_unique_id,
     build_pv_inverter_unique_id,
 )
-from custom_components.span_panel.sensor_definitions import PV_POWER_SENSOR
+from custom_components.span_panel.sensor_definitions import PV_POWER_FLOW_SENSOR
 from custom_components.span_panel.websocket import handle_panel_topology
 
 from .adapter_fixtures import (
@@ -87,7 +87,7 @@ def _circuit_power(hass: HomeAssistant, entry: MockConfigEntry, circuit_id: str)
 
 
 def _site_power(hass: HomeAssistant, entry: MockConfigEntry, snapshot: SpanPanelSnapshot) -> str:
-    """PV Power, found on the panel's device itself rather than by the handler's own lookup.
+    """PV Power Flow, found on the panel's device itself rather than by the handler's own lookup.
 
     Required to exist, so that a lookup that found nothing cannot pass by
     matching a handler that also found nothing.
@@ -95,7 +95,7 @@ def _site_power(hass: HomeAssistant, entry: MockConfigEntry, snapshot: SpanPanel
     serial = snapshot.serial_number
     panel = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, serial), entry.entry_id)
     assert panel is not None
-    unique_id = build_panel_unique_id(serial, PV_POWER_SENSOR.key)
+    unique_id = build_panel_unique_id(serial, PV_POWER_FLOW_SENSOR.key)
     matches = [
         row.entity_id
         for row in er.async_entries_for_device(er.async_get(hass), panel.id)
@@ -213,28 +213,30 @@ async def test_inverter_card_entities_never_take_the_circuits_power_role(
     assert isinstance(block, dict) and block["power_entity_id"] == _circuit_power(hass, entry, C2)
 
 
-async def test_pv_with_no_inverter_published_gets_no_solar_device(hass: HomeAssistant) -> None:
-    """The PV flow alone is PV Power on the panel's device, with no Solar device and so no block."""
+async def test_pv_with_no_inverter_published_still_gets_a_site_block(hass: HomeAssistant) -> None:
+    """The unbound Solar device exists while PV is commissioned, the flow alone included, so the card meets it with a block."""
     snapshot = _no_inverter_published()
     entry = add_panel_entry(hass, "entry-ws-none", snapshot.serial_number)
     await _setup(hass, entry, snapshot)
 
     solar = _solar_by_identifier(hass, await _topology(hass, entry))
 
-    assert solar == {}
-    assert (
-        dr.async_get(hass).async_get_device_by_identifier(
-            (DOMAIN, f"{snapshot.serial_number}_pv"), entry.entry_id
-        )
-        is None
-    )
-    _site_power(hass, entry, snapshot)
+    assert solar == {
+        f"{snapshot.serial_number}_pv": {
+            "role": "site",
+            "vendor": None,
+            "model": None,
+            "feed_circuit_id": None,
+            "power_entity_id": None,
+            "site_power_entity_id": _site_power(hass, entry, snapshot),
+        }
+    }
 
 
 async def test_a_pending_record_with_no_inverter_published_has_no_solar_block(
     hass: HomeAssistant,
 ) -> None:
-    """The bound circuit published without its source builds no Solar device; PV Power stays on the panel's."""
+    """The bound circuit published without its source builds no Solar device; PV Power Flow stays on the panel's."""
     one = schema_one_snapshot()
     entry = add_panel_entry(hass, "entry-ws-pending", one.serial_number)
     await _unload(await _setup(hass, entry, one))
@@ -256,7 +258,7 @@ async def test_pv_power_another_entry_registered_is_not_this_panels(hass: HomeAs
     er.async_get(hass).async_get_or_create(
         "sensor",
         DOMAIN,
-        build_panel_unique_id(snapshot.serial_number, PV_POWER_SENSOR.key),
+        build_panel_unique_id(snapshot.serial_number, PV_POWER_FLOW_SENSOR.key),
         config_entry=other,
     )
 

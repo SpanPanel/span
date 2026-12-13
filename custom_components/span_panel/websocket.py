@@ -62,8 +62,8 @@ _PANEL_SENSOR_KEYS: dict[str, str] = {
     "site_power": "sitePowerW",
     "grid_power": "gridPowerFlowW",
     "feedthrough_power": "feedthroughPowerW",
-    "pv_power": "pvPowerW",
-    "battery_power": "batteryPowerW",
+    "pv_power": "pv_power_flow",
+    "battery_power": "battery_power_flow",
     "battery_level": "storage_battery_percentage",
     "dsm_state": "dsm_grid_state",
     "main_breaker_rating": "main_breaker_rating",
@@ -131,9 +131,9 @@ async def handle_panel_topology(
     `classify_sub_device_identifier` names, which is BESS, MID, EVSE and PV.
     A PV sub-device also carries a `solar` block, the inverter it describes and
     the circuit reading that is its power; see `solar_topology`. The battery
-    card carries a `battery` block, the panel's Battery Power as the site total
-    beside the battery's own power; see `battery_topology`. Each record's shape
-    is `SubDeviceRecord`.
+    card carries a `battery` block, the panel's Battery Power Flow as the site
+    total beside the battery's own power; see `battery_topology`. Each
+    record's shape is `SubDeviceRecord`.
     """
     resolved = resolve_panel_device(hass, connection, msg)
     if resolved is None:

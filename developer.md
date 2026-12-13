@@ -573,21 +573,23 @@ and the changed-serial rule above writes the new unit's identity onto it. A char
 and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches
 neither, so the record is kept as a departed battery's. In the session the battery leaves, the battery card's readings read unknown. The battery card is built
 only while the battery it reads is published (`battery_card_reads_a_battery`), so from the next setup its entities read unavailable and the card can be deleted
-(below); Battery Power is on the panel's device and keeps reading. The new unit is another battery to the binding, so it gets a card of its own, "Battery
-(suffix)", with its own entity ids, and the two are never linked. Whether a real BESS replacement keeps its device id has not been observed; where it does, the
-replacement is followed in place, and the changed-serial rule above gives the card the new unit's identity.
+(below), Battery Power on it included; Battery Power Flow, the site's battery flow, is on the panel's device and keeps reading. The new unit is another battery
+to the binding, so it gets a card of its own, "Battery (suffix)", with its own entity ids, and the two are never linked. Whether a real BESS replacement keeps
+its device id has not been observed; where it does, the replacement is followed in place, and the changed-serial rule above gives the card the new unit's
+identity.
 
 ## Deleting a sub-device's card
 
 The owner deletes a card from its device page, which asks `async_remove_config_entry_device` first; `sub_device_removal` answers for every sub-device card, by
 one rule: a card is built while its unit is published, can be deleted once it is not, and is restored by Home Assistant when its unit returns. Battery Power and
-PV Power, the panel's own readings, are on the panel's device (`power_flow_move`), so no card carries a reading its unit does not publish.
+PV Power go with their cards; the site's flows stay on the panel's device as Battery Power Flow and PV Power Flow.
 
 - **A card whose unit the panel still publishes is refused**, as a live circuit's device is: the next setup would build it again. The unit is what the card
   reads, judged against `coordinator.data`: a battery's or a charger's own unit found by the device id recorded for its card (so a key that moved in the session
   still counts), an inverter, the MID, or an adopted device under either identifier spelling. The battery card's unit is its bound battery, or the batteries
-  together while it is unbound (`battery_card_reads_a_battery`); the Solar card's is its bound source, or the solar sources together
-  (`solar_card_reads_a_source`). The same test builds each card, so a card is refused while the next setup would build it, except in the pending window below.
+  together while it is unbound (`battery_card_reads_a_battery`); the Solar card's is its bound source, or, while it is unbound, the panel's solar together, its
+  `power-flows/pv` reading alone included (`solar_card_reads_a_source`). The same test builds each card, so a card is refused while the next setup would build
+  it, except in the pending window below.
 - **A card whose unit has gone is deleted, and stays deleted.** What would build it again is dropped first: a battery's own card and a charger's card are
   dropped from the record that re-keys them (`bess_binding.async_forget_own_card`, `charger_cards.async_forget_card`). The battery card, the Solar card, the
   MID, an inverter's card and an adopted device are built only from what the panel publishes, so nothing records them.
@@ -601,11 +603,7 @@ PV Power, the panel's own readings, are on the panel's device (`power_flow_move`
 
 A unit that returns under the identifiers its deleted card had is built under the same identifier and unique ids, so Home Assistant restores the device and its
 entity ids from the registry's deleted entries. The curation and announced-entity records build no device and are kept, so a card that returns keeps its
-curation and is not announced again.
-
-While the entry is not loaded, nothing can judge what the panel publishes. A card still holding Battery Power or PV Power is refused then, as at any time: no
-setup has moved them to the panel's device yet (`power_flow_move.power_flow_on_device`), as where the first setup after the upgrade failed, and they would go
-with it. Any other deletion while the entry is not loaded is allowed and records nothing, as before.
+curation and is not announced again. A deletion while the entry is not loaded is allowed and records nothing, as before.
 
 ## Adopting a device this integration models nothing for
 

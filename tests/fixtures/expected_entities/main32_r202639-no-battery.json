@@ -1807,17 +1807,31 @@
       "unit_of_measurement": null
     },
     "span_nt-9874-s7rxt_pv_power": {
-      "device": "nt-9874-s7rxt",
+      "device": "nt-9874-s7rxt_pv",
       "device_class": "power",
       "disabled_by": null,
       "entity_category": null,
-      "entity_id": "sensor.span_panel_pv_power",
+      "entity_id": "sensor.span_panel_solar_pv_power",
       "hidden_by": null,
       "original_name": "PV Power",
       "platform": "sensor",
       "state": "1622.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_nt-9874-s7rxt_pv_power_flow": {
+      "device": "nt-9874-s7rxt",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "1622.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_nt-9874-s7rxt_pv_product": {
