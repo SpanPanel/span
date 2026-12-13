@@ -148,6 +148,7 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         }
       },
       "battery": {
+        "power_entity_id": "sensor.span_panel_battery_meter_power",
         "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       }
     },
@@ -433,9 +434,13 @@ inverter repeats; `vendor` and `model` are read live, as the PV Vendor and PV Pr
 
 #### Battery Object
 
-| Field                  | Type        | Description                                                                                         |
-| ---------------------- | ----------- | --------------------------------------------------------------------------------------------------- |
-| `site_power_entity_id` | string/null | Battery Power Flow, the site's battery flow, on the panel's device; null where it is not registered |
+| Field                  | Type        | Description                                                                                                                                                                                                                                               |
+| ---------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `power_entity_id`      | string/null | The battery's own power reading, which the tile heads with: Meter Power where the battery reports its own meter, otherwise Battery Power where it reads the circuit that feeds the battery, otherwise null. Null also where that entity is not registered |
+| `site_power_entity_id` | string/null | Battery Power Flow, the site's battery flow, on the panel's device; null where it is not registered                                                                                                                                                       |
+
+`power_entity_id` is null where the Battery device's only power reading is the site's battery flow: Battery Power then reads the same flow as Battery Power
+Flow, so the device has no reading of the battery alone. As with the `solar` block, the choice is as of the integration's last setup.
 
 Battery Power Flow and PV Power Flow, the site's totals, are on the panel's device, so neither is in the `entities` of the Battery or Solar device, which carry
 Battery Power and PV Power. The `battery` block names Battery Power Flow for the Battery device's tile, as the `solar` block's `site_power_entity_id` names PV

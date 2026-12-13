@@ -598,6 +598,11 @@ flows into the panel, so the reading is the value as published. A feeding circui
 leaves the panel reads unavailable until the reload its departure asks for. The readings are `sensor_feed.SpanFeedPowerSensor`s; the Solar and battery cards'
 keep the unique ids they had when they read the flows.
 
+The battery card can carry two rows that read the battery, Meter Power and Battery Power from its circuit, or one that reads the site. Which is the battery's
+own reading is decided beside the binding too (`bess_binding.battery_card_power_unique_id`): Meter Power where the battery values its meter, else Battery Power
+where it reads a feeding circuit, else none. The topology's `battery` block names it as `power_entity_id`, so the card never picks between the rows by name or
+suffix.
+
 An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
 inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.
 

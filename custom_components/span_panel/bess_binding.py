@@ -80,9 +80,11 @@ from homeassistant.helpers.storage import Store
 
 from .const import BESS_CONNECTED_KEY, DOMAIN
 from .helpers import battery_has_own_meter, has_bess, resolve_battery_display_suffixes
-from .id_builder import build_bess_unit_unique_id
+from .id_builder import build_bess_unique_id, build_bess_unit_unique_id, build_panel_unique_id
 from .sensor_definitions import (
+    BATTERY_POWER_SENSOR,
     BESS_METADATA_SENSORS,
+    BESS_METER_POWER_SENSOR,
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
     BESS_UNIT_POWER_SENSOR,
@@ -515,6 +517,25 @@ def own_card_feed(battery: SpanBatterySnapshot) -> str | None:
     if battery.feed_circuit_id is None or battery_has_own_meter(battery):
         return None
     return battery.feed_circuit_id
+
+
+def battery_card_power_unique_id(
+    serial: str, binding: BessBinding, snapshot: SpanPanelSnapshot
+) -> str | None:
+    """Return the unique id of the battery card's row that reads its battery's own power, or `None` where none does.
+
+    Meter Power where the battery the card reads values its own meter, which
+    is what builds that row (`battery_has_own_meter`). Otherwise Battery Power
+    where it reads the circuit that feeds that battery (`battery_card_feed`).
+    Otherwise `None`: Battery Power then reads `power-flows/battery`, the
+    site's total, and the card has no reading of the battery alone. Asked of
+    the snapshot the card was built from, as the rows themselves are chosen.
+    """
+    if battery_has_own_meter(binding.source(snapshot)):
+        return build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key)
+    if battery_card_feed(binding, snapshot) is not None:
+        return build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key)
+    return None
 
 
 def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapshot) -> bool:

@@ -704,6 +704,7 @@
   "sub_devices": {
     "nt-9874-s7rxt_bess": {
       "battery": {
+        "power_entity_id": null,
         "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       },
       "entities": {

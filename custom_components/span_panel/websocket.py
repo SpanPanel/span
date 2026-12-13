@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
+import functools
 from typing import TYPE_CHECKING, Any, Final, NotRequired, TypedDict
 
 from homeassistant.components import websocket_api
@@ -329,7 +330,12 @@ async def handle_panel_topology(
         )
         if solar is not None:
             record["solar"] = solar
-        battery = _battery_block(dev, runtime_data, panel_entities.get("battery_power"))
+        battery = _battery_block(
+            dev,
+            runtime_data,
+            functools.partial(entity_id_in_entry, entity_registry, config_entry_id, "sensor"),
+            panel_entities.get("battery_power"),
+        )
         if battery is not None:
             record["battery"] = battery
         sub_devices[dev.id] = record
@@ -485,13 +491,16 @@ def _solar_block(
 
 
 def _battery_block(
-    device: dr.DeviceEntry, runtime_data: SpanPanelRuntimeData, site_power_entity_id: str | None
+    device: dr.DeviceEntry,
+    runtime_data: SpanPanelRuntimeData,
+    entity_id_of: Callable[[str], str | None],
+    site_power_entity_id: str | None,
 ) -> BatteryTopology | None:
     """Return the `battery` block for the battery card, and None for any other device; see `battery_topology`."""
     setup = runtime_data.setup_snapshot
     if (DOMAIN, bess_device_identifier(setup.serial_number)) not in device.identifiers:
         return None
-    return battery_topology(runtime_data.bess_binding, setup, site_power_entity_id)
+    return battery_topology(runtime_data.bess_binding, setup, entity_id_of, site_power_entity_id)
 
 
 _CONTROL_ROLES: Final = ("switch", "select")

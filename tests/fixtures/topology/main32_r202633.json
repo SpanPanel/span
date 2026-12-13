@@ -817,6 +817,7 @@
   "sub_devices": {
     "nt-0000-panel_bess": {
       "battery": {
+        "power_entity_id": "sensor.span_panel_battery_meter_power",
         "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       },
       "entities": {

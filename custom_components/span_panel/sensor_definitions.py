@@ -935,20 +935,23 @@ BESS_METADATA_SENSORS: tuple[
     ),
 )
 
+BESS_METER_POWER_SENSOR: Final = SpanBessMetadataSensorEntityDescription(
+    key="meter_power",
+    field_path="battery.power_w",
+    translation_key="bess_meter_power",
+    device_class=SensorDeviceClass.POWER,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfPower.WATT,
+    suggested_display_precision=0,
+    value_fn=lambda b: b.power_w,
+)
+"""Meter Power: the battery's own meter, discharge-positive; the first of `BESS_TELEMETRY_SENSORS`."""
+
 BESS_TELEMETRY_SENSORS: tuple[
     SpanBessMetadataSensorEntityDescription,
     SpanBessMetadataSensorEntityDescription,
 ] = (
-    SpanBessMetadataSensorEntityDescription(
-        key="meter_power",
-        field_path="battery.power_w",
-        translation_key="bess_meter_power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        suggested_display_precision=0,
-        value_fn=lambda b: b.power_w,
-    ),
+    BESS_METER_POWER_SENSOR,
     SpanBessMetadataSensorEntityDescription(
         key="communication_state",
         field_path="battery.communication_state",
