@@ -439,13 +439,17 @@ inverter repeats; `vendor` and `model` are read live, as the PV Vendor and PV Pr
 
 #### Battery Object
 
-| Field                  | Type        | Description                                                                                                                                                                                                                                               |
-| ---------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `power_entity_id`      | string/null | The battery's own power reading, which the tile heads with: Meter Power where the battery reports its own meter, otherwise Battery Power where it reads the circuit that feeds the battery, otherwise null. Null also where that entity is not registered |
-| `site_power_entity_id` | string/null | Battery Power Flow, the site's battery flow, on the panel's device; null where it is not registered                                                                                                                                                       |
+| Field                  | Type        | Description                                                                                                                                                                                                                                |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `power_entity_id`      | string/null | The battery's own power reading, which the tile heads with: the first registered and enabled of Meter Power, where the battery reports its own meter, and Battery Power, where it reads the circuit that feeds the battery; otherwise null |
+| `site_power_entity_id` | string/null | Battery Power Flow, the site's battery flow, on the panel's device; null where it is not registered                                                                                                                                        |
 
 `power_entity_id` is null where the Battery device's only power reading is the site's battery flow: Battery Power then reads the same flow as Battery Power
 Flow, so the device has no reading of the battery alone. As with the `solar` block, the choice is as of the integration's last setup.
+
+Neither block names a disabled entity, which has no state for a tile to show. The `battery` block moves on to its next candidate, so a disabled Meter Power
+gives way to an enabled Battery Power that reads the battery's circuit, and is null where none is left. The `solar` block falls back to the feeding circuit's
+own Power.
 
 Battery Power Flow and PV Power Flow, the site's totals, are on the panel's device, so neither is in the `entities` of the Battery or Solar device, which carry
 Battery Power and PV Power. The `battery` block names Battery Power Flow for the Battery device's tile, as the `solar` block's `site_power_entity_id` names PV
@@ -453,7 +457,9 @@ Power Flow for the Solar device's. Whether the Battery device carries the block 
 
 Battery Power and PV Power read the circuit that feeds the battery or inverter their device describes, where one does, and the site's flow otherwise. On a Solar
 device a circuit feeds, `power_entity_id` names that PV Power. An additional inverter's device carries PV Power where a circuit feeds it, and an additional
-battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own, or had none when that row was first built.
+battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own. Once built, that Battery Power is kept while the circuit
+feeds the battery, beside the Meter Power the battery's device gains if its meter starts reporting later. Neither is in a `battery` block, which only the
+Battery device carries.
 
 ### Errors
 

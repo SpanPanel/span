@@ -531,23 +531,26 @@ def own_card_power_held(registry: er.EntityRegistry, entry_id: str, serial: str,
     return entity_id_in_entry(registry, entry_id, "sensor", unique_id) is not None
 
 
-def battery_card_power_unique_id(
+def battery_card_power_unique_ids(
     serial: str, binding: BessBinding, snapshot: SpanPanelSnapshot
-) -> str | None:
-    """Return the unique id of the battery card's row that reads its battery's own power, or `None` where none does.
+) -> tuple[str, ...]:
+    """Return the unique ids of the battery card's rows that read its battery's own power, in the order the card prefers them.
 
     Meter Power where the battery the card reads values its own meter, which
-    is what builds that row (`battery_has_own_meter`). Otherwise Battery Power
+    is what builds that row (`battery_has_own_meter`); then Battery Power
     where it reads the circuit that feeds that battery (`battery_card_feed`).
-    Otherwise `None`: Battery Power then reads `power-flows/battery`, the
-    site's total, and the card has no reading of the battery alone. Asked of
-    the snapshot the card was built from, as the rows themselves are chosen.
+    Empty where neither: Battery Power then reads `power-flows/battery`, the
+    site's total, and the card has no reading of the battery alone. Both where
+    a metered battery is also fed, so the topology can take the second while
+    the first is disabled. Asked of the snapshot the card was built from, as
+    the rows themselves are chosen.
     """
+    candidates: list[str] = []
     if battery_has_own_meter(binding.source(snapshot)):
-        return build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key)
+        candidates.append(build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key))
     if battery_card_feed(binding, snapshot) is not None:
-        return build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key)
-    return None
+        candidates.append(build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key))
+    return tuple(candidates)
 
 
 def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapshot) -> bool:

@@ -1,10 +1,11 @@
 """The topology's `battery` block names the battery's own power, so the card's tile never picks it by name.
 
 `power_entity_id` is the battery card's row that reads the battery alone
-(`bess_binding.battery_card_power_unique_id`): Meter Power where the battery
-values its own meter; otherwise Battery Power where the card reads the circuit
-that feeds the battery; otherwise null, because the card's only power row then
-reads the site's battery flow, which `site_power_entity_id` already names.
+(`bess_binding.battery_card_power_unique_ids`), the first registered and
+enabled of: Meter Power where the battery values its own meter; Battery Power
+where the card reads the circuit that feeds the battery. Otherwise null,
+because the card's only power row then reads the site's battery flow, which
+`site_power_entity_id` already names, or because each row there is disabled.
 
 The shape of every record a topology fixture carries is checked against the
 TypedDicts the command builds it from, so a field added to one and not the
@@ -20,13 +21,14 @@ from typing import Final, NotRequired, get_origin, get_type_hints
 
 from annotationlib import Format
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from custom_components.span_panel.battery_topology import BatteryTopology
 from custom_components.span_panel.bess_binding import (
     battery_card_feed,
-    battery_card_power_unique_id,
+    battery_card_power_unique_ids,
 )
 from custom_components.span_panel.id_builder import build_bess_unique_id, build_panel_unique_id
 from custom_components.span_panel.sensor_definitions import (
@@ -146,25 +148,26 @@ def test_the_battery_block_declares_its_own_power_and_the_site_s() -> None:
 
 @pytest.mark.parametrize("stem", _stems())
 def test_every_captured_battery_block_names_the_card_s_own_reading(stem: str) -> None:
-    """On every capture, the row `battery_card_power_unique_id` names, by the entity id it is registered under."""
+    """On every capture, the first of `battery_card_power_unique_ids` the capture registers, by its entity id; every row there is enabled."""
     topology = _load(TOPOLOGY / f"{stem}.json")
     entities = _object(_load(EXPECTED_ENTITIES / f"{stem}.json")["entities"])
     serial = str(topology["serial"])
+    candidates = (
+        build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key),
+        build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key),
+    )
     for value in _object(topology["sub_devices"]).values():
         record = _object(value)
         if "battery" not in record:
             continue
         power = _object(record["battery"])["power_entity_id"]
         if power is None:
-            assert build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key) not in entities
+            assert candidates[0] not in entities
             continue
         (unique_id,) = (
             uid for uid, entity in entities.items() if _object(entity)["entity_id"] == power
         )
-        assert unique_id in (
-            build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key),
-            build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key),
-        )
+        assert unique_id in candidates
         assert power != _object(record["battery"])["site_power_entity_id"]
 
 
@@ -236,16 +239,68 @@ async def test_a_battery_with_neither_heads_with_nothing_of_its_own(
     assert block["site_power_entity_id"] is not None
 
 
+async def _disable(hass: HomeAssistant, panel: Panel, *unique_ids: str) -> None:
+    registry = er.async_get(hass)
+    for unique_id in unique_ids:
+        registry.async_update_entity(
+            panel.entity_id("sensor", unique_id), disabled_by=er.RegistryEntryDisabler.USER
+        )
+    await hass.async_block_till_done()
+
+
+async def test_a_disabled_meter_power_gives_way_to_a_fed_battery_power(
+    hass: HomeAssistant, panels: Callable[..., Panel], hass_ws_client: WebSocketGenerator
+) -> None:
+    """A disabled row has no state to head a tile with, so the next candidate is named: the Battery Power reading the battery's circuit."""
+    tree = capture(FED_BATTERY).tree()
+    panel = panels(tree)
+    await panel.set_up(tree)
+    meter = build_bess_unique_id(panel.serial, BESS_METER_POWER_SENSOR.key)
+    battery_power = build_panel_unique_id(panel.serial, BATTERY_POWER_SENSOR.key)
+    assert battery_card_feed(panel.runtime.bess_binding, panel.snapshot) is not None, "premise"
+
+    await _disable(hass, panel, meter)
+
+    block = await _battery_block(hass, panel, hass_ws_client)
+    assert block["power_entity_id"] == panel.entity_id("sensor", battery_power)
+
+
+async def test_a_battery_whose_own_rows_are_all_disabled_heads_with_nothing_of_its_own(
+    hass: HomeAssistant, panels: Callable[..., Panel], hass_ws_client: WebSocketGenerator
+) -> None:
+    """A disabled fed Battery Power, alone or after a disabled Meter Power, leaves null: never a disabled row, never the site total."""
+    metered = capture(FED_BATTERY).tree()
+    unmetered = _without_battery_meter(metered)
+    panel = panels(unmetered)
+    await panel.set_up(unmetered)
+    meter = build_bess_unique_id(panel.serial, BESS_METER_POWER_SENSOR.key)
+    battery_power = build_panel_unique_id(panel.serial, BATTERY_POWER_SENSOR.key)
+
+    await _disable(hass, panel, battery_power)
+    alone = await _battery_block(hass, panel, hass_ws_client)
+
+    await panel.restart_on(metered)
+    await _disable(hass, panel, meter)
+    both = await _battery_block(hass, panel, hass_ws_client)
+
+    assert alone["power_entity_id"] is None
+    assert both["power_entity_id"] is None
+    assert both["site_power_entity_id"] is not None
+
+
 def test_the_choice_reads_the_battery_the_card_reads() -> None:
     """Meter first, then the feed, then nothing: the same function the topology asks."""
     fed = snapshot(capture(FED_BATTERY).tree())
     unmetered = snapshot(_without_battery_meter(capture(FED_BATTERY).tree()))
     neither = snapshot(_without_battery_meter(one_battery()))
     serial = "nt-0000-synth"
-    assert battery_card_power_unique_id(serial, bess_binding_for(fed), fed) == (
-        build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key)
+    meter = build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key)
+    battery_power = build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key)
+    assert battery_card_power_unique_ids(serial, bess_binding_for(fed), fed) == (
+        meter,
+        battery_power,
     )
-    assert battery_card_power_unique_id(serial, bess_binding_for(unmetered), unmetered) == (
-        build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key)
+    assert battery_card_power_unique_ids(serial, bess_binding_for(unmetered), unmetered) == (
+        battery_power,
     )
-    assert battery_card_power_unique_id(serial, bess_binding_for(neither), neither) is None
+    assert battery_card_power_unique_ids(serial, bess_binding_for(neither), neither) == ()

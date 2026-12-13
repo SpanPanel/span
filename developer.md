@@ -601,11 +601,11 @@ leaves the panel reads unavailable until the reload its departure asks for. The 
 keep the unique ids they had when they read the flows.
 
 The battery card can carry two rows that read the battery, Meter Power and Battery Power from its circuit, or one that reads the site. Which is the battery's
-own reading is decided beside the binding too (`bess_binding.battery_card_power_unique_id`): Meter Power where the battery values its meter, else Battery Power
-where it reads a feeding circuit, else none. The topology's `battery` block names it as `power_entity_id`, so the card never picks between the rows by name or
-suffix. The `solar` block's `power_entity_id` names a fed unit's PV Power on its own device the same way (`pv_binding.solar_card_power_unique_id`,
-`pv_binding.inverter_card_power_unique_id`), and falls back to the feeding circuit's own Power where that row is not registered or is disabled. A block never
-names a disabled row, which has no state for the tile to show.
+own reading is decided beside the binding too (`bess_binding.battery_card_power_unique_ids`): Meter Power where the battery values its meter, else Battery Power
+where it reads a feeding circuit, else none. The topology's `battery` block names the first of those that is registered and enabled as `power_entity_id`, so a
+disabled Meter Power gives way to a fed Battery Power, and the card never picks between the rows by name or suffix. The `solar` block's `power_entity_id` names
+a fed unit's PV Power on its own device the same way (`pv_binding.solar_card_power_unique_id`, `pv_binding.inverter_card_power_unique_id`), and falls back to
+the feeding circuit's own Power where that row is not registered or is disabled. A block never names a disabled row, which has no state for the tile to show.
 
 An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
 inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.
