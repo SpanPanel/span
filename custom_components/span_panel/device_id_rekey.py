@@ -89,10 +89,12 @@ deleted, returns under its new id without its old customisations.
 **A battery's own card whose key moved** is re-keyed here too, with the same
 builders, by `async_rekey_battery_cards`: a battery is keyed by its serial,
 which a late serial or a replaced battery changes under the same device id,
-and `bess_binding` says which cards moved. Unlike the circuit migration,
-nothing gives way there: a card whose target is already held moves nothing,
-as the solar migration moves nothing onto a circuit whose sensors exist, and
-setup goes on.
+and `bess_binding` says which cards moved. **So is a charger's card**, by
+`async_rekey_charger_cards`: a charger is keyed by its serial, else its device
+id, and `charger_cards` says which moved between the two. Unlike the circuit
+migration, nothing gives way there: a card whose target is already held moves
+nothing, as the solar migration moves nothing onto a circuit whose sensors
+exist, and setup goes on.
 """
 
 from __future__ import annotations
@@ -110,6 +112,7 @@ from span_panel_api import SpanPanelSnapshot
 from . import (
     additions,
     bess_binding,
+    charger_cards,
     conversion_repairs,
     curation,
     current_monitor,
@@ -125,7 +128,12 @@ from .entity_resolver import entity_id_in_entry
 from .helpers import circuit_device_name
 from .id_builder import build_circuit_device_identifier, circuit_entity_unique_ids
 from .runtime import SpanPanelConfigEntry
-from .util import bess_unit_device_identifier, circuit_device, pv_inverter_device_identifier
+from .util import (
+    bess_unit_device_identifier,
+    circuit_device,
+    evse_device_identifier,
+    pv_inverter_device_identifier,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -139,8 +147,39 @@ _CIRCUIT_KEYED_FAMILIES: Final[tuple[_UniqueIdFamily, ...]] = (
 )
 """Whose key can be a circuit's id: a circuit's own entities, and those of an inverter's or a battery's card a circuit feeds."""
 
-_BATTERY_CARD_FAMILIES: Final[tuple[_UniqueIdFamily, ...]] = (bess_binding.own_card_unique_ids,)
+
+@dataclass(frozen=True, slots=True)
+class _CardKind:
+    """A sub-device card keyed by its device's key, and everything built from that key."""
+
+    noun: str
+    """What the card is of, for the log: "battery", "charger"."""
+
+    identifier: Callable[[str, str], str]
+    """The card's device identifier, from the panel serial and the key."""
+
+    families: tuple[_UniqueIdFamily, ...]
+    """Every unique id its entities can carry, from the panel serial and the key."""
+
+    extension_kinds: tuple[str, ...]
+    """The extension subject kinds scoped by the key (`extension.rekeyed_scopes`)."""
+
+
+_BATTERY_CARD: Final = _CardKind(
+    "battery",
+    bess_unit_device_identifier,
+    (bess_binding.own_card_unique_ids,),
+    extension.BATTERY_KINDS,
+)
 """A battery's own card, keyed by the battery's key."""
+
+_CHARGER_CARD: Final = _CardKind(
+    "charger",
+    evse_device_identifier,
+    (charger_cards.charger_card_unique_ids,),
+    extension.EVSE_KINDS,
+)
+"""A charger's card, keyed by the charger's key."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -536,7 +575,7 @@ def _rekey_entities(
 
 @dataclass(frozen=True, slots=True)
 class _CardMove:
-    """What re-keying one battery's own card would move, and what already holds a target."""
+    """What re-keying one card keyed by its device's key would move, and what already holds a target."""
 
     card: dr.DeviceEntry | None
     """The card under its old key, where this entry registers one."""
@@ -551,6 +590,7 @@ class _CardMove:
     @classmethod
     def of(
         cls,
+        kind: _CardKind,
         device_registry: dr.DeviceRegistry,
         entity_registry: er.EntityRegistry,
         entry_id: str,
@@ -566,17 +606,15 @@ class _CardMove:
         device under the new identifier, and by a row under a new unique id in
         any entry.
         """
-        new_identifier = bess_unit_device_identifier(serial, new_key)
-        card = _fed_card(device_registry, entry_id, bess_unit_device_identifier(serial, old_key))
+        new_identifier = kind.identifier(serial, new_key)
+        card = _fed_card(device_registry, entry_id, kind.identifier(serial, old_key))
         holders: list[str] = []
         if card is not None:
             holder = _fed_card(device_registry, entry_id, new_identifier)
             if holder is not None:
                 holders.append(holder.name_by_user or holder.name or holder.id)
         rows: list[tuple[str, str]] = []
-        unique_ids = _UniqueIds.of(
-            serial, {old_key: new_key}, _BATTERY_CARD_FAMILIES, extension.BATTERY_KINDS
-        )
+        unique_ids = _UniqueIds.of(serial, {old_key: new_key}, kind.families, kind.extension_kinds)
         for domain, old_unique_id, new_unique_id in unique_ids.in_entry(entity_registry, entry_id):
             entity_id = entity_id_in_entry(entity_registry, entry_id, domain, old_unique_id)
             if entity_id is None:
@@ -603,19 +641,45 @@ async def async_rekey_battery_cards(
     """Re-key each battery's own card whose battery's key moved, `{old key: new key}`, in place.
 
     `bess_binding.own_card_moves` says which, at setup, before the platforms
-    build the cards and before the curation store is loaded. For each card, as
-    the device-id migration re-keys a circuit-keyed one: its device identifier
-    (`bess_unit_device_identifier`), every unique id built for the old key
-    (`bess_binding.own_card_unique_ids`) and every extension row under its
-    scope (`extension.rekeyed_scopes` with `extension.BATTERY_KINDS`); then, for
-    the cards that moved, the curation records, the announced entities and the
+    build the cards and before the curation store is loaded. See
+    `_async_rekey_cards` for what moves and what holds a move up.
+    """
+    await _async_rekey_cards(hass, entry, serial, moves, _BATTERY_CARD)
+
+
+async def async_rekey_charger_cards(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, serial: str, moves: Mapping[str, str]
+) -> None:
+    """Re-key each charger's card whose charger's key moved, `{old key: new key}`, in place.
+
+    `charger_cards.charger_card_moves` says which, at setup, before the
+    platforms build the cards and before the curation store is loaded. See
+    `_async_rekey_cards` for what moves and what holds a move up.
+    """
+    await _async_rekey_cards(hass, entry, serial, moves, _CHARGER_CARD)
+
+
+async def _async_rekey_cards(
+    hass: HomeAssistant,
+    entry: SpanPanelConfigEntry,
+    serial: str,
+    moves: Mapping[str, str],
+    kind: _CardKind,
+) -> None:
+    """Re-key each card of `kind` whose device's key moved, `{old key: new key}`, in place.
+
+    For each card, as the device-id migration re-keys a circuit-keyed one: its
+    device identifier (`kind.identifier`), every unique id built for the old
+    key (`kind.families`) and every extension row under its scope
+    (`extension.rekeyed_scopes` with `kind.extension_kinds`); then, for the
+    cards that moved, the curation records, the announced entities and the
     overflow notice's record. The device's registry id, the entity ids and
     their history stay.
 
     **Nothing moves onto a target already held.** Where this entry has a
     device under the new identifier, or any entry a row under a new unique id,
     that card moves nothing and a warning names what holds it; setup goes on,
-    and the platforms build the battery's card under its new key. A card whose
+    and the platforms build the device's card under its new key. A card whose
     target another card of the batch still holds waits for that one to move,
     so keys that move along a chain all move, and two cards whose keys swap
     keep theirs.
@@ -631,7 +695,7 @@ async def async_rekey_battery_cards(
         progressed = False
         for old_key, new_key in list(pending.items()):
             move = _CardMove.of(
-                device_registry, entity_registry, entry.entry_id, serial, old_key, new_key
+                kind, device_registry, entity_registry, entry.entry_id, serial, old_key, new_key
             )
             if move.holders:
                 continue
@@ -645,30 +709,33 @@ async def async_rekey_battery_cards(
 
     for old_key, new_key in pending.items():
         move = _CardMove.of(
-            device_registry, entity_registry, entry.entry_id, serial, old_key, new_key
+            kind, device_registry, entity_registry, entry.entry_id, serial, old_key, new_key
         )
         _LOGGER.warning(
-            "%s: a battery's key changed, and its card %s is not re-keyed: %s already holds what "
-            "it would take. The battery's entities are built on a card under its new key",
+            "%s: a %s's key changed, and its card %s is not re-keyed: %s already holds what "
+            "it would take. The %s's entities are built on a card under its new key",
             entry.title,
+            kind.noun,
             move.card.name if move.card is not None else "(none)",
             ", ".join(move.holders),
+            kind.noun,
         )
 
     if not moved:
         return
     stored = await curation.async_rekey_scopes(
-        hass, entry, extension.rekeyed_scopes(moved, extension.BATTERY_KINDS)
+        hass, entry, extension.rekeyed_scopes(moved, kind.extension_kinds)
     )
-    unique_ids = _UniqueIds.of(serial, moved, _BATTERY_CARD_FAMILIES, extension.BATTERY_KINDS)
+    unique_ids = _UniqueIds.of(serial, moved, kind.families, kind.extension_kinds)
     stored += await additions.async_rekey_unique_ids(hass, entry, unique_ids.new_unique_id)
-    stored += extension.async_rekey_overflow_notice(hass, entry, moved, extension.BATTERY_KINDS)
+    stored += extension.async_rekey_overflow_notice(hass, entry, moved, kind.extension_kinds)
     if cards or rows or stored:
         _LOGGER.info(
-            "%s: re-keyed %d battery cards whose battery's key changed: %d entities and %d "
-            "stored values",
+            "%s: re-keyed %d %s cards whose %s's key changed: %d entities and %d stored values",
             entry.title,
             cards,
+            kind.noun,
+            kind.noun,
             rows,
             stored,
         )
@@ -685,5 +752,16 @@ def battery_card_rekeyer(
 
     async def rekey(moves: Mapping[str, str]) -> None:
         await async_rekey_battery_cards(hass, entry, serial, moves)
+
+    return rekey
+
+
+def charger_card_rekeyer(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, serial: str
+) -> charger_cards.RekeyChargerCards:
+    """Return `async_rekey_charger_cards` bound to one entry, for `charger_cards.async_resolve_charger_cards`."""
+
+    async def rekey(moves: Mapping[str, str]) -> None:
+        await async_rekey_charger_cards(hass, entry, serial, moves)
 
     return rekey

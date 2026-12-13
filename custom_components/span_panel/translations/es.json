@@ -218,6 +218,9 @@
       "battery_power": {
         "name": "Potencia de Batería"
       },
+      "battery_power_flow": {
+        "name": "Flujo de Potencia de Batería"
+      },
       "bess_firmware_version": {
         "name": "Versión de Firmware"
       },
@@ -386,6 +389,9 @@
       },
       "pv_power": {
         "name": "Potencia PV"
+      },
+      "pv_power_flow": {
+        "name": "Flujo de Potencia PV"
       },
       "pv_product": {
         "name": "Producto PV"

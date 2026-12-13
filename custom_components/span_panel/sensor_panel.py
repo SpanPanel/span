@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, NotRequired, TypedDict
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from span_panel_api import (
+    FeedsRole,
     SpanBatterySnapshot,
     SpanMidSnapshot,
     SpanPanelSnapshot,
@@ -23,6 +24,8 @@ from .helpers import (
     construct_panel_unique_id_for_entry,
     construct_synthetic_unique_id_for_entry,
     get_panel_entity_suffix,
+    has_mid,
+    has_pcs,
 )
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import (
@@ -36,9 +39,14 @@ from .sensor_definitions import (
     SpanPVMetadataSensorEntityDescription,
     SpanShedForecastSensorEntityDescription,
 )
-from .util import EMPTY_PV
+from .util import EMPTY_PV, resolve_sub_device_info
 
 if TYPE_CHECKING:
+    from datetime import date, datetime
+    from decimal import Decimal
+
+    from homeassistant.helpers.typing import StateType
+
     from .bess_binding import BessBinding, OwnBatteryCard
     from .pv_binding import PvBinding
 
@@ -54,7 +62,43 @@ if TYPE_CHECKING:
 # them. They stay on the live entity for the UI and automations. `amperage` and
 # `grid_forming_device` are not among them: one follows the reading, the other names
 # whichever device forms the grid now, and both are history worth keeping.
-_PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
+
+
+class PowerAttributes(TypedDict):
+    """What a power sensor publishes beside its reading (`power_attributes`)."""
+
+    voltage: int
+    amperage: float | None
+
+
+class CurrentPowerAttributes(PowerAttributes):
+    """Current Power's attributes: the power ones, and where the panel sits in the feed where it has said."""
+
+    at_service_entrance: NotRequired[bool | None]
+    fed_by_device_type: NotRequired[str]
+    service_rating: NotRequired[int]
+
+
+class FeedthroughPowerAttributes(PowerAttributes):
+    """Feed Through Power's attributes: the power ones, and what the feedthrough feeds where the panel has said."""
+
+    feeds_role: NotRequired[FeedsRole]
+
+
+def power_attributes(value: StateType | date | datetime | Decimal) -> PowerAttributes:
+    """Return what a power sensor publishes beside its reading: the voltage, and the amperage it implies.
+
+    The standard panel voltage, and the amperage the reading implies at it
+    (P = V * I, so I = P / V). A power the panel did not report, offline or
+    otherwise, has no amperage either. Shared by the panel's power sensors and
+    a unit's power read from its feeding circuit (`sensor_feed`), which record
+    `voltage` alike (`PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES`).
+    """
+    amperage = round(float(value) / 240.0, 2) if isinstance(value, int | float) else None
+    return PowerAttributes(voltage=240, amperage=amperage)
+
+
 _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
     {"at_service_entrance", "fed_by_device_type", "service_rating"}
 )
@@ -311,13 +355,18 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
             self.coordinator, snapshot, description.key, self._device_name
         )
 
+    def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether the snapshot carries a PCS: `has_pcs`, the gate these entities were created by."""
+        return has_pcs(snapshot)
+
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPcsSnapshot:
         """Get the data source for the PCS sensor.
 
         The PCS is optional, so a snapshot without one has no data source.
-        Entities are created only when `has_pcs` is true, and a panel that stops
-        publishing the node makes them unknown rather than reaching this — the
-        same contract `SpanMidSensor` has.
+        Entities are created only when `has_pcs` is true, and a snapshot without
+        the node makes them unavailable rather than reaching this (see
+        `_data_source_present`), the same contract `SpanMidSensor` has. The
+        raise is the guard for a caller that skipped that check.
         """
         pcs = snapshot.pcs
         if pcs is None:
@@ -513,7 +562,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     # the hierarchy's, so the parent's set is carried in explicitly, as each
     # subclass carries this one in.
     _unrecorded_attributes = (
-        SpanSensorBase._unrecorded_attributes | _PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
+        SpanSensorBase._unrecorded_attributes | PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES
     )
 
     def __init__(
@@ -545,21 +594,9 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         return snapshot
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return additional state attributes including amperage calculation."""
-        attributes: dict[str, Any] = {}
-
-        # Add voltage attribute (standard panel voltage)
-        attributes["voltage"] = 240
-
-        # Calculate amperage from power (P = V * I, so I = P / V). A power the
-        # panel did not report, offline or otherwise, has no amperage either.
-        if isinstance(self.native_value, int | float):
-            attributes["amperage"] = round(float(self.native_value) / 240.0, 2)
-        else:
-            attributes["amperage"] = None
-
-        return attributes
+    def extra_state_attributes(self) -> PowerAttributes:
+        """Return the voltage and the amperage the reading implies; see `power_attributes`."""
+        return power_attributes(self.native_value)
 
 
 class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
@@ -632,9 +669,10 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
     """
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(self) -> CurrentPowerAttributes:
         """Return the power attributes, and where the panel sits in the feed where it has said."""
-        attributes = super().extra_state_attributes
+        power = super().extra_state_attributes
+        attributes = CurrentPowerAttributes(voltage=power["voltage"], amperage=power["amperage"])
         snapshot = self.coordinator.data
 
         if _service_entrance_was_read(self.coordinator):
@@ -670,9 +708,12 @@ class SpanPanelFeedthroughPowerSensor(SpanPanelPowerSensor):
     )
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(self) -> FeedthroughPowerAttributes:
         """Return the power attributes, and the feedthrough's role where the panel has said."""
-        attributes = super().extra_state_attributes
+        power = super().extra_state_attributes
+        attributes = FeedthroughPowerAttributes(
+            voltage=power["voltage"], amperage=power["amperage"]
+        )
         role = self.coordinator.data.feedthrough_feeds_role
 
         if role is not None:
@@ -817,7 +858,9 @@ class SpanBessUnitSensor(
         # Before the base initializer, which builds the unique id from it.
         self._card = card
         super().__init__(data_coordinator, description, snapshot)
-        self._attr_device_info = card.device_info
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass, data_coordinator.config_entry.entry_id, card.sub_device_info
+        )
         # A typed handle: `SensorEntity` annotates `entity_description` as the
         # base description, as `SpanShedForecastSensor` explains.
         self._metadata = description
@@ -866,12 +909,17 @@ class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapsh
             self.coordinator, snapshot, description.key, self._device_name
         )
 
+    def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether the snapshot carries a MID: `has_mid`, the gate these entities were created by."""
+        return has_mid(snapshot)
+
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanMidSnapshot:
         """Get the data source for the MID sensor.
 
         The MID is optional, so a snapshot without one has no data source. Entities are
-        only created when `has_mid` is true, and a panel that stops publishing its MID
-        makes them unavailable rather than reaching this.
+        only created when `has_mid` is true, and a snapshot without the MID makes them
+        unavailable rather than reaching this (see `_data_source_present`). The raise
+        is the guard for a caller that skipped that check.
         """
         mid = snapshot.mid
         if mid is None:

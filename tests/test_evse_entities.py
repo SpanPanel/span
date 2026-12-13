@@ -37,6 +37,7 @@ from .factories import (
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
 )
+from .helpers import UNSET
 
 
 class TestEvseDetection:
@@ -182,7 +183,7 @@ class TestEvseDeviceInfo:
             "Main House",
             display_suffix="Garage",
             panel_device_id="panel-device-id",
-        )
+        ).device_info(None)
         assert info.identifiers == {("span_panel", "panel-serial_evse_evse-0")}
         assert info.name == "Main House SPAN Drive (Garage)"
         assert info.manufacturer == "SPAN"
@@ -196,12 +197,17 @@ class TestEvseDeviceInfo:
             vendor_name=None,
             model=None,
         )
-        info = evse_device_info(
+        card = evse_device_info(
             "panel-serial", evse, "Span Panel", display_suffix=None, panel_device_id="pd"
         )
-        assert info.name == "Span Panel EV Charger"
-        assert info.manufacturer == "SPAN"
-        assert info.model == "SPAN Drive"
+        # A new card is created with the fallbacks, its name included.
+        created = card.device_info(None)
+        assert created.name == "Span Panel EV Charger"
+        assert created.manufacturer == "SPAN"
+        assert created.model == "SPAN Drive"
+        # The name was built from a fallback for the unpublished model, so a card
+        # that exists keeps the name it stores (`SubDeviceInfo.name_from_fallback`).
+        assert card.name_from_fallback is True
 
     def test_evse_device_info_serial_suffix(self):
         evse = SpanEvseSnapshotFactory.create(
@@ -214,13 +220,13 @@ class TestEvseDeviceInfo:
             "Museum Garage",
             display_suffix="SN-EVSE-001",
             panel_device_id="pd",
-        )
+        ).device_info(None)
         assert info.name == "Museum Garage SPAN Drive (SN-EVSE-001)"
 
     def test_evse_device_info_no_serial(self):
         evse = SpanEvseSnapshotFactory.create(serial_number=None)
-        info = evse_device_info("panel-serial", evse, "Span Panel", panel_device_id="pd")
-        assert info.serial_number is None
+        card = evse_device_info("panel-serial", evse, "Span Panel", panel_device_id="pd")
+        assert card.device_info(None).serial_number is UNSET
 
 
 class TestEvseStatusOptions:
@@ -271,7 +277,7 @@ class TestEvseMultipleDevices:
         evse_b = SpanEvseSnapshotFactory.create(node_id="evse-1")
         info_a = evse_device_info("panel", evse_a, "Span Panel", panel_device_id="pd")
         info_b = evse_device_info("panel", evse_b, "Span Panel", panel_device_id="pd")
-        assert info_a.identifiers != info_b.identifiers
+        assert info_a.identifier != info_b.identifier
 
 
 class TestEvseSnapshotFactory:

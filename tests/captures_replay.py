@@ -332,6 +332,82 @@ def with_battery_like(
     return result
 
 
+FEEDS_RECORD: Final = ("feeds-device-id", "feeds-device-status", "feeds-device-type")
+"""The `connection` properties a circuit says what it feeds with."""
+
+
+def with_device_from(
+    tree: RetainedTree, donor_tree: RetainedTree, donor: str, *, device_id: str
+) -> RetainedTree:
+    """Return the tree with device `donor` of another capture published in it under `device_id`.
+
+    For a unit no capture publishes beside what a test needs, such as a battery
+    on a panel with a meter outside it. The donor's description and every
+    value it publishes are copied, reparented under this tree's enclosure and
+    listed last among its children, with no children of its own and no
+    connection naming it.
+    """
+    assert device_id not in tree, f"{device_id!r} is already a device of the tree"
+    root = panel_device_id(tree)
+    result = {other: dict(topics) for other, topics in tree.items()}
+    copied = dict(description(donor_tree, donor))
+    copied.update(name=device_id, parent=root, root=root, children=[])
+    result[device_id] = {**donor_tree[donor], "$description": json.dumps(copied)}
+    listed = dict(description(result, root))
+    children = listed.get("children")
+    assert isinstance(children, list), f"{root} lists no children"
+    listed["children"] = [*children, device_id]
+    result[root]["$description"] = json.dumps(listed)
+    return result
+
+
+def unfed_hosted_circuit(tree: RetainedTree) -> str:
+    """Return a circuit in breaker spaces that feeds nothing, the first by id: one a test can make feed a unit."""
+    replayed = snapshot(tree)
+    return min(
+        circuit_id
+        for circuit_id, circuit in replayed.circuits.items()
+        if not circuit.measures_outside_panel
+        and circuit.device_type == "circuit"
+        and "connection/feeds-device-id" not in tree.get(circuit_id, {})
+    )
+
+
+def with_circuit_feeding(tree: RetainedTree, circuit_id: str, device_id: str) -> RetainedTree:
+    """Return the tree with circuit `circuit_id` declaring and publishing that it feeds device `device_id`.
+
+    The `connection` record a hosted circuit already declares where it feeds a
+    unit, copied from a circuit of the tree that declares it, and published
+    with the device's type, as `r202639-c`'s battery circuit publishes it.
+    """
+    declaring = next(
+        other
+        for other, topics in tree.items()
+        if "connection/feeds-device-id" in topics and "$description" in topics
+    )
+    nodes = description(tree, declaring)["nodes"]
+    assert isinstance(nodes, dict)
+    connection = nodes["connection"]
+    assert isinstance(connection, dict)
+    result = {other: dict(topics) for other, topics in tree.items()}
+    circuit = dict(description(result, circuit_id))
+    circuit_nodes = circuit.setdefault("nodes", {})
+    assert isinstance(circuit_nodes, dict)
+    node = circuit_nodes.setdefault(
+        "connection", {key: connection[key] for key in ("name", "type")}
+    )
+    declared = node.setdefault("properties", {})
+    for prop in FEEDS_RECORD:
+        declared.setdefault(prop, connection["properties"][prop])
+    result[circuit_id]["$description"] = json.dumps(circuit)
+    device_type = description(tree, device_id)["type"]
+    assert isinstance(device_type, str)
+    result[circuit_id]["connection/feeds-device-id"] = device_id
+    result[circuit_id]["connection/feeds-device-status"] = "OK"
+    result[circuit_id]["connection/feeds-device-type"] = device_type
+    return result
+
+
 CONNECTION_POINT: Final = "connection-point"
 """Whether the enclosure hosts a circuit or only measures it, which r202645 circuits declare."""
 

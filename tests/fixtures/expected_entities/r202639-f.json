@@ -1151,6 +1151,20 @@
       "translation_key": "battery_power",
       "unit_of_measurement": "W"
     },
+    "span_masked-panel_battery_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "-93.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
+      "unit_of_measurement": "W"
+    },
     "span_masked-panel_busbar_current": {
       "device": "MASKED-PANEL",
       "device_class": "current",
@@ -3515,6 +3529,20 @@
       "state": "3247.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_masked-panel_pv_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "3247.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_masked-panel_pv_product": {

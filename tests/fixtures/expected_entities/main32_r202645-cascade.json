@@ -852,6 +852,20 @@
       "translation_key": "battery_power",
       "unit_of_measurement": "W"
     },
+    "span_nt-6854-b816w_battery_power_flow": {
+      "device": "nt-6854-b816w",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
+      "unit_of_measurement": "W"
+    },
     "span_nt-6854-b816w_bc2c77195807e922a30c60eba827a9be_breaker_rating": {
       "device": "nt-6854-b816w_circuit_bc2c77195807e922a30c60eba827a9be",
       "device_class": null,
@@ -1578,6 +1592,20 @@
       "state": "294.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_nt-6854-b816w_pv_power_flow": {
+      "device": "nt-6854-b816w",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "294.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_nt-6854-b816w_pv_product": {

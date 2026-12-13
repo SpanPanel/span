@@ -1,12 +1,26 @@
 """Which battery the battery card's entities read: the one first seen, by its key.
 
 Every install with a battery has its entities on the panel's `{serial}_bess`
-card -- state of charge, the battery's metadata and telemetry, `bess_connected`
--- under panel-scoped unique ids. Before the library reported each battery,
-they read `snapshot.battery`, which was the first battery in tree order. The
-battery is recorded once, at the first setup that sees one, by its `batteries`
-key and its device id, and those entities read it from then on (`source`).
-Every other battery gets a card of its own (`has_own_card`, `own_battery_cards`).
+card -- Battery Power, state of charge, the battery's metadata and telemetry,
+`bess_connected` -- under panel-scoped unique ids. Battery Power reads the
+circuit that feeds the bound battery where one does, and the panel's
+`power-flows/battery` otherwise (`battery_card_feed`). Before the library reported
+each battery, those that read a battery read `snapshot.battery`, which was the
+first battery in tree order. The battery is
+recorded once, at the first setup that sees one, by its `batteries` key and
+its device id, and those entities read it from then on (`source`). Every other
+battery gets a card of its own (`has_own_card`, `own_battery_cards`).
+
+**The card is its battery's.** It is built only while the battery it reads is
+published: the bound battery, or any battery while the record is unbound or
+undecided (`battery_card_reads_a_battery`). The same test refuses its deletion
+(`sub_device_removal`), so a card is refused while the next setup would build
+it. The two exceptions, a pending Solar record and a withheld inverter key, are
+the Solar card's and an inverter's, and end when the record arrives. A bound
+battery that is replaced leaves the card unbuilt, its entities unavailable, for
+its owner to delete. The record stays on the departed battery, so the new one
+gets a card of its own, and the departed one, should it return, gets its card
+back.
 
 Where the first setup sees several batteries at once, the registry decides. A
 battery card already registered is an install upgrading to this release: its
@@ -41,7 +55,8 @@ the card in place before the platforms build it (`own_card_moves`, carried out
 by `device_id_rekey.async_rekey_battery_cards`): its device, entity ids,
 history and settings stay. A device id that changes under an unchanged key
 only rewrites the record. A departed battery's entry is kept, so a battery
-that returns under a new key still finds its card.
+that returns under a new key still finds its card, until its owner deletes the
+card (`async_forget_own_card`).
 
 Where this differs from `pv_binding`: no refinement of an unbound record and
 nothing withheld, and the record is not re-keyed by the device-id migration. A
@@ -60,30 +75,35 @@ from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Final, Literal, TypedDict
 
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .const import BESS_CONNECTED_KEY, DOMAIN
-from .helpers import resolve_battery_display_suffixes
-from .id_builder import build_bess_unit_unique_id
+from .entity_resolver import entity_id_in_entry
+from .helpers import battery_has_own_meter, has_bess, resolve_battery_display_suffixes
+from .id_builder import build_bess_unique_id, build_bess_unit_unique_id, build_panel_unique_id
 from .sensor_definitions import (
+    BATTERY_POWER_SENSOR,
     BESS_METADATA_SENSORS,
+    BESS_METER_POWER_SENSOR,
     BESS_TELEMETRY_SENSORS,
     BESS_UNIT_BATTERY_SENSOR,
+    BESS_UNIT_POWER_SENSOR,
 )
-from .util import EMPTY_BATTERY, bess_device_identifier, bess_unit_device_info
+from .util import EMPTY_BATTERY, SubDeviceInfo, bess_device_identifier, bess_unit_device_info
 
 if TYPE_CHECKING:
-    from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.device_registry import DeviceInfo
     from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
+
+    from .runtime import SpanPanelConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 _STORE_VERSION: Final = 1
 
 _CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
+    ("sensor", BESS_UNIT_POWER_SENSOR.key),
     ("sensor", BESS_UNIT_BATTERY_SENSOR.key),
     *(("sensor", description.key) for description in BESS_METADATA_SENSORS),
     *(("sensor", description.key) for description in BESS_TELEMETRY_SENSORS),
@@ -197,7 +217,8 @@ class OwnBatteryCard:
     battery: SpanBatterySnapshot
     """The battery at this setup: what decides which of its entities are created."""
 
-    device_info: DeviceInfo
+    sub_device_info: SubDeviceInfo
+    """The card as this setup's snapshot describes it; each entity resolves it with `resolve_sub_device_info`."""
 
     def read(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Return what the card's entities read: this battery, followed by its device id where its key moved.
@@ -409,12 +430,14 @@ def resolve(
     return BessBinding("battery", record["battery_key"], record["device_id"]), record
 
 
-def store_for(hass: HomeAssistant, entry: ConfigEntry) -> Store[StoredBatteries]:
+def store_for(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> Store[StoredBatteries]:
     """Per entry. A `Store`, not config entry data: writing entry data during setup fires the update listener."""
     return Store(hass, _STORE_VERSION, f"{DOMAIN}.bess_binding.{entry.entry_id}")
 
 
-def legacy_card_registered(hass: HomeAssistant, entry: ConfigEntry, panel_identifier: str) -> bool:
+def legacy_card_registered(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, panel_identifier: str
+) -> bool:
     """Whether this entry already registers the panel's battery card, `{panel serial}_bess`.
 
     Scoped to the entry: another entry's card says nothing about this one.
@@ -430,7 +453,7 @@ def legacy_card_registered(hass: HomeAssistant, entry: ConfigEntry, panel_identi
 
 async def async_resolve_bess_binding(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: SpanPanelConfigEntry,
     snapshot: SpanPanelSnapshot,
     rekey_own_cards: RekeyOwnCards,
 ) -> BessBinding:
@@ -455,11 +478,7 @@ async def async_resolve_bess_binding(
     moves = own_card_moves(snapshot, binding, own_cards)
     if moves:
         await rekey_own_cards(moves)
-    after = StoredBatteries(
-        battery_key=kept["battery_key"],
-        device_id=kept["device_id"],
-        own_cards=own_cards_after(snapshot, binding, own_cards),
-    )
+    after = _stored(kept, own_cards_after(snapshot, binding, own_cards))
     if after != stored:
         await store.async_save(after)
     if kept != record:
@@ -467,6 +486,120 @@ async def async_resolve_bess_binding(
     return binding
 
 
-async def async_forget_bess_binding(hass: HomeAssistant, entry: ConfigEntry) -> None:
+def _stored(record: StoredBessBinding, own_cards: dict[str, str]) -> StoredBatteries:
+    """Return what the store holds: the binding as recorded, and the own cards."""
+    return StoredBatteries(
+        battery_key=record["battery_key"], device_id=record["device_id"], own_cards=own_cards
+    )
+
+
+def battery_card_feed(binding: BessBinding, snapshot: SpanPanelSnapshot) -> str | None:
+    """Return the circuit the battery card's Battery Power reads, or `None` for the panel's `power-flows/battery`.
+
+    Bound, the circuit that feeds the bound battery, found as the card finds
+    it (`battery_for`), where the panel says one does. Unbound, undecided, or
+    bound to a battery no circuit feeds, the card reads the site's battery
+    flow. Decided once per setup, from the setup's snapshot.
+    """
+    if binding.mode != "battery" or binding.bound_key is None:
+        return None
+    return battery_for(snapshot, binding.bound_key, binding.bound_device_id).feed_circuit_id
+
+
+def own_card_feed(battery: SpanBatterySnapshot, *, power_row_held: bool) -> str | None:
+    """Return the circuit a further battery's own Battery Power reads, or `None` where its card has none.
+
+    Only a battery a circuit feeds. Where the battery has no meter of its own,
+    always: its card has no other power row. Where its meter values its power,
+    that reading is on its card already as Meter Power (`bess_meter_power`),
+    reading alike, so a new row is not built beside it; but a Battery Power
+    the registry already holds (`power_row_held`, `own_card_power_held`) stays
+    built while the circuit feeds the battery. That is a battery whose meter
+    was valued after the setup that built the row: the row a user has is
+    neither taken away nor left registered and unavailable.
+    """
+    if battery.feed_circuit_id is None:
+        return None
+    if battery_has_own_meter(battery) and not power_row_held:
+        return None
+    return battery.feed_circuit_id
+
+
+def own_card_power_held(registry: er.EntityRegistry, entry_id: str, serial: str, key: str) -> bool:
+    """Whether this entry's registry holds Battery Power on battery `key`'s own card (`own_card_feed`)."""
+    unique_id = build_bess_unit_unique_id(serial, key, BESS_UNIT_POWER_SENSOR.key)
+    return entity_id_in_entry(registry, entry_id, "sensor", unique_id) is not None
+
+
+def battery_card_power_unique_ids(
+    serial: str, binding: BessBinding, snapshot: SpanPanelSnapshot
+) -> tuple[str, ...]:
+    """Return the unique ids of the battery card's rows that read its battery's own power, in the order the card prefers them.
+
+    Meter Power where the battery the card reads values its own meter, which
+    is what builds that row (`battery_has_own_meter`); then Battery Power
+    where it reads the circuit that feeds that battery (`battery_card_feed`).
+    Empty where neither: Battery Power then reads `power-flows/battery`, the
+    site's total, and the card has no reading of the battery alone. Both where
+    a metered battery is also fed, so the topology can take the second while
+    the first is disabled. Asked of the snapshot the card was built from, as
+    the rows themselves are chosen.
+    """
+    candidates: list[str] = []
+    if battery_has_own_meter(binding.source(snapshot)):
+        candidates.append(build_bess_unique_id(serial, BESS_METER_POWER_SENSOR.key))
+    if battery_card_feed(binding, snapshot) is not None:
+        candidates.append(build_panel_unique_id(serial, BATTERY_POWER_SENSOR.key))
+    return tuple(candidates)
+
+
+def battery_card_reads_a_battery(binding: BessBinding, snapshot: SpanPanelSnapshot) -> bool:
+    """Whether the battery card's unit is published: what builds the card, and what refuses its deletion.
+
+    Bound, the unit is the bound battery, found as the card finds it
+    (`battery_for`). Unbound, or with nothing decided, it is the batteries
+    together, so any battery the panel declares (`has_bess`). A card whose
+    bound unit is gone is not built, as no battery's own card is, and can be
+    deleted for good; the site's battery flow stays on the panel's device as
+    Battery Power Flow.
+    """
+    if binding.mode == "battery" and binding.bound_key is not None:
+        return (
+            battery_for(snapshot, binding.bound_key, binding.bound_device_id) is not EMPTY_BATTERY
+        )
+    return has_bess(snapshot)
+
+
+def own_card_battery(
+    snapshot: SpanPanelSnapshot, key: str, own_cards: Mapping[str, str]
+) -> SpanBatterySnapshot:
+    """Return the battery the own card built under `key` reads, by the device id recorded for it; the empty snapshot if it is gone."""
+    device_id = next((device for device, card in own_cards.items() if card == key), None)
+    return battery_for(snapshot, key, device_id)
+
+
+async def async_load_own_cards(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> dict[str, str]:
+    """Return the recorded own cards, as the last setup wrote them."""
+    return read_own_cards(await store_for(hass, entry).async_load())
+
+
+async def async_forget_own_card(hass: HomeAssistant, entry: SpanPanelConfigEntry, key: str) -> None:
+    """Drop battery `key`'s own card from the record, as its owner deleted it: no later setup re-keys it.
+
+    Nothing is written where there is no binding to keep beside it: the next
+    setup decides the binding again, and records the cards it builds.
+    """
+    store = store_for(hass, entry)
+    stored = await store.async_load()
+    record = read_record(stored)
+    if record is None:
+        return
+    own_cards = read_own_cards(stored)
+    kept = {device_id: card for device_id, card in own_cards.items() if card != key}
+    if kept != own_cards:
+        await store.async_save(_stored(record, kept))
+
+
+async def async_forget_bess_binding(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> None:
     """Drop the record with the entry, as `pv_binding.async_forget_pv_binding` drops its own."""
     await store_for(hass, entry).async_remove()

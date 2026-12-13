@@ -70,6 +70,7 @@ from .adapter_fixtures import (
     SCHEMA_ONE_PANEL,
     SECOND_PV,
     SECOND_SOLAR_CIRCUIT,
+    SOLAR_CIRCUIT,
     pv_inverters_tree,
     schema_one_tree,
 )
@@ -78,6 +79,8 @@ from .captures_replay import (
     RetainedTree,
     description,
     replay,
+    unfed_hosted_circuit,
+    with_circuit_feeding,
     with_second_battery,
 )
 from .helpers import add_main_meter_consumed_energy, watch_add_and_remove
@@ -143,7 +146,8 @@ def _every_kind_tree() -> RetainedTree:
     - two vendor readings on the panel's own device, which become extension
       entities on the panel's card;
     - a second battery (`with_second_battery`), which a first setup gives a
-      card of its own, as it gives the first.
+      card of its own, as it gives the first, fed by a circuit and publishing
+      no power from a meter of its own, so its card has Battery Power too.
 
     The devices added are listed among the panel's children, without which the
     tree never completes and the replay never becomes ready.
@@ -232,7 +236,10 @@ def _every_kind_tree() -> RetainedTree:
         "control/mode": "AUTO",
         "control/setpoint": "50",
     }
-    return with_second_battery(tree, device_id=SECOND_BATTERY, serial=SECOND_BATTERY_SERIAL)
+    tree = with_second_battery(tree, device_id=SECOND_BATTERY, serial=SECOND_BATTERY_SERIAL)
+    tree = with_circuit_feeding(tree, unfed_hosted_circuit(tree), SECOND_BATTERY)
+    tree[SECOND_BATTERY].pop("meter/active-power", None)
+    return tree
 
 
 def _add_entry(hass: HomeAssistant, tree: RetainedTree) -> tuple[MockConfigEntry, ReplayClient]:
@@ -427,7 +434,7 @@ def test_every_entity_class_is_an_entity_of_one_platform_the_entry_forwards() ->
 @pytest.mark.usefixtures("entity_registry_enabled_by_default")
 @pytest.mark.parametrize("platform", PLATFORMS, ids=[platform.value for platform in PLATFORMS])
 async def test_an_id_edit_changes_every_kind_of_entity_on_the_platform_in_place(
-    hass: HomeAssistant, platform: Platform
+    hass: HomeAssistant, hass_storage: dict[str, object], platform: Platform
 ) -> None:
     """No entity is removed or added again when its id is edited: Core moves the one that is live.
 
@@ -439,8 +446,17 @@ async def test_an_id_edit_changes_every_kind_of_entity_on_the_platform_in_place(
 
     Every class the integration builds an entity of on the platform has to be
     among them (`_built_classes`): adopted and extension entities, which are
-    disabled until a user enables them, are enabled here.
+    disabled until a user enables them, are enabled here. The Solar card is
+    bound to the first inverter's circuit, as the first setup to see it alone
+    binds it, so its PV Power reads that circuit.
     """
+    key = f"{DOMAIN}.pv_binding.entry-in-place"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {"circuit_id": SOLAR_CIRCUIT},
+    }
     await _install(hass, _every_kind_tree())
     entity_platform = _span_platform(hass, platform)
 

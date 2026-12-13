@@ -1766,6 +1766,20 @@
       "translation_key": "battery_power",
       "unit_of_measurement": "W"
     },
+    "span_nt-9622-d9wa6_battery_power_flow": {
+      "device": "nt-9622-d9wa6",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
+      "unit_of_measurement": "W"
+    },
     "span_nt-9622-d9wa6_bess_communication_state": {
       "device": "nt-9622-d9wa6_bess",
       "device_class": "enum",
@@ -2912,6 +2926,20 @@
       "state": "1560.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_nt-9622-d9wa6_pv_power_flow": {
+      "device": "nt-9622-d9wa6",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "1560.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_nt-9622-d9wa6_pv_product": {

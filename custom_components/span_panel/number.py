@@ -51,14 +51,20 @@ from span_panel_api import (
 )
 
 from .adoption import create_adopted_numbers
-from .const import CONF_DEVICE_NAME, USE_CIRCUIT_NUMBERS
+from .const import CONF_DEVICE_NAME, EVSE_CHARGE_CURRENT_LIMIT_KEY, USE_CIRCUIT_NUMBERS
 from .control_gate import ControlMode
 from .coordinator import SpanPanelCoordinator
 from .entity import SpanPanelEntity
 from .field_paths import FieldPathDeclarationMixin
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
 from .runtime import SpanPanelConfigEntry
-from .util import EMPTY_EVSE, evse_device_info, evse_display_name
+from .util import (
+    EMPTY_EVSE,
+    charger_for,
+    evse_device_info,
+    evse_display_name,
+    resolve_sub_device_info,
+)
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -87,7 +93,7 @@ class SpanEvseNumberEntityDescription(NumberEntityDescription, SpanEvseNumberReq
 
 
 EVSE_CHARGE_CURRENT_LIMIT: Final = SpanEvseNumberEntityDescription(
-    key="evse_charge_current_limit",
+    key=EVSE_CHARGE_CURRENT_LIMIT_KEY,
     # A plain declaration: the adapter maps the limit from the charger's own
     # `$description`, so the producible gate covers it, and the control gets its
     # Repair mention and its unavailability when the charger stops resolving
@@ -176,20 +182,27 @@ class SpanEvseNumber(SpanPanelEntity, NumberEntity):
             or "Span Panel"
         )
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
+        # Finds the charger again under its other key, should its serial arrive
+        # or vanish in this session (`charger_for`).
+        self._evse_device_id = evse.device_id
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
 
-        # The charger's own name, for the log line of each command. `_evse_id` is
-        # the node id the wire uses; it names nothing the user can see on their
-        # dashboard.
+        # The charger's own name, for the log line of each command. The wire
+        # addresses the charger by its key, which names nothing the user can see
+        # on their dashboard.
         self._charger_name = evse_display_name(evse, panel_name, display_suffix)
 
-        self._attr_device_info = evse_device_info(
-            snapshot.serial_number,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            evse_device_info(
+                snapshot.serial_number,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
         self._attr_unique_id = build_evse_unique_id_for_entry(
             data_coordinator,
@@ -203,7 +216,7 @@ class SpanEvseNumber(SpanPanelEntity, NumberEntity):
         self._apply(evse)
 
     def _evse(self) -> SpanEvseSnapshot:
-        return self.coordinator.data.evse.get(self._evse_id, EMPTY_EVSE)
+        return charger_for(self.coordinator.data, self._evse_id, self._evse_device_id)
 
     def _apply(self, evse: SpanEvseSnapshot) -> None:
         """Take the reading and the bound the panel currently publishes.
@@ -303,7 +316,9 @@ class SpanEvseNumber(SpanPanelEntity, NumberEntity):
         """
         client = self.coordinator.client
         await self._async_control(
-            self._description.set_fn(client, self._evse_id, int(value)),
+            # The charger's key now: unavailable while it is not found, so this
+            # is the one the client addresses (`charger_for`).
+            self._description.set_fn(client, self._evse().node_id, int(value)),
             command=f"a charge-current limit for {self._charger_name}",
             failed_key="evse_charge_limit_failed",
             not_delivered_key="evse_charge_limit_not_delivered",

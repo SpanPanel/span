@@ -65,6 +65,9 @@
       "battery_power": {
         "default": "mdi:battery-charging"
       },
+      "battery_power_flow": {
+        "default": "mdi:battery-charging"
+      },
       "bess_firmware_version": {
         "default": "mdi:chip"
       },
@@ -189,6 +192,9 @@
         "default": "mdi:solar-power"
       },
       "pv_power": {
+        "default": "mdi:solar-power"
+      },
+      "pv_power_flow": {
         "default": "mdi:solar-power"
       },
       "pv_product": {

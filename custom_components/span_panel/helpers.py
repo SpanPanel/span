@@ -814,6 +814,18 @@ def battery_has_telemetry(battery: SpanBatterySnapshot) -> bool:
     return battery.power_w is not None or battery.communication_state is not None
 
 
+def battery_has_own_meter(battery: SpanBatterySnapshot) -> bool:
+    """Whether this battery's own `meter` node values its power: what builds its Meter Power.
+
+    Meter Power (`bess_meter_power`) is built where `battery_has_telemetry`
+    holds and the battery values `power_w`, which this alone implies. A value
+    decides, 0.0 included, so a meter declared and not yet valued is no meter
+    at this setup. One valued later is taken up at the setup that builds its
+    Meter Power, by the same rule (`per_device_capability_tokens`).
+    """
+    return battery.power_w is not None
+
+
 def has_pcs(snapshot: SpanPanelSnapshot) -> bool:
     """Detect whether the panel runs a Power Control System.
 

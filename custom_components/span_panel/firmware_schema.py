@@ -3,7 +3,7 @@
 Flat is a Homie schema without a `data_model_version`, and nothing else is. The
 property arrived with the parent/child model, so its absence is the flat signal.
 It is the rule the library itself dispatches on in `dispatch.select_adapter_key`,
-which hands absence to the flat adapter, `schema_0`, and a present value to the
+which hands absence to the flat key, `schema_0`, and a present value to the
 major it names. `is_flat_schema` is the one place the integration states it, so
 setup and the config flow cannot come to disagree about a panel.
 
@@ -11,12 +11,11 @@ setup and the config flow cannot come to disagree about a panel.
 Unread is never flat. A request that failed says nothing about the firmware, so
 it must never be the reason a panel is refused.
 
-When the read was unread, connecting is the backstop. The library refusing an
-adapter for `schema_0`, as missing or as incompatible, means the panel needs the
-flat parser, and so does a connect that reached a leftover `schema_0` package
-anyway, which a caller tells by `FLAT_ADAPTER_KEY`. `is_flat_adapter_error`
-names the refusals, and no adapter error for any other key is reinterpreted as
-flat.
+When the read was unread, connecting is the backstop. The library refuses a
+panel that publishes no version with `SpanPanelFlatSchemaUnsupportedError`
+before it imports any adapter, so a leftover flat parser is never loaded, and
+that one error is the flat answer. No adapter error for any other schema is
+reinterpreted as flat.
 """
 
 from __future__ import annotations
@@ -28,17 +27,10 @@ from typing import Final, Literal
 
 import httpx
 from span_panel_api import V2HomieSchema, get_homie_schema
-from span_panel_api.exceptions import (
-    SpanPanelAdapterIncompatibleError,
-    SpanPanelAdapterMissingError,
-)
 
 from .hardware_guard import FAIL_OPEN_READ_ERRORS, HARDWARE_READ_TIMEOUT_S
 
 _LOGGER = logging.getLogger(__name__)
-
-FLAT_ADAPTER_KEY: Final = "schema_0"
-"""The adapter key `dispatch.select_adapter_key` answers for a panel that publishes no version."""
 
 SCHEMA_READ_TIMEOUT_S: Final = HARDWARE_READ_TIMEOUT_S
 """How long a caller waits for the panel's schema before going on without it.
@@ -59,21 +51,6 @@ def is_flat_schema(schema: V2HomieSchema) -> bool:
     the panel to a parser it may not speak.
     """
     return schema.data_model_version is None
-
-
-def is_flat_adapter_error(err: Exception) -> bool:
-    """Whether a connect error says the panel needs the flat adapter.
-
-    Missing means no installed package registers `schema_0`. Incompatible means
-    a leftover one does but cannot be used: it is never upgraded, so it stops
-    matching the first time the library's adapter contract moves. Both are a
-    flat panel, and both must end in the same retrying refusal rather than a
-    terminal setup error. Either error for any other key is not about flat.
-    """
-    return (
-        isinstance(err, SpanPanelAdapterMissingError | SpanPanelAdapterIncompatibleError)
-        and err.needed == FLAT_ADAPTER_KEY
-    )
 
 
 async def async_read_schema(

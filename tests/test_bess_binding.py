@@ -61,7 +61,10 @@ SECOND_SERIAL: Final = "aa000000000002yy"
 
 STATE_OF_CHARGE: Final = "storage_battery_percentage"
 BATTERY_POWER: Final = "batteryPowerW"
-"""The panel's own battery power flow, a site figure that sits on the card and reads no battery."""
+"""Battery Power's description key: the battery card's power, which the panel measures rather than the battery publishes."""
+
+BATTERY_POWER_FLOW: Final = "battery_power_flow"
+"""Battery Power Flow's description key: the site's battery flow, on the panel's device."""
 
 
 @pytest.fixture(autouse=True)
@@ -372,13 +375,16 @@ async def test_bess_connected_follows_the_bound_battery(
 async def test_a_departed_bound_battery_reads_nothing(
     hass: HomeAssistant, panels: Callable[..., Panel]
 ) -> None:
-    """Every reading of the battery on its card goes unknown or unavailable, never 0, and no device is removed.
+    """Every reading of the battery on its card goes unknown, then unavailable, never 0, and no device is removed.
 
     The update carrying the departure writes every reading as unknown, and then
     the entry reloads, the battery leaving having changed the devices the panel
-    declares. The setup after it keeps the card bound to the battery, which it
-    reads as unknown, and does not build its Meter Power sensor again, created
-    only where the bound battery publishes telemetry: that one is unavailable.
+    declares. The setup after it keeps the record bound to the battery, and
+    builds no card for it, as a departed battery's own card is not built: every
+    entity on the card is unavailable, Battery Power included. Battery Power
+    is the panel's measurement of the battery rather than a reading the battery
+    publishes, so it is not watched in the session; Battery Power Flow, the
+    site's flow on the panel's device, reads on.
     """
     one = one_battery()
     two = two_batteries(one)
@@ -387,13 +393,19 @@ async def test_a_departed_bound_battery_reads_nothing(
     await panel.push(two)
     before = legacy_card(hass, panel)
     device_ids = devices(hass, panel)
-    site = build_panel_unique_id(panel.serial, BATTERY_POWER)
+    card_power = build_panel_unique_id(panel.serial, BATTERY_POWER)
+    assert card_power in before
+    site = er.async_get(hass).async_get_entity_id(
+        "sensor", DOMAIN, build_panel_unique_id(panel.serial, BATTERY_POWER_FLOW)
+    )
+    assert site is not None
+    site_before = state_of(hass, site)
     watched = [
         entity.entity_id
         for entity in er.async_entries_for_device(
             er.async_get(hass), legacy_card_device_id(hass, panel)
         )
-        if entity.unique_id in before and entity.unique_id != site
+        if entity.unique_id in before and entity.unique_id != card_power
     ]
     assert len(watched) == len(before) - 1
 
@@ -403,13 +415,8 @@ async def test_a_departed_bound_battery_reads_nothing(
 
     after = legacy_card(hass, panel)
     assert after.keys() == before.keys()
-    assert after[site] == before[site], "the panel's own battery flow reads no battery"
-    meter_power = build_bess_unique_id(panel.serial, "meter_power")
-    assert {unique_id: state for unique_id, (state, _) in after.items() if unique_id != site} == {
-        unique_id: "unavailable" if unique_id == meter_power else "unknown"
-        for unique_id in after
-        if unique_id != site
-    }
+    assert {state for state, _ in after.values()} == {"unavailable"}
+    assert state_of(hass, site) == site_before, "the site's battery flow reads no battery"
     assert devices(hass, panel) == device_ids
 
 

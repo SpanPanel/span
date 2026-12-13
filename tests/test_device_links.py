@@ -36,6 +36,7 @@ from custom_components.span_panel.util import (
     evse_device_info,
     mid_device_info,
     pv_device_info,
+    resolve_sub_device_info,
 )
 
 from .factories import (
@@ -109,7 +110,7 @@ def test_every_builders_identifier_classifies_as_its_own_kind(label: str, build:
     without teaching `classify_sub_device_identifier` fails here rather than in
     someone's dashboard.
     """
-    info = build()
+    info = build().device_info(None)
     kinds = {
         classify_sub_device_identifier(identifier, "sp3-link-001")
         for _domain, identifier in info.identifiers
@@ -149,7 +150,7 @@ def test_sub_devices_link_by_registry_id(label: str, build: Any) -> None:
     passes both, which Home Assistant accepts today and stops accepting in
     2027.8 -- a regression that would sit unnoticed until the deadline.
     """
-    info = build()
+    info = build().device_info(None)
 
     assert info.via_device_id == _PANEL_ID, label
     assert "via_device" not in info.as_dict(), f"{label} still links by identifiers"
@@ -263,11 +264,15 @@ async def test_a_sub_device_really_lands_under_the_panel(hass: HomeAssistant) ->
     panel_device_id = await ensure_device_registered(hass, entry, snapshot, "SPAN Panel")
     bess = registry.async_get_or_create_from_info(
         config_entry_id=entry.entry_id,
-        device_info=bess_device_info(
-            "sp3-link-e2e",
-            SpanBatterySnapshotFactory.create(),
-            "SPAN Panel",
-            panel_device_id=panel_device_id,
+        device_info=resolve_sub_device_info(
+            hass,
+            entry.entry_id,
+            bess_device_info(
+                "sp3-link-e2e",
+                SpanBatterySnapshotFactory.create(),
+                "SPAN Panel",
+                panel_device_id=panel_device_id,
+            ),
         ),
     )
 

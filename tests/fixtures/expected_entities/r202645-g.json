@@ -105,6 +105,20 @@
       "translation_key": "battery_power",
       "unit_of_measurement": "W"
     },
+    "span_xg-4932-86brs_battery_power_flow": {
+      "device": "xg-4932-86brs",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
+      "unit_of_measurement": "W"
+    },
     "span_xg-4932-86brs_bess_communication_state": {
       "device": "xg-4932-86brs_bess",
       "device_class": "enum",
@@ -775,6 +789,20 @@
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-4932-86brs_pv_power_flow": {
+      "device": "xg-4932-86brs",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-4932-86brs_pv_product": {

@@ -54,6 +54,7 @@ from .adoption import (
     homie_boolean,
     humanised,
 )
+from .bess_binding import battery_card_reads_a_battery
 from .const import DOMAIN
 from .coordinator import SpanPanelCoordinator
 from .curation import (
@@ -66,6 +67,7 @@ from .curation import (
 )
 from .entity import SpanPanelEntity
 from .notices import async_raise_on_change, async_rekey_fingerprint, read_translations
+from .pv_binding import solar_card_reads_a_source
 from .util import (
     ADOPTED_IDENTIFIER_TOKEN,
     BOOLEAN_DATATYPE,
@@ -211,14 +213,16 @@ def solar_subject(
     `pv_inverters` key first. Without that, a lone inverter the Solar card does
     not read -- one beside a departed bound inverter, or one holding a card of
     its own -- would take the Solar card's ids. The row itself keeps the wire
-    subject, which is what `ExtensionEntity._row` matches each cycle.
+    subject, which is what `ExtensionEntity._row` matches each cycle. A
+    keyless row that names no lone inverter joins the Solar card only while
+    the card is built (`solar_card_reads_a_source`), and waits otherwise.
     """
     if subject.kind != "pv":
         return subject
     key = subject.instance_key
     if key is None:
         if len(snapshot.pv_inverters) != 1:
-            return subject
+            return subject if solar_card_reads_a_source(binding, snapshot) else None
         key = next(iter(snapshot.pv_inverters))
     if key in (binding.bound_key, binding.legacy_key):
         return ExtensionSubject(kind="pv")
@@ -244,14 +248,16 @@ def battery_subject(
     battery's once there are several, so a keyless row is resolved to the lone
     `batteries` key first, for the reason `solar_subject` gives. The `None`
     branch is for a keyed row while nothing is decided, which needs a battery
-    the binding has not seen; the row then waits for a later setup.
+    the binding has not seen; the row then waits for a later setup. A keyless
+    row that names no lone battery joins the battery card only while the card
+    is built (`battery_card_reads_a_battery`), and waits otherwise.
     """
     if subject.kind != "battery":
         return subject
     key = subject.instance_key
     if key is None:
         if len(snapshot.batteries) != 1:
-            return subject
+            return subject if battery_card_reads_a_battery(binding, snapshot) else None
         key = next(iter(snapshot.batteries))
     if key == binding.bound_key:
         return ExtensionSubject(kind="battery")
@@ -344,6 +350,9 @@ CIRCUIT_KEYED_KINDS: Final = ("circuit", "pv", "battery")
 
 BATTERY_KINDS: Final = ("battery",)
 """The subject kind of a battery's own card, whose key moves with the battery's (`bess_binding.own_card_moves`)."""
+
+EVSE_KINDS: Final = ("evse",)
+"""The subject kind of a charger's card, whose key moves with the charger's (`charger_cards.charger_card_moves`)."""
 
 
 def rekeyed_scopes(

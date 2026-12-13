@@ -149,10 +149,11 @@ def card_and_rows(panel: Panel, inverter_key: str) -> tuple[dr.DeviceEntry, list
 CARD_ENTITY_IDS: Final = (
     "binary_sensor.span_panel_solar_inverter_{}_pv_panel_link",
     "sensor.span_panel_solar_inverter_{}_pv_nameplate_capacity",
+    "sensor.span_panel_solar_inverter_{}_pv_power",
     "sensor.span_panel_solar_inverter_{}_pv_product",
     "sensor.span_panel_solar_inverter_{}_pv_vendor",
 )
-"""The card's four entity ids, by the card name's slug."""
+"""The card's five entity ids, by the card name's slug: PV Power too, as a circuit feeds the inverter."""
 
 
 @pytest.mark.parametrize("numbers", [False, True], ids=["circuit-names", "circuit-numbers"])

@@ -47,6 +47,7 @@ from .factories import (
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
 )
+from .helpers import UNSET
 
 PANEL_DIAGNOSTIC_SENSORS = (
     L1_VOLTAGE_SENSOR,
@@ -241,7 +242,7 @@ class TestBessDeviceInfo:
         )
         info = bess_device_info(
             "sp3-242424-001", battery, "My Panel", panel_device_id="panel-device-id"
-        )
+        ).device_info(None)
         assert info.identifiers == {(DOMAIN, "sp3-242424-001_bess")}
         assert info.name == "My Panel Battery"
         assert info.manufacturer == "Tesla"
@@ -251,12 +252,13 @@ class TestBessDeviceInfo:
         assert info.via_device_id == "panel-device-id"
 
     def test_bess_device_info_defaults_when_none(self):
+        """A new card falls back for manufacturer and model, and leaves every other unpublished row unset."""
         battery = SpanBatterySnapshotFactory.create()
-        info = bess_device_info("serial", battery, "Panel", panel_device_id="pd")
+        info = bess_device_info("serial", battery, "Panel", panel_device_id="pd").device_info(None)
         assert info.manufacturer == "Unknown"
         assert info.model == "Battery Storage"
-        assert info.serial_number is None
-        assert info.sw_version is None
+        assert info.serial_number is UNSET
+        assert info.sw_version is UNSET
 
 
 class TestBessMetadataSensorDefinitions:

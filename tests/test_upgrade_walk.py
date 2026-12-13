@@ -11,7 +11,9 @@ Every row the release registered must come through with its unique id, its
 entity id, its device and its name unchanged; the upgrade may only add. And it
 must end exactly where a new installation of this code does: the same devices
 and the same unique ids as `tests/fixtures/expected_entities/<stem>.json`, so
-nothing is left behind beside a row that moved.
+nothing is left behind beside a row that moved. Each row the upgrade adds must
+take the entity id a new installation gives it, so none collides with a row the
+release registered.
 
 `r202645-g` is a panel with a battery, a charger and solar; `main32_r202639`
 one with a battery and a solar inverter of its own, each declaring a count of
@@ -217,6 +219,15 @@ async def test_an_installation_of_the_current_release_keeps_every_row(
     }
     assert registered == new_entities.keys()
     assert before_entities.keys() <= registered
+    added = new_entities.keys() - before_entities.keys()
+    assert {
+        unique_id: registry.async_get_entity_id(
+            _text(new_entities[unique_id], "platform"), DOMAIN, unique_id
+        )
+        for unique_id in added
+    } == {unique_id: new_entities[unique_id]["entity_id"] for unique_id in added}, (
+        "a row the upgrade added composed another entity id than a new installation's"
+    )
     identifiers = _registered_identifiers(hass, panel.entry.entry_id)
     assert identifiers == new_devices.keys()
     assert before_devices.keys() <= identifiers
@@ -224,6 +235,70 @@ async def test_an_installation_of_the_current_release_keeps_every_row(
         identifier: _registry_id(hass, panel.entry.entry_id, identifier)
         for identifier in before_devices
     }, "a device the release registered was replaced, not kept"
+
+
+B2_TEST_BUILD: Final = {
+    "battery_power": ("bess", "battery_power_from_battery_card", "Battery Battery Power"),
+    "pv_power": ("pv", "pv_power_from_solar_card", "Solar PV Power"),
+}
+"""What a 2.4.0b2 test build left for each power row, by unique id suffix.
+
+That build, never released, moved Battery Power and PV Power to the panel's
+device and gave each a card-named translation key and name. Literals, as the
+build's registries were: the card's identifier suffix, the key, the name.
+"""
+
+
+@pytest.mark.parametrize("stem", STEMS)
+async def test_one_setup_puts_the_power_rows_a_b2_test_build_moved_back_on_their_cards(
+    hass: HomeAssistant, panels: Callable[..., Panel], stem: str
+) -> None:
+    """From a registry the b2 test build left, one setup returns each row to its card, standard key and name, same entity id.
+
+    Core writes an entity's `device_id`, `translation_key` and
+    `original_name` from the entity at every add, so the setup needs no write
+    of its own; this pins that it ends where a new installation does.
+    """
+    before_devices, before_entities = _record(RELEASE_REGISTRIES / f"{stem}.json")
+    _, new_entities = _record(EXPECTED_ENTITIES / f"{stem}.json")
+    tree = capture(stem).tree()
+    panel = panels(tree, monitored=False, entry_id=f"entry-b2-{stem}")
+    moved = {
+        f"span_{panel.serial}_{suffix}": (card, key, name)
+        for suffix, (card, key, name) in B2_TEST_BUILD.items()
+    }
+    assert moved.keys() <= before_entities.keys(), "the premise: the release had both rows"
+    b2 = dict(before_entities)
+    for unique_id, (card, key, name) in moved.items():
+        assert before_entities[unique_id]["device"] == f"{panel.serial}_{card}", "the premise"
+        b2[unique_id] = {
+            **before_entities[unique_id],
+            "device": panel.serial,
+            "translation_key": key,
+            "original_name": name,
+        }
+    device_ids = _seed_devices(hass, panel.entry.entry_id, before_devices)
+    _seed_entities(hass, panel, b2, device_ids)
+    registry = er.async_get(hass)
+    for unique_id in moved:
+        seeded = registry.async_get(_text(b2[unique_id], "entity_id"))
+        assert seeded is not None and seeded.device_id == device_ids[panel.serial], "the premise"
+
+    await panel.set_up(tree)
+
+    for unique_id in moved:
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, unique_id)
+        entity = None if entity_id is None else registry.async_get(entity_id)
+        assert entity is not None
+        assert {
+            "entity_id": entity.entity_id,
+            "device": _device_identifier(hass, entity.device_id),
+            "translation_key": entity.translation_key,
+            "original_name": entity.original_name,
+        } == {
+            field: new_entities[unique_id][field]
+            for field in ("entity_id", "device", "translation_key", "original_name")
+        } | {"entity_id": before_entities[unique_id]["entity_id"]}
 
 
 def _registry_id(hass: HomeAssistant, entry_id: str, identifier: str) -> str | None:

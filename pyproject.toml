@@ -8,12 +8,12 @@ readme = "README.md"
 requires-python = ">=3.14.3,<3.15"
 dependencies = [
     "homeassistant==2026.11.2",
-    "span-panel-api==3.10.0",
+    "span-panel-api==3.11.0",
     # A separate distribution, not a dependency of the bootstrap: adapters are found
     # through the `span_panel_api.schema_adapters` entry-point group, so the adapter
     # has to be installed for discovery to see it. manifest.json carries the same two
     # pins, and that is the list Home Assistant actually reads.
-    "span-panel-api-schema-1==1.6.0",
+    "span-panel-api-schema-1==1.7.0",
 ]
 
 [dependency-groups]
@@ -227,6 +227,11 @@ skips = ["B101", "B108"]  # Skip assert_used and hardcoded_tmp_directory for tes
 "homeassistant.const.ATTR_FRIENDLY_NAME".msg = "The friendly_name state attribute is being retired. Read the name from the entity registry, for example with er.async_get_full_entity_name."
 "homeassistant.const.EntityStateAttribute.FRIENDLY_NAME".msg = "The friendly_name state attribute is being retired. Read the name from the entity registry, for example with er.async_get_full_entity_name."
 "homeassistant.const.CONF_FRIENDLY_NAME".msg = "This constant holds the key of the friendly_name state attribute, which is being retired. Read the name from the entity registry, for example with er.async_get_full_entity_name."
+# Home Assistant 2026.12 deprecates Core's unset sentinel under these names for
+# `homeassistant.helpers.typing.Undefined`, which 2026.11 does not have. Leave a
+# field out rather than passing the sentinel (`card_identity.IdentityRows`).
+"homeassistant.helpers.typing.UNDEFINED".msg = "Deprecated in Home Assistant 2026.12, and its replacement is not in 2026.11. Leave out a field or argument that should not change."
+"homeassistant.helpers.typing.UndefinedType".msg = "Deprecated in Home Assistant 2026.12, and its replacement is not in 2026.11. Leave out a field or argument that should not change."
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false

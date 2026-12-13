@@ -27,13 +27,12 @@ from span_panel_api import (
     ca_fingerprint,
 )
 from span_panel_api.exceptions import (
-    SpanPanelAdapterIncompatibleError,
-    SpanPanelAdapterMissingError,
     SpanPanelAPIError,
     SpanPanelAuthError,
     SpanPanelCAChangedError,
     SpanPanelConnectionError,
     SpanPanelError,
+    SpanPanelFlatSchemaUnsupportedError,
     SpanPanelServerError,
     SpanPanelTimeoutError,
     SpanPanelTLSVerificationError,
@@ -57,6 +56,7 @@ from .ca_repairs import (
     async_raise_ca_unusable,
     async_raise_rest_tls_untrusted,
 )
+from .charger_cards import async_forget_charger_cards, async_resolve_charger_cards
 from .circuit_device_conversion import async_convert_circuit_entities
 from .circuit_object_ids import async_keep_circuit_id_bases_current
 from .config_flow_validation import (
@@ -98,6 +98,7 @@ from .current_monitor import (
 from .device_id_rekey import (
     async_migrate_device_ids,
     battery_card_rekeyer,
+    charger_card_rekeyer,
     entry_holds_old_ids,
 )
 from .entry_issues import async_clear_unlinked_issues, entry_removed
@@ -110,12 +111,7 @@ from .entry_reloads import (
     async_update_entry_title_applied,
 )
 from .extension import async_notice_declined_extensions
-from .firmware_schema import (
-    FLAT_ADAPTER_KEY,
-    SchemaRead,
-    async_read_schema,
-    is_flat_adapter_error,
-)
+from .firmware_schema import SchemaRead, async_read_schema
 from .flat_firmware_repairs import (
     FLAT_FIRMWARE_TRANSLATION_KEY,
     async_clear_flat_firmware,
@@ -182,6 +178,7 @@ from .services import (  # noqa: F401
     rotation_in_progress,
 )
 from .solar_migration import async_migrate_v1_solar_entities
+from .sub_device_removal import async_allow_sub_device_removal
 from .util import circuit_id_of_device, snapshot_to_device_info
 from .websocket import async_register_commands
 
@@ -419,38 +416,32 @@ async def _async_enforce_schema_read(
 async def _async_connect_unless_flat(
     hass: HomeAssistant, entry: SpanPanelConfigEntry, client: SpanMqttClient
 ) -> None:
-    """Connect the client, refusing a panel the library has no usable flat adapter for.
+    """Connect the client, refusing a panel that publishes the flat schema.
 
-    The backstop for a schema read that could not be had. Missing means the
-    schema-0 package is gone, and incompatible that a leftover one no longer
-    matches the library's adapter contract; either, for `schema_0`, is a flat
-    panel. Only these two are caught, and setup catches neither, so either for
-    any other key leaves setup exactly as it always has, and every other error
-    reaches setup's own handlers unchanged.
+    The backstop for a schema read that could not be had. The library refuses a
+    flat panel at connect with `SpanPanelFlatSchemaUnsupportedError`, before it
+    imports any adapter, so a leftover flat parser is never loaded. Only that
+    error is caught: an adapter error for any other schema leaves setup exactly
+    as it always has, and every other error reaches setup's own handlers
+    unchanged.
     """
     try:
         await client.connect()
-    except (SpanPanelAdapterMissingError, SpanPanelAdapterIncompatibleError) as err:
-        if not is_flat_adapter_error(err):
-            raise
+    except SpanPanelFlatSchemaUnsupportedError as err:
         await client.close()
         raise _async_refuse_flat_firmware(hass, entry) from err
 
 
-async def _async_enforce_connected_schema(
-    hass: HomeAssistant, entry: SpanPanelConfigEntry, client: SpanMqttClient, schema: SchemaRead
+@callback
+def _async_clear_flat_refusal_once_connected(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, schema: SchemaRead
 ) -> None:
-    """Refuse a panel a leftover flat adapter parsed, or clear a refusal an unread read left up.
+    """Clear a flat refusal a read that could not be had left up, now that the panel connected.
 
-    The other backstop. A schema-0 package left by an older install still
-    parses a flat panel, and is no reason to load one this release refuses; no
-    coordinator exists yet to close the client, so this does. Any other adapter
-    means the panel is not flat, which is what a read that could not be had
-    left unsettled.
+    A connect succeeds only through a parent/child adapter, since the library
+    refuses a flat panel before loading one (`_async_connect_unless_flat`), so
+    a connected panel is not flat, which is what an unread read left unsettled.
     """
-    if client.schema_major == FLAT_ADAPTER_KEY:
-        await client.close()
-        raise _async_refuse_flat_firmware(hass, entry)
     if schema == "unread":
         async_clear_flat_firmware(hass, entry)
 
@@ -857,9 +848,8 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             async_clear_rest_tls_untrusted(hass, entry)
             async_clear_ca_unusable(hass, entry)
 
-            # After the clears above, which stand whichever adapter the connect
-            # reached: the handshake did succeed under the pin.
-            await _async_enforce_connected_schema(hass, entry, client, schema)
+            # After the clears above: the handshake did succeed under the pin.
+            _async_clear_flat_refusal_once_connected(hass, entry, schema)
 
             # The other half of the same condition: the reconnect loop runs
             # fire-and-forget, so a CA that changes mid-session cannot surface as
@@ -979,6 +969,12 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         # See `bess_binding`.
         bess_binding = await async_resolve_bess_binding(
             hass, entry, snapshot, battery_card_rekeyer(hass, entry, serial_number)
+        )
+        # And each charger's card whose key moved between the charger's device id
+        # and its serial, re-keyed for the same reasons and at the same point.
+        # See `charger_cards`.
+        await async_resolve_charger_cards(
+            hass, entry, snapshot, charger_card_rekeyer(hass, entry, serial_number)
         )
 
         # Populated here rather than earlier because the panel's registry id is
@@ -1191,6 +1187,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
     await async_forget_curation(hass, entry)
     await async_forget_pv_binding(hass, entry)
     await async_forget_bess_binding(hass, entry)
+    await async_forget_charger_cards(hass, entry)
     await async_forget_package_ratings(hass, entry)
     await async_forget_monitoring(hass, entry)
     await async_forget_graph_horizons(hass, entry)
@@ -1212,10 +1209,11 @@ async def async_remove_config_entry_device(
     """Allow manual removal of a device the panel no longer has.
 
     The main panel device cannot be removed, and neither can the device of a
-    circuit the panel still publishes: its entities would go with it, and the
-    next reload would register both again. What the user may remove is what
-    has gone from the panel: a stale sub-device, such as a charger, and the
-    device of a circuit the panel no longer publishes.
+    circuit or a sub-device the panel still publishes: its entities would go
+    with it, and the next reload would register both again. What the user may
+    remove is what has gone from the panel: the device of a circuit the panel
+    no longer publishes, and a sub-device's card whose unit has gone, which
+    `sub_device_removal` keeps from being built again.
     """
     runtime_data = loaded_runtime_data(config_entry)
     if runtime_data is None:
@@ -1237,7 +1235,9 @@ async def async_remove_config_entry_device(
         if identifier == (DOMAIN, panel_identifier):
             return False
 
-    return True
+    return await async_allow_sub_device_removal(
+        hass, config_entry, runtime_data, device_entry.identifiers
+    )
 
 
 async def update_listener(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> None:

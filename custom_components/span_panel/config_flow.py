@@ -525,6 +525,16 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         a port as it follows a host. There is no pin to protect and no check to
         make, so refusing the move would cost an unpinned install its panel and
         buy nothing.
+
+        Before any of that, an announcement from an address the entry does not
+        store asks whether there is anything to move at all; see
+        `_async_configured_host_answers`. While the stored host still answers
+        for this panel the abort carries nothing, so the entry is not written
+        and a loaded entry does not reload. An entry waiting to retry setup is
+        the exception Core makes for every discovery: it reloads that entry on
+        the abort whatever the abort carries, so a retrying entry is retried
+        sooner, at the host it already stores. Only a discovery asks it: a user
+        typing a new address for a configured panel is moving it on purpose.
         """
         host = self.host
         if not host or self.unique_id is None:
@@ -539,9 +549,14 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             # Found exactly where the entry already points: nothing would move,
             # so there is no move for the pin to authorise.
             return updates
+        stored_host_fell_silent = False
+        if self.source == config_entries.SOURCE_ZEROCONF and entry.data.get(CONF_HOST) != host:
+            if await self._async_configured_host_answers(entry):
+                return None
+            stored_host_fell_silent = True
         ca_pem = entry.data.get(CONF_PANEL_CA_PEM)
         if not ca_pem:
-            return updates
+            return self._moving(entry, updates, stored_host_fell_silent=stored_host_fell_silent)
 
         tls_port = as_port(
             updates.get(CONF_HTTPS_PORT, entry.data.get(CONF_HTTPS_PORT)), DEFAULT_HTTPS_PORT
@@ -561,10 +576,113 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             _LOGGER.exception("Could not verify %s against the pinned authority", host)
             verdict = None
         if verdict is LeafVerdict.TRUSTED:
-            return updates
+            return self._moving(entry, updates, stored_host_fell_silent=stored_host_fell_silent)
 
         self._log_refused_move(entry, updates, tls_port, verdict)
         return None
+
+    def _moving(
+        self,
+        entry: config_entries.ConfigEntry,
+        updates: dict[str, Any],
+        *,
+        stored_host_fell_silent: bool,
+    ) -> dict[str, Any]:
+        """Return `updates`, saying at INFO that a discovery moves the entry off a host that stopped answering.
+
+        Only on a move that happens: the abort that carries `updates` writes
+        the new host, because it differs from the stored one. An announcement
+        that leaves the entry where it is logs at DEBUG
+        (`_async_configured_host_answers`), since a panel on two addresses
+        announces many times a day, and a move the pin refuses has its own
+        WARNING (`_log_refused_move`). This line is what tells a user why an
+        entry they pointed at one address, or at a name, now holds another.
+        """
+        if stored_host_fell_silent:
+            _LOGGER.info(
+                "Panel %s: moving its entry from %s to %s, where it announced itself, "
+                "because %s no longer answers for it",
+                self.unique_id,
+                entry.data.get(CONF_HOST),
+                self.host,
+                entry.data.get(CONF_HOST),
+            )
+        return updates
+
+    async def _async_configured_host_answers(self, entry: config_entries.ConfigEntry) -> bool:
+        """Whether the host `entry` stores still answers for this panel, asked as the entry asks.
+
+        A panel with Ethernet and Wi-Fi both up announces from both addresses,
+        and an announcement from the one the entry does not store is not a
+        claim that the panel has moved. Moving on it anyway flipped the entry
+        between the two addresses, one reload per announcement, many times a
+        day. So a discovery moves an entry only once the address it stores no
+        longer reaches this panel.
+
+        Asked the way the entry's own connections ask it, so "answers" means
+        what setup would find: over `panel_rest_transport`, on the port the
+        entry connects on. A pinned entry reads the status over its pinned
+        transport, with the hostname check, on the TLS port it stores, whatever
+        `httpsPort` the announcement carried: the question is whether the entry
+        as it stands still reaches its panel, and an announced port belongs to
+        the address that announced it. A host that cannot present a
+        certificate the anchor validates and that names it does not answer, so
+        nothing without the panel's key can hold an entry in place. An unpinned
+        entry reads it in plaintext on the HTTP port it stores.
+
+        Anything but this serial in reply counts as not answering: a failed
+        read, another serial, a v1 reply, and an error the read was not
+        expected to raise. The move then goes on exactly as it would have, pin
+        check included. The last is caught broadly, as the pin check beside it
+        is, so that an entry the read cannot even address (an unbracketed IPv6
+        host, a TLS port of 80 edited in by hand) still follows its panel
+        rather than ending the discovery in a traceback; it is logged with
+        its traceback, once per announcement that reaches it. The verdict is logged at DEBUG either
+        way, because a panel on two addresses announces many times a day. The
+        one WARNING this can add is the transport's own: a pinned entry whose
+        stored PEM does not parse is read in plaintext, and
+        `panel_rest_transport` says so each time it is built, here as on every
+        other connection the entry makes.
+        """
+        configured = entry.data.get(CONF_HOST)
+        if not isinstance(configured, str) or not configured:
+            return False
+        try:
+            transport = panel_rest_transport(self.hass, entry.data)
+            detection = await detect_api_version(
+                configured,
+                port=transport.port,
+                httpx_client=transport.httpx_client,
+                ssl_context=transport.ssl_context,
+            )
+        except Exception:
+            # `detect_api_version` answers for the connection failures it
+            # anticipates, so reaching here means the read could not even be
+            # made. Caught as the pin check's guard is: an escaped error ends
+            # the discovery in a traceback, and an entry the read cannot
+            # address is exactly one whose stored host cannot be what the
+            # panel answers on.
+            _LOGGER.exception(
+                "Could not ask the configured host %s whether it still answers for panel %s",
+                configured,
+                self.unique_id,
+            )
+            return False
+        answers = (
+            detection.status_info is not None
+            and detection.status_info.serial_number == self.unique_id
+        )
+        _LOGGER.debug(
+            "Panel %s announced from %s; its configured host %s %s on port %s",
+            self.unique_id,
+            self.host,
+            configured,
+            "still answers for it, so the entry stays"
+            if answers
+            else "does not answer for it, so the entry may move",
+            transport.port,
+        )
+        return answers
 
     def _log_refused_move(
         self,
@@ -685,10 +803,12 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         work, the second by keeping one probe per host and port in flight.
         Every other announcement, a moved panel's included, reaches the probe
         and is caught by the serial check in `ensure_not_already_configured`.
-        There `_async_host_update` decides whether its entry may follow it: a
-        pinned entry takes the new host and ports only once the HTTPS port it
-        would use -- the announced one, or the stored one where the
-        announcement publishes none -- serves a certificate its anchor
+        There `_async_host_update` decides whether its entry may follow it. An
+        entry leaves the host it stores only once that host no longer answers
+        for its panel, so a panel announcing from a second address leaves it
+        where it is. A pinned entry takes the new host and ports only once the
+        HTTPS port it would use -- the announced one, or the stored one where
+        the announcement publishes none -- serves a certificate its anchor
         validates.
         """
         host = discovery_info.host

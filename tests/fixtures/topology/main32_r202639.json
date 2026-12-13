@@ -682,7 +682,7 @@
   "panel_device_id": "nt-9874-s7rxt",
   "panel_entities": {
     "battery_level": "sensor.span_panel_battery_battery_level",
-    "battery_power": "sensor.span_panel_battery_battery_power",
+    "battery_power": "sensor.span_panel_battery_power_flow",
     "current_power": "sensor.span_panel_current_power",
     "downstream_l1_current": "sensor.span_panel_downstream_l1_current",
     "downstream_l2_current": "sensor.span_panel_downstream_l2_current",
@@ -693,7 +693,7 @@
     "l2_voltage": "sensor.span_panel_l2_voltage",
     "main_breaker_rating": "sensor.span_panel_main_breaker_rating",
     "panel_status": "binary_sensor.span_panel_panel_status",
-    "pv_power": "sensor.span_panel_solar_pv_power",
+    "pv_power": "sensor.span_panel_pv_power_flow",
     "site_power": "sensor.span_panel_site_power",
     "upstream_l1_current": "sensor.span_panel_upstream_l1_current",
     "upstream_l2_current": "sensor.span_panel_upstream_l2_current"
@@ -703,6 +703,10 @@
   "shared_meter_groups": {},
   "sub_devices": {
     "nt-9874-s7rxt_bess": {
+      "battery": {
+        "power_entity_id": "sensor.span_panel_battery_meter_power",
+        "site_power_entity_id": "sensor.span_panel_battery_power_flow"
+      },
       "entities": {
         "binary_sensor.span_panel_battery_bess_connected": {
           "domain": "binary_sensor",
@@ -822,9 +826,9 @@
       "solar": {
         "feed_circuit_id": "8a562bd10fb843842670080af2bbb983",
         "model": "IQ7PLUS-72-x-US-&",
-        "power_entity_id": "sensor.span_panel_commissioned_pv_system_power",
+        "power_entity_id": "sensor.span_panel_solar_pv_power",
         "role": "site",
-        "site_power_entity_id": "sensor.span_panel_solar_pv_power",
+        "site_power_entity_id": "sensor.span_panel_pv_power_flow",
         "vendor": "Enphase Energy"
       },
       "sw_version": null,
