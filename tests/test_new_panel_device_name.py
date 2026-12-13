@@ -22,6 +22,7 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import DetectionResult, V2AuthResponse, V2StatusInfo
 
@@ -452,37 +453,82 @@ async def test_setup_titles_a_serial_titled_entry_with_a_name_no_other_entry_hol
     )
 
 
-async def test_setup_changes_no_existing_entity_id_device_name_or_device(
-    hass: HomeAssistant,
-) -> None:
-    """An entry set up before keeps every entity ID, device and device name through another setup.
+def _b2_setup_name(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Name the panel as 2.4.0b2's setup did: "SPAN Panel N" from the other entries' titles alone.
 
-    Its panel device was registered under the serial by a release that named
-    it later, and its entry has since been retitled, beside another panel whose
-    title the old picker read.
+    That release passed the result to `ensure_device_registered`, and wrote it
+    as the title of an entry still titled with its serial. Kept here verbatim,
+    so the first setup of an upgrade test leaves what that release left.
+    """
+    existing_titles = {
+        e.title
+        for e in hass.config_entries.async_entries(DOMAIN)
+        if e.title and e.title != entry.unique_id and e.entry_id != entry.entry_id
+    }
+    name = "SPAN Panel"
+    counter = 2
+    while name in existing_titles:
+        name = f"SPAN Panel {counter}"
+        counter += 1
+    return name
+
+
+@contextmanager
+def _set_up_as_b2_did(hass: HomeAssistant) -> Iterator[MagicMock]:
+    """Run setup's naming the way 2.4.0b2 did while the block runs; yields the stand-in for the device's name."""
+    with (
+        patch(
+            "custom_components.span_panel.panel_device_name",
+            side_effect=lambda entry: _b2_setup_name(hass, entry),
+        ) as device_name,
+        patch(
+            "custom_components.span_panel.unused_panel_name",
+            side_effect=lambda _hass, _base, *, besides: _b2_setup_name(hass, besides),
+        ),
+    ):
+        yield device_name
+
+
+@pytest.mark.parametrize(
+    ("title", "device_name", "shown"),
+    [
+        pytest.param("Workshop", "Span Panel", "Span Panel", id="retitled-entry"),
+        pytest.param("Garage Panel", None, "Garage Panel", id="no-stored-device-name"),
+    ],
+)
+async def test_an_upgraded_entry_keeps_every_entity_id_device_and_device_name(
+    hass: HomeAssistant, title: str, device_name: str | None, shown: str
+) -> None:
+    """An entry 2.4.0b2 set up keeps every entity ID, device and device name when this release sets it up.
+
+    Its panel device was first registered under the serial, which setup
+    renames, and another panel's entry is titled "SPAN Panel", so 2.4.0b2's
+    title-only rule named this device "SPAN Panel 2" at registration before its
+    entities named it again.
     """
     tree = capture("main32_r202639").tree()
     _other_disabled_entry(hass, title="SPAN Panel", device_name="Span Panel 2")
-    entry = _replayed_entry(hass, tree, title="Span Panel", device_name="Span Panel")
+    entry = _replayed_entry(hass, tree, title=title, device_name=device_name)
     assert entry.unique_id is not None
     dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.unique_id)},
         name=entry.unique_id,
     )
+    assert _b2_setup_name(hass, entry) == "SPAN Panel 2"
 
     with _replaying(tree):
-        await _set_up(hass, entry)
-        assert _panel_device(hass, entry).name == "Span Panel"
+        with _set_up_as_b2_did(hass) as b2_device_name:
+            await _set_up(hass, entry)
+        b2_device_name.assert_called_once_with(entry)
+        assert _panel_device(hass, entry).name == shown
         before = _registry_record(hass, entry)
         assert before
 
-        hass.config_entries.async_update_entry(entry, title="Workshop")
-        await hass.async_block_till_done()
         assert await hass.config_entries.async_unload(entry.entry_id) is True
         await hass.async_block_till_done()
         await _set_up(hass, entry)
 
     assert _registry_record(hass, entry) == before
-    assert entry.title == "Workshop"
-    assert _panel_device(hass, entry).name == "Span Panel"
+    assert entry.title == title
+    assert _panel_device(hass, entry).name == shown
