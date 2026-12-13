@@ -1,6 +1,6 @@
 [project]
 name = "span"
-version = "2.4.0b2"
+version = "2.4.0b3"
 description = "Span Panel Custom Integration for Home Assistant"
 authors = [{name = "SpanPanel"}]
 license = {text = "MIT"}
