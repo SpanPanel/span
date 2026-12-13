@@ -562,8 +562,11 @@ circuit-numbers offer. The other rows, the three uncaused ones among them, are s
 | Inverter card a remote CT feeds, on a panel with several inverters, either mode                                   | `…_remote_ct_3_{pv_panel_link, pv_nameplate_capacity, pv_product, pv_vendor}`       | **uncaused** — the card's name was built from the remote CT's wire id, which no name may be; accepted and documented, by the maintainer's ruling of 2026-11-20 |
 
 The second panel's row starts from the name the config flow gives a new panel (`naming.unused_panel_name`): `Span Panel`, else `Span Panel 2`, `3` and so on,
-the first whose entity-ID form (`slugify`) matches no existing SPAN entry's title or stored `device_name`, nor its panel device's `name` or `name_by_user`, so a
-new panel's entity IDs never take Core's `_2` beside those of a panel that was retitled or renamed.
+the first whose entity-ID form (`slugify`) matches no existing SPAN entry's title or stored `device_name`, nor its panel device's `name` or `name_by_user`. So a
+new panel never takes a name an existing panel's entry or device still goes by, which is how a retitled entry used to lose its name to the next panel. The rule
+reads names only: an entity ID that outlived the name it was composed from, or a name on a device that is not a SPAN panel's, is not held. Setup titles an entry
+still titled with its serial by the same rule, and names the panel device by `naming.panel_device_name`: the entry's stored `device_name` else its title, as
+every entity's device info does.
 
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"

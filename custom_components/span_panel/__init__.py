@@ -143,6 +143,7 @@ from .hardware_repairs import (
 from .http_client import async_get_http_client
 from .leaf_repairs import async_clear_leaf_name_mismatch, async_raise_leaf_name_mismatch
 from .migrations import CURRENT_CONFIG_VERSION, async_migrate_entry  # noqa: F401
+from .naming import panel_device_name, unused_panel_name
 from .notices import async_forget, async_restore
 from .options import SNAPSHOT_UPDATE_INTERVAL
 from .package_rating_manager import async_forget_package_ratings
@@ -937,26 +938,13 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
         snapshot: SpanPanelSnapshot = coordinator.data
         serial_number = snapshot.serial_number
 
-        base_name = "SPAN Panel"
-
-        # Check existing config entries to avoid conflicts
-        existing_entries = hass.config_entries.async_entries(DOMAIN)
-        existing_titles = {
-            e.title
-            for e in existing_entries
-            if e.title and e.title != serial_number and e.entry_id != entry.entry_id
-        }
-
-        smart_device_name = base_name
-        counter = 2
-        while smart_device_name in existing_titles:
-            smart_device_name = f"{base_name} {counter}"
-            counter += 1
-
-        # Update config entry title if it's currently the serial number. Applied by
-        # this setup, whose platforms read the title only after this line.
+        # Update config entry title if it's currently the serial number, to a
+        # name no other entry holds, by the rule a new panel is named by. Applied
+        # by this setup, whose platforms read the title only after this line.
         if entry.title == serial_number:
-            async_update_entry_title_applied(hass, entry, smart_device_name)
+            async_update_entry_title_applied(
+                hass, entry, unused_panel_name(hass, "SPAN Panel", besides=entry)
+            )
 
         # Before the platforms: which inverter the Solar card's PV entities read,
         # recorded once. Nothing is re-keyed. See `pv_binding`.
@@ -986,7 +974,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
             control_policy=control_policy,
             control_lock=control_lock,
             panel_device_id=await ensure_device_registered(
-                hass, entry, snapshot, smart_device_name
+                hass, entry, snapshot, panel_device_name(entry)
             ),
             curation=await async_load_curation(hass, entry),
             pv_binding=pv_binding,

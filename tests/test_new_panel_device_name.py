@@ -13,12 +13,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
-from itertools import count, islice
 from typing import Final
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant import config_entries
-from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler, ConfigEntryState
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -29,14 +28,24 @@ from span_panel_api import DetectionResult, V2AuthResponse, V2StatusInfo
 from custom_components.span_panel.config_flow_validation import LeafVerdict, PanelLeafHost
 from custom_components.span_panel.const import (
     CONF_API_VERSION,
+    CONF_DEVICE_NAME,
+    CONF_EBUS_BROKER_HOST,
+    CONF_EBUS_BROKER_PASSWORD,
+    CONF_EBUS_BROKER_PORT,
+    CONF_EBUS_BROKER_USERNAME,
     CONF_HOP_PASSPHRASE,
     DOMAIN,
     ENTITY_NAMING_PATTERN,
     EntityNamingPattern,
 )
+from custom_components.span_panel.migrations import (
+    CURRENT_CONFIG_MINOR_VERSION,
+    CURRENT_CONFIG_VERSION,
+)
 from custom_components.span_panel.naming import unused_panel_name
 
 from .captures_replay import ReplayClient, RetainedTree, capture, replay, snapshot
+from .replayed_panel import FRESH_INSTALL_OPTIONS
 
 PASSPHRASE: Final = "synthetic-passphrase"
 FAKE_CA_PEM: Final = "-----BEGIN CERTIFICATE-----\nZmFrZQ==\n-----END CERTIFICATE-----\n"
@@ -147,8 +156,9 @@ async def _add_panel(hass: HomeAssistant, serial: str, host: str) -> ConfigEntry
 
 
 def _panel_device(hass: HomeAssistant, entry: ConfigEntry) -> dr.DeviceEntry:
+    assert entry.unique_id is not None
     device = dr.async_get(hass).async_get_device_by_identifier(
-        (DOMAIN, str(entry.unique_id)), entry.entry_id
+        (DOMAIN, entry.unique_id), entry.entry_id
     )
     assert device is not None, f"{entry.title} has no panel device"
     return device
@@ -234,7 +244,7 @@ async def _name_given_beside(hass: HomeAssistant) -> str:
     ):
         entry = await _add_panel(hass, NEW_SERIAL, "192.0.2.30")
     assert entry.title == entry.data["device_name"]
-    return str(entry.title)
+    return entry.title
 
 
 def _existing_entry(
@@ -255,10 +265,11 @@ def _existing_panel_device(
     name: str,
     name_by_user: str | None = None,
 ) -> None:
+    assert entry.unique_id is not None
     registry = dr.async_get(hass)
     device = registry.async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, str(entry.unique_id))},
+        identifiers={(DOMAIN, entry.unique_id)},
         name=name,
     )
     if name_by_user is not None:
@@ -296,10 +307,8 @@ async def test_a_panel_device_s_registry_name_is_taken(hass: HomeAssistant) -> N
     assert await _name_given_beside(hass) == "Span Panel 2"
 
 
-async def test_another_entry_s_panel_device_is_read_by_its_own_identifier(
-    hass: HomeAssistant,
-) -> None:
-    """A device under another entry's serial does not take a name for this one."""
+async def test_a_sub_device_of_an_entry_does_not_hold_a_name(hass: HomeAssistant) -> None:
+    """Only the panel device's names are held: the entry's battery card, under its own identifier, holds none."""
     entry = _existing_entry(hass, "synthetic-a", title="Workshop", device_name="Workshop")
     registry = dr.async_get(hass)
     registry.async_get_or_create(
@@ -324,27 +333,156 @@ async def test_the_first_panel_is_span_panel(hass: HomeAssistant) -> None:
     assert await _name_given_beside(hass) == "Span Panel"
 
 
-NUMBERS_A_NAME_MAY_READ: Final = 10
+async def test_many_held_names_still_leave_one_free(hass: HomeAssistant) -> None:
+    """However many names are held, a numbered one past them is free."""
+    _existing_entry(hass, "synthetic-0", title="Span Panel", device_name="Span Panel")
+    for number in range(2, 41):
+        name = f"Span Panel {number}"
+        _existing_entry(hass, f"synthetic-{number}", title=name, device_name=name)
+
+    assert unused_panel_name(hass, "Span Panel") == "Span Panel 41"
 
 
-def _numbers_read_one_at_a_time(start: int) -> Iterator[int]:
-    """Count from `start` as `itertools.count` does, failing once more numbers are read than any test needs.
+async def test_an_entry_being_named_does_not_hold_its_own_names(hass: HomeAssistant) -> None:
+    """Naming an existing entry reads every other entry's names, but not its own."""
+    entry = _existing_entry(hass, "synthetic-a", title="Span Panel", device_name="Span Panel")
+    _existing_entry(hass, "synthetic-b", title="Span Panel 2", device_name="Span Panel 2")
 
-    The numbered names are endless, so reading them all at once never returns
-    and fills memory. This turns that into an immediate failure.
-    """
-    yield from islice(count(start), NUMBERS_A_NAME_MAY_READ)
-    raise AssertionError(
-        f"read more than {NUMBERS_A_NAME_MAY_READ} numbered names: the candidates are not read lazily"
+    assert unused_panel_name(hass, "Span Panel", besides=entry) == "Span Panel"
+    assert unused_panel_name(hass, "Span Panel") == "Span Panel 3"
+
+
+# ---------------------------------------------------------------------------
+# Setup names an existing entry's device by the same rule
+# ---------------------------------------------------------------------------
+
+
+def _replayed_entry(
+    hass: HomeAssistant, tree: RetainedTree, *, title: str | None, device_name: str | None
+) -> MockConfigEntry:
+    """Add the entry an earlier release created for the panel, titled and named as given; the serial where title is None."""
+    serial = snapshot(tree).serial_number
+    data: dict[str, object] = {
+        CONF_API_VERSION: "v2",
+        CONF_HOST: "192.0.2.40",
+        CONF_EBUS_BROKER_HOST: f"{serial}.local",
+        CONF_EBUS_BROKER_USERNAME: "synthetic-user",
+        CONF_EBUS_BROKER_PASSWORD: "synthetic-password",
+        CONF_EBUS_BROKER_PORT: 8883,
+    }
+    if device_name is not None:
+        data[CONF_DEVICE_NAME] = device_name
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data=data,
+        options=dict(FRESH_INSTALL_OPTIONS),
+        title=serial if title is None else title,
+        unique_id=serial,
+        version=CURRENT_CONFIG_VERSION,
+        minor_version=CURRENT_CONFIG_MINOR_VERSION,
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+def _other_disabled_entry(hass: HomeAssistant, *, title: str, device_name: str) -> None:
+    """Another panel's entry, disabled so that it is not set up beside the one under test, and still held."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "192.0.2.41", CONF_API_VERSION: "v2", CONF_DEVICE_NAME: device_name},
+        title=title,
+        unique_id="synthetic-other-panel",
+        disabled_by=ConfigEntryDisabler.USER,
+    )
+    entry.add_to_hass(hass)
+
+
+@contextmanager
+def _replaying(tree: RetainedTree) -> Iterator[None]:
+    """Connect every setup while the block runs, reloads included, to the replayed tree."""
+    with patch(
+        "custom_components.span_panel.SpanMqttClient",
+        side_effect=lambda *_args, **_kwargs: ReplayClient(replay(tree)),
+    ):
+        yield
+
+
+async def _set_up(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    assert await hass.config_entries.async_setup(entry.entry_id) is True
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+
+
+def _registry_record(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> dict[str, tuple[str, str | None, str | None, str | None]]:
+    """Each of the entry's entities by unique ID: its entity ID, device, and that device's name and user name."""
+    devices = dr.async_get(hass)
+    record: dict[str, tuple[str, str | None, str | None, str | None]] = {}
+    for registry_entry in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id):
+        device = (
+            None
+            if registry_entry.device_id is None
+            else devices.async_get(registry_entry.device_id)
+        )
+        record[registry_entry.unique_id] = (
+            registry_entry.entity_id,
+            registry_entry.device_id,
+            None if device is None else device.name,
+            None if device is None else device.name_by_user,
+        )
+    return record
+
+
+async def test_setup_titles_a_serial_titled_entry_with_a_name_no_other_entry_holds(
+    hass: HomeAssistant,
+) -> None:
+    """An entry still titled with its serial is named by the same rule, so its device and IDs avoid another panel's name."""
+    tree = capture("main32_r202639").tree()
+    _other_disabled_entry(hass, title="Workshop", device_name="SPAN Panel")
+    entry = _replayed_entry(hass, tree, title=None, device_name=None)
+
+    with _replaying(tree):
+        await _set_up(hass, entry)
+
+    assert entry.title == "SPAN Panel 2"
+    assert _panel_device(hass, entry).name == "SPAN Panel 2"
+    assert any(
+        entity_id.startswith("sensor.span_panel_2_") for entity_id in _entity_ids(hass, entry)
     )
 
 
-async def test_the_numbered_names_are_read_one_at_a_time(hass: HomeAssistant) -> None:
-    """Only the names up to the first free one are made, so the endless numbering never runs away."""
-    _existing_entry(hass, "synthetic-a", title="Span Panel", device_name="Span Panel")
-    _existing_entry(hass, "synthetic-b", title="Span Panel 2", device_name="Span Panel 2")
+async def test_setup_changes_no_existing_entity_id_device_name_or_device(
+    hass: HomeAssistant,
+) -> None:
+    """An entry set up before keeps every entity ID, device and device name through another setup.
 
-    with patch(
-        "custom_components.span_panel.naming.count", side_effect=_numbers_read_one_at_a_time
-    ):
-        assert unused_panel_name(hass, "Span Panel") == "Span Panel 3"
+    Its panel device was registered under the serial by a release that named
+    it later, and its entry has since been retitled, beside another panel whose
+    title the old picker read.
+    """
+    tree = capture("main32_r202639").tree()
+    _other_disabled_entry(hass, title="SPAN Panel", device_name="Span Panel 2")
+    entry = _replayed_entry(hass, tree, title="Span Panel", device_name="Span Panel")
+    assert entry.unique_id is not None
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.unique_id)},
+        name=entry.unique_id,
+    )
+
+    with _replaying(tree):
+        await _set_up(hass, entry)
+        assert _panel_device(hass, entry).name == "Span Panel"
+        before = _registry_record(hass, entry)
+        assert before
+
+        hass.config_entries.async_update_entry(entry, title="Workshop")
+        await hass.async_block_till_done()
+        assert await hass.config_entries.async_unload(entry.entry_id) is True
+        await hass.async_block_till_done()
+        await _set_up(hass, entry)
+
+    assert _registry_record(hass, entry) == before
+    assert entry.title == "Workshop"
+    assert _panel_device(hass, entry).name == "Span Panel"

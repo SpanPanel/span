@@ -32,16 +32,16 @@ label can be reworded without touching a single id.
 `CIRCUIT_SUFFIX_MAPPING` in `id_builder` builds unique ids and is closed; the
 tables here govern entity ids only.
 
-The panel's part of every id is its device's name, which the config flow takes
-from `unused_panel_name` when the panel is added.
+The panel's part of an id, where the user's format has one, is its device's
+name (`panel_device_name`), which a new panel takes from `unused_panel_name`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from itertools import chain, count
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
@@ -547,24 +547,44 @@ def trim_leading_circuit_name(name: str, circuit_name: str) -> str | None:
     return rest[0].upper() + rest[1:]
 
 
-def unused_panel_name(hass: HomeAssistant, base_name: str) -> str:
-    """Name a new panel: `base_name`, else `base_name 2`, `3`, ..., the first no panel set up holds.
+def panel_device_name(entry: ConfigEntry) -> str:
+    """Name the entry's panel device: the `device_name` the entry stored, else its title.
 
-    The name becomes the new entry's title, its stored `device_name` and its
-    panel device's name, and Home Assistant composes every entity ID on the
-    panel from the device's name. So a name is held where its entity-ID form,
-    Core's `slugify`, is that of any name a panel already set up goes by
-    (`_panel_names`). Comparing titles alone let a panel added after another
+    The one source for it, read by setup where it registers the device and by
+    every entity's device info, which Home Assistant writes to the device's
+    `name` before it composes an entity ID from it.
+    """
+    stored = entry.data.get(CONF_DEVICE_NAME)
+    if isinstance(stored, str):
+        return stored
+    return entry.title
+
+
+def unused_panel_name(
+    hass: HomeAssistant, base_name: str, *, besides: ConfigEntry | None = None
+) -> str:
+    """Name a panel: `base_name`, else `base_name 2`, `3`, ..., the first no existing SPAN entry holds.
+
+    The name becomes the entry's title, and for a new entry its stored
+    `device_name` and so its panel device's name, from which Home Assistant
+    composes the entity IDs on the panel. So a name is held where its
+    entity-ID form, Core's `slugify`, is that of any name an existing entry or
+    its panel device goes by (`_panel_names`), whether or not the entry is
+    loaded. `besides` is an existing entry being named, whose own names are not
+    held against it. Comparing titles alone let a panel added after another
     was retitled take that one's device name, and its entity IDs then took
     Core's `_2` beside the other panel's.
+
+    Finite by construction: `len(held) + 2` candidates with distinct slugs
+    against at most `len(held)` held ones, so one is always free.
     """
-    held = {slugify(name) for name in _panel_names(hass)}
-    names = chain((base_name,), (f"{base_name} {number}" for number in count(2)))
-    return next(name for name in names if slugify(name) not in held)
+    held = {slugify(name) for name in _panel_names(hass, besides)}
+    numbered = (f"{base_name} {number}" for number in range(2, len(held) + 3))
+    return next(name for name in (base_name, *numbered) if slugify(name) not in held)
 
 
-def _panel_names(hass: HomeAssistant) -> Iterator[str]:
-    """Every name each SPAN entry's panel goes by.
+def _panel_names(hass: HomeAssistant, besides: ConfigEntry | None) -> Iterator[str]:
+    """Every name each SPAN entry's panel goes by, but for the entry `besides`.
 
     The entry's title and the `device_name` it stored, which part ways when the
     entry is retitled, and its panel device's `name` and the `name_by_user` the
@@ -574,6 +594,8 @@ def _panel_names(hass: HomeAssistant) -> Iterator[str]:
     """
     registry = dr.async_get(hass)
     for entry in hass.config_entries.async_entries(DOMAIN):
+        if besides is not None and entry.entry_id == besides.entry_id:
+            continue
         yield entry.title
         stored = entry.data.get(CONF_DEVICE_NAME)
         if isinstance(stored, str):

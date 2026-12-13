@@ -133,7 +133,13 @@ async def test_async_setup_entry_v2_success_sets_runtime_data_and_title(
         patch.object(
             hass.config_entries, "async_forward_entry_setups", AsyncMock()
         ) as mock_forward,
-        patch.object(hass.config_entries, "async_update_entry") as mock_update_entry,
+        # Wrapped, not replaced: the title is written, as setup names the
+        # panel's device from the entry it has just retitled.
+        patch.object(
+            hass.config_entries,
+            "async_update_entry",
+            wraps=hass.config_entries.async_update_entry,
+        ) as mock_update_entry,
     ):
         await async_setup_entry(hass, entry)
 
