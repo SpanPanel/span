@@ -43,6 +43,7 @@ See the README.md for an explanation of the new attributes.
 - **With more than one inverter or battery, PV Power and Battery Power now show their own unit instead of the panel's total.**
 - **PV Power now shows the inverter's own small draw at night, as its circuit does.**
 - **Where the panel lets you control a circuit that feeds an EV charger, the integration reloads once shortly after starting to add that circuit's controls.**
+- **The SPAN Panel card's Battery tile shows the battery's own power, with the panel's battery total beneath it.**
 
 ### Fixed
 
