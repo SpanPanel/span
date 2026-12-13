@@ -284,6 +284,24 @@ async def test_an_entry_s_title_is_taken(hass: HomeAssistant) -> None:
     assert await _name_given_beside(hass) == "Span Panel 2"
 
 
+async def test_an_entry_with_no_unique_id_still_holds_its_names(hass: HomeAssistant) -> None:
+    """An entry the first release's user step created has no unique ID; its title and stored name still hold.
+
+    That step created the entry without setting one, and no migration has
+    added it since, so such an entry is still listed. Its panel device cannot
+    be found by the serial, which it never recorded.
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Span Panel",
+        data={CONF_HOST: "192.0.2.50", CONF_DEVICE_NAME: "Span Panel 2"},
+    )
+    entry.add_to_hass(hass)
+    assert entry.unique_id is None
+
+    assert await _name_given_beside(hass) == "Span Panel 3"
+
+
 async def test_a_stored_device_name_apart_from_the_title_is_taken(hass: HomeAssistant) -> None:
     """An entry retitled since it was named still holds the name it stored."""
     _existing_entry(hass, "synthetic-a", title="Span Panel", device_name="Span Panel")
