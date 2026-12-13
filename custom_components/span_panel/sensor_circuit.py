@@ -208,7 +208,7 @@ class SpanCircuitSensorBase(
     ) -> str:
         """Generate unique ID for circuit sensors."""
         return construct_circuit_unique_id_for_entry(
-            self.coordinator, snapshot, self.circuit_id, self._api_key, self._device_name
+            self.coordinator, snapshot, self.circuit_id, self._api_key
         )
 
     def _id_base_source(

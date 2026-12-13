@@ -63,7 +63,6 @@ class SpanEvseSensor(SpanSensorBase[SpanEvseSensorEntityDescription, SpanEvseSna
             snapshot,
             self._evse_id,
             description.key,
-            self._device_name,
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanEvseSnapshot:

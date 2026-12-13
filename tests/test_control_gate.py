@@ -1235,7 +1235,7 @@ async def test_disabling_control_leaves_the_registry_entries_alone(
     config_entry.add_to_hass(hass)
 
     unique_id = build_switch_unique_id_for_entry(
-        coordinator, coordinator.data, "1", "SPAN Panel"
+        coordinator, coordinator.data, "1"
     )
 
     registry = er.async_get(hass)

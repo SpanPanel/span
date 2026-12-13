@@ -44,7 +44,7 @@ from .grace_period import (  # noqa: F401
     handle_offline_grace_period,
     initialize_from_last_state,
 )
-from .naming import panel_device_name, release_registry_name_written_by_older_release
+from .naming import release_registry_name_written_by_older_release
 from .options import ENERGY_REPORTING_GRACE_PERIOD, option_bool
 from .sensor_definitions import SpanPanelCircuitsSensorEntityDescription
 
@@ -129,8 +129,6 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
 
         if hasattr(description, "options") and description.options:
             self._attr_options = list(description.options)
-
-        self._device_name = panel_device_name(data_coordinator.config_entry)
 
         self._attr_device_info = self._build_device_info(data_coordinator, snapshot)
 

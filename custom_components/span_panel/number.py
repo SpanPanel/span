@@ -205,7 +205,6 @@ class SpanEvseNumber(SpanPanelEntity, NumberEntity):
             snapshot,
             evse_id,
             description.key,
-            panel_device_name(data_coordinator.config_entry),
         )
         self._apply(evse)
 

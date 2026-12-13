@@ -97,7 +97,7 @@ class SpanCardFeedPowerSensor(SpanFeedPowerSensor):
     ) -> str:
         """Generate the panel-scoped unique ID the power-flow reading of this row has."""
         return construct_synthetic_unique_id_for_entry(
-            self.coordinator, snapshot, get_panel_entity_suffix(description.key), self._device_name
+            self.coordinator, snapshot, get_panel_entity_suffix(description.key)
         )
 
 
@@ -125,7 +125,7 @@ class SpanPVInverterPowerSensor(SpanFeedPowerSensor):
     ) -> str:
         """Generate unique ID from the inverter's key, as its card's other sensors do."""
         return build_pv_inverter_unique_id_for_entry(
-            self.coordinator, snapshot, self._inverter_key, description.key, self._device_name
+            self.coordinator, snapshot, self._inverter_key, description.key
         )
 
 
@@ -153,5 +153,5 @@ class SpanBessUnitPowerSensor(SpanFeedPowerSensor):
     ) -> str:
         """Generate unique ID from the battery's key, as its card's other sensors do."""
         return build_bess_unit_unique_id_for_entry(
-            self.coordinator, snapshot, self._battery_key, description.key, self._device_name
+            self.coordinator, snapshot, self._battery_key, description.key
         )
