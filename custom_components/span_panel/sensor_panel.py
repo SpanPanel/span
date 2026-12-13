@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, NotRequired, TypedDict
 
 from homeassistant.helpers.device_registry import DeviceInfo
 from span_panel_api import (
+    FeedsRole,
     SpanBatterySnapshot,
     SpanMidSnapshot,
     SpanPanelSnapshot,
@@ -64,7 +65,28 @@ if TYPE_CHECKING:
 PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"voltage"})
 
 
-def power_attributes(value: StateType | date | datetime | Decimal) -> dict[str, int | float | None]:
+class PowerAttributes(TypedDict):
+    """What a power sensor publishes beside its reading (`power_attributes`)."""
+
+    voltage: int
+    amperage: float | None
+
+
+class CurrentPowerAttributes(PowerAttributes):
+    """Current Power's attributes: the power ones, and where the panel sits in the feed where it has said."""
+
+    at_service_entrance: NotRequired[bool | None]
+    fed_by_device_type: NotRequired[str]
+    service_rating: NotRequired[int]
+
+
+class FeedthroughPowerAttributes(PowerAttributes):
+    """Feed Through Power's attributes: the power ones, and what the feedthrough feeds where the panel has said."""
+
+    feeds_role: NotRequired[FeedsRole]
+
+
+def power_attributes(value: StateType | date | datetime | Decimal) -> PowerAttributes:
     """Return what a power sensor publishes beside its reading: the voltage, and the amperage it implies.
 
     The standard panel voltage, and the amperage the reading implies at it
@@ -74,7 +96,7 @@ def power_attributes(value: StateType | date | datetime | Decimal) -> dict[str, 
     `voltage` alike (`PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES`).
     """
     amperage = round(float(value) / 240.0, 2) if isinstance(value, int | float) else None
-    return {"voltage": 240, "amperage": amperage}
+    return PowerAttributes(voltage=240, amperage=amperage)
 
 
 _CURRENT_POWER_SENSOR_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset(
@@ -572,9 +594,9 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         return snapshot
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
-        """Return additional state attributes including amperage calculation."""
-        return {**power_attributes(self.native_value)}
+    def extra_state_attributes(self) -> PowerAttributes:
+        """Return the voltage and the amperage the reading implies; see `power_attributes`."""
+        return power_attributes(self.native_value)
 
 
 class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
@@ -647,9 +669,10 @@ class SpanPanelCurrentPowerSensor(SpanPanelPowerSensor):
     """
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(self) -> CurrentPowerAttributes:
         """Return the power attributes, and where the panel sits in the feed where it has said."""
-        attributes = super().extra_state_attributes
+        power = super().extra_state_attributes
+        attributes = CurrentPowerAttributes(voltage=power["voltage"], amperage=power["amperage"])
         snapshot = self.coordinator.data
 
         if _service_entrance_was_read(self.coordinator):
@@ -685,9 +708,12 @@ class SpanPanelFeedthroughPowerSensor(SpanPanelPowerSensor):
     )
 
     @property
-    def extra_state_attributes(self) -> dict[str, Any]:
+    def extra_state_attributes(self) -> FeedthroughPowerAttributes:
         """Return the power attributes, and the feedthrough's role where the panel has said."""
-        attributes = super().extra_state_attributes
+        power = super().extra_state_attributes
+        attributes = FeedthroughPowerAttributes(
+            voltage=power["voltage"], amperage=power["amperage"]
+        )
         role = self.coordinator.data.feedthrough_feeds_role
 
         if role is not None:

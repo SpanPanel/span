@@ -177,12 +177,12 @@ On **Import Limit**, and present only when the panel publishes them. These are t
 
 ### Power Flow Sensors
 
-| Sensor             | Device Class | Unit | Notes                                                                                                         |
-| ------------------ | ------------ | ---- | ------------------------------------------------------------------------------------------------------------- |
-| Grid Power         | Power        | W    | Grid power flow                                                                                               |
-| Site Power         | Power        | W    | Total site power (grid + PV + battery)                                                                        |
-| Battery Power Flow | Power        | W    | The site's battery charge/discharge (**+discharging, −charging**). Only when the panel reports a battery flow |
-| PV Power Flow      | Power        | W    | The site's PV generation (+producing). Only when the panel reports solar                                      |
+| Sensor             | Device Class | Unit | Notes                                                                                                                          |
+| ------------------ | ------------ | ---- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Grid Power         | Power        | W    | Grid power flow                                                                                                                |
+| Site Power         | Power        | W    | Total site power (grid + PV + battery)                                                                                         |
+| Battery Power Flow | Power        | W    | The site's battery charge/discharge (**+discharging, −charging**). Only when the panel has a battery                           |
+| PV Power Flow      | Power        | W    | The site's PV generation (+producing). Only when the panel reports solar, by the Solar device's **When it appears** test below |
 
 These are on the panel's device. Battery Power, on the Battery device, and PV Power, on the Solar device, read the circuit that feeds their battery or inverter
 where one does, and these flows otherwise.
@@ -355,7 +355,7 @@ device uses manufacturer, model, serial number, and software version from batter
 
 - **More than one battery:** each additional battery gets its own **Battery** device, named after the circuit that feeds it, else its model, else a number. Each
   Battery device stays with its battery, keeping its entity IDs and history. A battery that reports its own meter has Meter Power; one that does not, fed by a
-  circuit, has Battery Power from that circuit.
+  circuit, has Battery Power from that circuit, and keeps it beside Meter Power if its meter starts reporting later.
 
 #### BESS Sensors
 

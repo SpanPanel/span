@@ -41,7 +41,7 @@ class BatteryTopology(TypedDict):
     """The `battery` block on the battery card's record in `span_panel/panel_topology`."""
 
     power_entity_id: str | None
-    """The battery's own power: Meter Power, else Battery Power read from its feeding circuit; `None` where the card has neither, or it is not registered."""
+    """The battery's own power: Meter Power, else Battery Power read from its feeding circuit; `None` where the card has neither, or it is not registered or is disabled."""
 
     site_power_entity_id: str | None
     """Battery Power Flow, the site's battery flow, on the panel's device; `None` where it is not registered."""
@@ -55,8 +55,8 @@ def battery_topology(
 ) -> BatteryTopology | None:
     """Return the block for the battery card, or None where the card is not built at `setup`.
 
-    `entity_id_of` answers the entity id registered in this entry under a
-    sensor's unique id, or None.
+    `entity_id_of` answers the entity id of a live sensor of this entry by its
+    unique id, or None where it is not registered or is disabled.
     """
     if not battery_card_reads_a_battery(binding, setup):
         return None

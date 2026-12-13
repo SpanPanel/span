@@ -75,10 +75,11 @@ from dataclasses import dataclass
 import logging
 from typing import TYPE_CHECKING, Final, Literal, TypedDict
 
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .const import BESS_CONNECTED_KEY, DOMAIN
+from .entity_resolver import entity_id_in_entry
 from .helpers import battery_has_own_meter, has_bess, resolve_battery_display_suffixes
 from .id_builder import build_bess_unique_id, build_bess_unit_unique_id, build_panel_unique_id
 from .sensor_definitions import (
@@ -505,18 +506,29 @@ def battery_card_feed(binding: BessBinding, snapshot: SpanPanelSnapshot) -> str 
     return battery_for(snapshot, binding.bound_key, binding.bound_device_id).feed_circuit_id
 
 
-def own_card_feed(battery: SpanBatterySnapshot) -> str | None:
+def own_card_feed(battery: SpanBatterySnapshot, *, power_row_held: bool) -> str | None:
     """Return the circuit a further battery's own Battery Power reads, or `None` where its card has none.
 
-    Only a battery a circuit feeds and with no meter of its own: a battery
-    whose meter publishes its power has that reading on its card already, as
-    Meter Power (`bess_meter_power`), and the two would read alike. The meter
-    is the one Meter Power is built from, so the two rows never stand on one
-    card.
+    Only a battery a circuit feeds. Where the battery has no meter of its own,
+    always: its card has no other power row. Where its meter values its power,
+    that reading is on its card already as Meter Power (`bess_meter_power`),
+    reading alike, so a new row is not built beside it; but a Battery Power
+    the registry already holds (`power_row_held`, `own_card_power_held`) stays
+    built while the circuit feeds the battery. That is a battery whose meter
+    was valued after the setup that built the row: the row a user has is
+    neither taken away nor left registered and unavailable.
     """
-    if battery.feed_circuit_id is None or battery_has_own_meter(battery):
+    if battery.feed_circuit_id is None:
+        return None
+    if battery_has_own_meter(battery) and not power_row_held:
         return None
     return battery.feed_circuit_id
+
+
+def own_card_power_held(registry: er.EntityRegistry, entry_id: str, serial: str, key: str) -> bool:
+    """Whether this entry's registry holds Battery Power on battery `key`'s own card (`own_card_feed`)."""
+    unique_id = build_bess_unit_unique_id(serial, key, BESS_UNIT_POWER_SENSOR.key)
+    return entity_id_in_entry(registry, entry_id, "sensor", unique_id) is not None
 
 
 def battery_card_power_unique_id(

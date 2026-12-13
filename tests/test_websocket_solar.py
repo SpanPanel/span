@@ -22,6 +22,7 @@ from custom_components.span_panel.id_builder import (
 from custom_components.span_panel.sensor_definitions import (
     PV_INVERTER_POWER_SENSOR,
     PV_POWER_FLOW_SENSOR,
+    PV_POWER_SENSOR,
 )
 from custom_components.span_panel.websocket import handle_panel_topology
 
@@ -89,6 +90,22 @@ def _circuit_power(hass: HomeAssistant, entry: MockConfigEntry, circuit_id: str)
     return matches[0]
 
 
+def _registered(hass: HomeAssistant, unique_id: str) -> str:
+    entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, unique_id)
+    assert entity_id is not None, unique_id
+    return entity_id
+
+
+def _solar_pv_power(hass: HomeAssistant, serial: str) -> str:
+    """Return the Solar card's PV Power, which reads its source's feeding circuit where one does."""
+    return _registered(hass, build_panel_unique_id(serial, PV_POWER_SENSOR.key))
+
+
+def _inverter_pv_power(hass: HomeAssistant, serial: str, key: str) -> str:
+    """Return a further inverter's PV Power on its own card, which reads the circuit that feeds it."""
+    return _registered(hass, build_pv_inverter_unique_id(serial, key, PV_INVERTER_POWER_SENSOR.key))
+
+
 def _site_power(hass: HomeAssistant, entry: MockConfigEntry, snapshot: SpanPanelSnapshot) -> str:
     """PV Power Flow, found on the panel's device itself rather than by the handler's own lookup.
 
@@ -132,7 +149,7 @@ async def test_the_bound_inverter_is_the_site_tile_and_the_other_has_its_own(
             "vendor": two.pv_inverters[C].vendor_name,
             "model": two.pv_inverters[C].model,
             "feed_circuit_id": C,
-            "power_entity_id": _circuit_power(hass, entry, C),
+            "power_entity_id": _solar_pv_power(hass, serial),
             "site_power_entity_id": _site_power(hass, entry, two),
         },
         f"{serial}_pv_{C2}": {
@@ -140,7 +157,7 @@ async def test_the_bound_inverter_is_the_site_tile_and_the_other_has_its_own(
             "vendor": two.pv_inverters[C2].vendor_name,
             "model": two.pv_inverters[C2].model,
             "feed_circuit_id": C2,
-            "power_entity_id": _circuit_power(hass, entry, C2),
+            "power_entity_id": _inverter_pv_power(hass, serial, C2),
             "site_power_entity_id": None,
         },
     }
@@ -182,10 +199,14 @@ async def test_a_single_tab_inverter_circuit_resolves_its_power(hass: HomeAssist
     assert len(two.circuits[C2].tabs) == 1
     await _setup(hass, entry, two)
 
-    block = _solar_by_identifier(hass, await _topology(hass, entry))[f"{two.serial_number}_pv_{C2}"]
+    result = await _topology(hass, entry)
+    block = _solar_by_identifier(hass, result)[f"{two.serial_number}_pv_{C2}"]
 
     assert isinstance(block, dict)
-    assert block["power_entity_id"] == _circuit_power(hass, entry, C2)
+    assert block["power_entity_id"] == _inverter_pv_power(hass, two.serial_number, C2)
+    circuits = result["circuits"]
+    assert isinstance(circuits, dict)
+    assert circuits[C2]["entities"]["power"] == _circuit_power(hass, entry, C2)
 
 
 async def test_inverter_card_entities_never_take_the_circuits_power_role(
@@ -218,7 +239,8 @@ async def test_inverter_card_entities_never_take_the_circuits_power_role(
     entities = circuits[C2]["entities"]
     assert entities["power"] == _circuit_power(hass, entry, C2)
     block = _solar_by_identifier(hass, result)[f"{serial}_pv_{C2}"]
-    assert isinstance(block, dict) and block["power_entity_id"] == _circuit_power(hass, entry, C2)
+    assert isinstance(block, dict)
+    assert block["power_entity_id"] == _inverter_pv_power(hass, serial, C2)
 
 
 async def test_pv_with_no_inverter_published_still_gets_a_site_block(hass: HomeAssistant) -> None:
@@ -344,7 +366,7 @@ async def test_a_restored_store_draws_the_bound_circuit_once_on_its_own_tile(
     assert isinstance(site, dict) and isinstance(own, dict)
     assert site["feed_circuit_id"] is None and site["power_entity_id"] is None
     assert own["feed_circuit_id"] == C
-    assert own["power_entity_id"] == _circuit_power(hass, entry, C)
+    assert own["power_entity_id"] == _inverter_pv_power(hass, serial, C)
 
 
 async def test_a_panel_status_another_entry_holds_is_not_this_panels(hass: HomeAssistant) -> None:
@@ -369,3 +391,26 @@ async def test_a_panel_status_another_entry_holds_is_not_this_panels(hass: HomeA
     assert isinstance(panel_entities, dict)
     assert "panel_status" not in panel_entities
     assert "current_power" in panel_entities
+
+
+async def test_a_disabled_pv_power_leaves_the_tile_on_its_circuit_s_power(
+    hass: HomeAssistant,
+) -> None:
+    """A disabled row has no state to head a tile with, so the block names the circuit's own Power, as before the row was named."""
+    one = schema_one_snapshot()
+    entry = add_panel_entry(hass, "entry-ws-disabled-own", one.serial_number)
+    await _unload(await _setup(hass, entry, one))
+    two = schema_one_snapshot(pv_inverters_tree())
+    serial = two.serial_number
+    registry = er.async_get(hass)
+    await _setup(hass, entry, two)
+    for entity_id in (_solar_pv_power(hass, serial), _inverter_pv_power(hass, serial, C2)):
+        registry.async_update_entity(entity_id, disabled_by=er.RegistryEntryDisabler.USER)
+
+    solar = _solar_by_identifier(hass, await _topology(hass, entry))
+
+    site = solar[f"{serial}_pv"]
+    second = solar[f"{serial}_pv_{C2}"]
+    assert isinstance(site, dict) and isinstance(second, dict)
+    assert site["power_entity_id"] == _circuit_power(hass, entry, C)
+    assert second["power_entity_id"] == _circuit_power(hass, entry, C2)

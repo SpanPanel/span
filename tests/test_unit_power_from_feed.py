@@ -431,7 +431,7 @@ async def test_a_battery_s_own_card_reads_its_circuit_only_where_fed_and_unmeter
         tree = fed_and_unmetered(one)
     await panel.restart_on(tree)
     battery = panel.snapshot.batteries[SECOND_SERIAL]
-    assert (own_card_feed(battery) is not None) is expected
+    assert (own_card_feed(battery, power_row_held=False) is not None) is expected
 
     unique_id = build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, BESS_UNIT_POWER_SENSOR.key)
     meter = build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, "meter_power")
@@ -443,6 +443,42 @@ async def test_a_battery_s_own_card_reads_its_circuit_only_where_fed_and_unmeter
     assert feed is not None
     assert _state(panel, unique_id) == _delivered(panel.snapshot.circuits[feed].instant_power_w)
     assert _no_entity(panel, meter)
+
+
+async def test_a_held_battery_power_stays_built_when_the_battery_s_meter_is_valued_later(
+    panels: Callable[..., Panel],
+) -> None:
+    """The row a user has is kept, reading its circuit, beside the Meter Power the meter now gives.
+
+    Built while the battery's meter valued nothing. The meter is valued in the
+    running session, and the next setup, a restart here, builds Meter Power
+    from it (the meter is read at setup); the Battery Power the registry holds
+    is built again beside it rather than left registered and unavailable.
+    """
+    one = one_battery()
+    panel = panels(one)
+    await panel.set_up(one)
+    unmetered = fed_and_unmetered(one)
+    await panel.restart_on(unmetered)
+    battery_power = build_bess_unit_unique_id(
+        panel.serial, SECOND_SERIAL, BESS_UNIT_POWER_SENSOR.key
+    )
+    meter = build_bess_unit_unique_id(panel.serial, SECOND_SERIAL, "meter_power")
+    entity_id = panel.entity_id("sensor", battery_power)
+    assert _no_entity(panel, meter), "the premise: no meter at the setup that built the row"
+
+    metered = {device: dict(topics) for device, topics in unmetered.items()}
+    metered[second_device(one)][METER_TOPIC] = "-1200.0"
+    await panel.push(metered)
+    await panel.restart_on(metered)
+
+    battery = panel.snapshot.batteries[SECOND_SERIAL]
+    assert battery.power_w == -1200.0 and battery.feed_circuit_id is not None
+    assert _state(panel, meter) == "-1200.0", "the reload built Meter Power"
+    assert panel.entity_id("sensor", battery_power) == entity_id
+    assert _state(panel, battery_power) == _delivered(
+        panel.snapshot.circuits[battery.feed_circuit_id].instant_power_w
+    )
 
 
 # ---------- T6: nothing published reads as nothing, never 0 ----------

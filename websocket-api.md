@@ -186,7 +186,7 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         "vendor": "Enphase",
         "model": "IQ8PLUS-72-2-US",
         "feed_circuit_id": "c1d2e3f4a5b6",
-        "power_entity_id": "sensor.span_panel_solar_inverter_power",
+        "power_entity_id": "sensor.span_panel_solar_pv_power",
         "site_power_entity_id": "sensor.span_panel_pv_power_flow"
       }
     },
@@ -198,6 +198,11 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
       "serial_number": null,
       "sw_version": null,
       "entities": {
+        "sensor.span_panel_solar_inverter_garage_solar_pv_power": {
+          "domain": "sensor",
+          "original_name": "PV Power",
+          "unique_id": "..."
+        },
         "sensor.span_panel_solar_inverter_garage_solar_pv_vendor": {
           "domain": "sensor",
           "original_name": "PV Vendor",
@@ -209,7 +214,7 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         "vendor": "SolarEdge",
         "model": "SE7600H-US",
         "feed_circuit_id": "b6a5f4e3d2c1",
-        "power_entity_id": "sensor.span_panel_garage_solar_power",
+        "power_entity_id": "sensor.span_panel_solar_inverter_garage_solar_pv_power",
         "site_power_entity_id": null
       }
     }
@@ -424,7 +429,7 @@ panel** is not **Nobody**. An unavailable state on a present `switch` or `select
 | `vendor`               | string/null | Vendor of what this device describes. On `site`, what the Solar device's PV entities read: the bound inverter, or the inverters together, where `null` means they differ. On `inverter`, that inverter's. `null` where nothing is published.                                                                                                                                                                                                    |
 | `model`                | string/null | Model of what this device describes, as `vendor` is.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `feed_circuit_id`      | string/null | The circuit that feeds the inverter this device describes. On `inverter`, null when no circuit feeds it. On `site`, null when no single circuit-fed inverter is drawn on this device: the inverters are read together, its lone inverter is fed by no circuit (an upstream inverter), or the inverter has its own device. Where the Solar device reads a circuit whose role is solar, with no inverter published behind it, it is that circuit. |
-| `power_entity_id`      | string/null | That inverter's own power reading: the `power` entity of `feed_circuit_id`. Null when `feed_circuit_id` is, and for a moment while that circuit leaves the panel.                                                                                                                                                                                                                                                                               |
+| `power_entity_id`      | string/null | That inverter's own power reading, on this device: its PV Power, which reads `feed_circuit_id`. Where that row is not registered or is disabled, the `power` entity of `feed_circuit_id` instead, which is null for a moment while that circuit leaves the panel. Null when `feed_circuit_id` is.                                                                                                                                               |
 | `site_power_entity_id` | string/null | `site` only: PV Power Flow, the site's total, on the panel's device; null on `inverter`                                                                                                                                                                                                                                                                                                                                                         |
 
 `power_entity_id` is an entity id rather than a circuit id, so a consumer that merges several panels' circuits, as the card's favorites view does, can still
@@ -447,8 +452,8 @@ Battery Power and PV Power. The `battery` block names Battery Power Flow for the
 Power Flow for the Solar device's. Whether the Battery device carries the block is as of the integration's last setup.
 
 Battery Power and PV Power read the circuit that feeds the battery or inverter their device describes, where one does, and the site's flow otherwise. On a Solar
-device a circuit feeds, PV Power therefore reads what `power_entity_id` does. An additional inverter's device carries PV Power where a circuit feeds it, and an
-additional battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own.
+device a circuit feeds, `power_entity_id` names that PV Power. An additional inverter's device carries PV Power where a circuit feeds it, and an additional
+battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own, or had none when that row was first built.
 
 ### Errors
 

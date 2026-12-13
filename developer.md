@@ -587,9 +587,11 @@ beside each binding, and the sensor builder and the topology ask the same functi
   circuit holding its own card from a restored backup, there is none, and PV Power reads `power-flows/pv` as PV Power Flow does.
 - **`bess_binding.battery_card_feed`** answers the battery card: the bound battery's `feed_circuit_id`. Unbound or undecided, or bound to a battery no circuit
   feeds, Battery Power reads `power-flows/battery`.
-- **`bess_binding.own_card_feed`** answers a further battery's card: its `feed_circuit_id`, but only while the battery publishes no meter of its own
-  (`helpers.battery_has_own_meter`). A battery with a meter shows it as Meter Power, and two power rows on one card would show one reading twice. A further
-  inverter's card reads its `feed_circuit_id` wherever there is one.
+- **`bess_binding.own_card_feed`** answers a further battery's card: its `feed_circuit_id`, where the battery publishes no meter of its own
+  (`helpers.battery_has_own_meter`) or the registry already holds the row (`own_card_power_held`). A battery with a meter shows it as Meter Power, so a new
+  Battery Power is not built beside it. A battery whose meter is valued after the setup that built its Battery Power keeps that row while the circuit feeds it,
+  beside the Meter Power the next setup builds: a row a user has is not taken away, and is never left registered and unavailable. The meter is read at setup, so
+  the next setup is where Meter Power appears. A further inverter's card reads its `feed_circuit_id` wherever there is one.
 
 Each reads positive while its unit delivers to the house (`sensor_definitions._delivered`). The library gives `instant_power_w` in two frames. A breaker in the
 panel is into-the-device, so the reading is its negation: a producing inverter's generation circuit, and a discharging battery's breaker, read the same figure
@@ -601,7 +603,9 @@ keep the unique ids they had when they read the flows.
 The battery card can carry two rows that read the battery, Meter Power and Battery Power from its circuit, or one that reads the site. Which is the battery's
 own reading is decided beside the binding too (`bess_binding.battery_card_power_unique_id`): Meter Power where the battery values its meter, else Battery Power
 where it reads a feeding circuit, else none. The topology's `battery` block names it as `power_entity_id`, so the card never picks between the rows by name or
-suffix.
+suffix. The `solar` block's `power_entity_id` names a fed unit's PV Power on its own device the same way (`pv_binding.solar_card_power_unique_id`,
+`pv_binding.inverter_card_power_unique_id`), and falls back to the feeding circuit's own Power where that row is not registered or is disabled. A block never
+names a disabled row, which has no state for the tile to show.
 
 An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
 inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.

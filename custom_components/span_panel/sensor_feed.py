@@ -5,8 +5,8 @@ circuit that feeds the unit the card describes, where the card's binding names
 one (`pv_binding.solar_card_feed`, `bess_binding.battery_card_feed`), and the
 panel's power flow otherwise (`SpanPanelPowerSensor`). A further inverter's card
 gains PV Power where a circuit feeds it, and a further battery's card Battery
-Power where a circuit feeds it and it has no meter of its own
-(`bess_binding.own_card_feed`).
+Power where a circuit feeds it and it has no meter of its own, or the row is
+already registered (`bess_binding.own_card_feed`).
 
 The circuit is chosen once per setup. Its reading passes the gate the
 circuit's own Power passes (`circuit.instant_power_w`), and is shown as the
@@ -32,7 +32,11 @@ from .helpers import (
 )
 from .sensor_base import SpanSensorBase
 from .sensor_definitions import SpanPanelCircuitsSensorEntityDescription
-from .sensor_panel import PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES, power_attributes
+from .sensor_panel import (
+    PANEL_POWER_SENSOR_UNRECORDED_ATTRIBUTES,
+    PowerAttributes,
+    power_attributes,
+)
 
 
 class SpanFeedPowerSensor(
@@ -73,7 +77,7 @@ class SpanFeedPowerSensor(
         return snapshot.circuits[self._feed_circuit_id]
 
     @property
-    def extra_state_attributes(self) -> dict[str, int | float | None]:
+    def extra_state_attributes(self) -> PowerAttributes:
         """Return the voltage and the amperage the reading implies, as the panel's power sensors do."""
         return power_attributes(self.native_value)
 

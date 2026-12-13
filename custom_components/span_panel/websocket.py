@@ -295,6 +295,7 @@ async def handle_panel_topology(
 
     # Build sub-devices section from devices linked via via_device_id.
     sub_devices: dict[str, SubDeviceRecord] = {}
+    own_reading = functools.partial(_enabled_sensor, entity_registry, config_entry_id)
 
     # Matched against the panel device itself rather than the id the request
     # carried: they differ when that id was saved before 2026.8, and every
@@ -326,15 +327,17 @@ async def handle_panel_topology(
             },
         )
         solar = _solar_block(
-            dev, runtime_data, snapshot, circuit_power, panel_entities.get("pv_power")
+            dev,
+            runtime_data,
+            snapshot,
+            circuit_power,
+            own_reading,
+            panel_entities.get("pv_power"),
         )
         if solar is not None:
             record["solar"] = solar
         battery = _battery_block(
-            dev,
-            runtime_data,
-            functools.partial(entity_id_in_entry, entity_registry, config_entry_id, "sensor"),
-            panel_entities.get("battery_power"),
+            dev, runtime_data, own_reading, panel_entities.get("battery_power")
         )
         if battery is not None:
             record["battery"] = battery
@@ -458,20 +461,37 @@ def _classify_sub_device(device_entry: dr.DeviceEntry, panel_identifier: str) ->
     return "unknown"
 
 
+def _enabled_sensor(registry: er.EntityRegistry, entry_id: str, unique_id: str) -> str | None:
+    """Return the entity id of this entry's sensor under `unique_id`, or None where it is not registered or is disabled.
+
+    What a block names as a unit's own reading, which the card's tile heads
+    with: a disabled row has no state to show, so the block falls back as if
+    it were not there.
+    """
+    entity_id = entity_id_in_entry(registry, entry_id, "sensor", unique_id)
+    if entity_id is None:
+        return None
+    entry = registry.async_get(entity_id)
+    return None if entry is None or entry.disabled_by is not None else entity_id
+
+
 def _solar_block(
     device: dr.DeviceEntry,
     runtime_data: SpanPanelRuntimeData,
     live: SpanPanelSnapshot,
     circuit_power: Mapping[str, str],
+    entity_id_of: Callable[[str], str | None],
     site_power_entity_id: str | None,
 ) -> SolarTopology | None:
     """Return the `solar` block for a PV device; see `solar_topology`.
 
     Structure is the setup snapshot's, from which the devices and the binding
-    were built; identity and `circuit_power` come from the live one. A circuit
-    gone from the live snapshot before the reload it causes therefore gives
-    `power_entity_id: None` for that moment, which the card shows as no
-    individual reading. That is accepted.
+    were built; identity and `circuit_power` come from the live one.
+    `power_entity_id` is the unit's PV Power where it is live, which stays
+    registered while its circuit leaves the panel and reads unavailable until
+    the reload. Only the fallback to the circuit's own Power reads the live
+    circuits, so it gives `power_entity_id: None` for that moment, which the
+    card shows as no individual reading. That is accepted.
     """
     setup = runtime_data.setup_snapshot
     for domain, identifier in device.identifiers:
@@ -485,6 +505,7 @@ def _solar_block(
                 setup,
                 live,
                 circuit_power,
+                entity_id_of,
                 site_power_entity_id,
             )
     return None

@@ -826,7 +826,7 @@
       "solar": {
         "feed_circuit_id": "8a562bd10fb843842670080af2bbb983",
         "model": "IQ7PLUS-72-x-US-&",
-        "power_entity_id": "sensor.span_panel_commissioned_pv_system_power",
+        "power_entity_id": "sensor.span_panel_solar_pv_power",
         "role": "site",
         "site_power_entity_id": "sensor.span_panel_pv_power_flow",
         "vendor": "Enphase Energy"

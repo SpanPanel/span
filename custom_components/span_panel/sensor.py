@@ -18,6 +18,7 @@ from .bess_binding import (
     battery_card_reads_a_battery,
     own_battery_cards,
     own_card_feed,
+    own_card_power_held,
 )
 from .const import (
     CONF_DEVICE_NAME,
@@ -534,11 +535,13 @@ def create_battery_unit_sensors(
 
     The battery card's sensors, read from that battery: state of charge, the
     metadata, and the telemetry the battery publishes, gated as the battery
-    card gates its own. Battery Power only where a circuit feeds the battery
-    and it has no meter of its own (`own_card_feed`), read from that circuit:
-    the site's battery flow is not this battery's.
+    card gates its own. Battery Power only where a circuit feeds the battery,
+    read from that circuit, and either the battery has no meter of its own or
+    the registry already holds the row (`own_card_feed`): the site's battery
+    flow is not this battery's.
     """
     entities: list[SpanBessUnitSensor | SpanBessUnitPowerSensor] = []
+    registry = er.async_get(coordinator.hass)
     for card in own_battery_cards(
         coordinator.config_entry.runtime_data.bess_binding,
         snapshot,
@@ -551,7 +554,12 @@ def create_battery_unit_sensors(
             descriptions.extend(
                 desc for desc in BESS_TELEMETRY_SENSORS if desc.value_fn(card.battery) is not None
             )
-        feed = own_card_feed(card.battery)
+        feed = own_card_feed(
+            card.battery,
+            power_row_held=own_card_power_held(
+                registry, coordinator.config_entry.entry_id, snapshot.serial_number, card.key
+            ),
+        )
         if feed is not None:
             entities.append(
                 SpanBessUnitPowerSensor(
