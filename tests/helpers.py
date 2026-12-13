@@ -111,6 +111,13 @@ def shown_values(schema: vol.Schema) -> dict[str, object]:
     return {name: value for name, value in suggested.items() if name not in hidden}
 
 
+UNSET: Final = DeviceInfo().serial_number
+"""What a `DeviceInfo` field holds where nothing set it, which Core leaves alone on a device it has.
+
+Read off Core rather than imported by name: Core 2026.12 renamed the sentinel
+and deprecated the old names.
+"""
+
 PANEL_SETTINGS_STORAGE_KEY: Final = "span_panel_settings"
 """Where the options flow stores the domain-level sidebar panel settings."""
 

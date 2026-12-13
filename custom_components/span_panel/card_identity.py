@@ -29,16 +29,17 @@ and with a fallback manufacturer and model where it has published neither, so
 a new card never shows neither. Fallbacks are never written to a card that
 exists.
 
-Core is what makes the rule expressible: it writes every set `DeviceInfo`
-field to a device it already has, `None` included, which clears it, and
-leaves only an unset (UNDEFINED) field alone.
+Core is what makes the rule expressible: it writes every `DeviceInfo` field
+and every `async_update_device` argument it is given to a device it already
+has, `None` included, which clears it, and leaves alone every one it is not
+given. So a row left alone is one left out (`IdentityRows`), and nothing here
+names Core's sentinel for an unset field.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import Final, Literal, NotRequired, ReadOnly, TypedDict
 
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from span_panel_api import (
     SpanBatterySnapshot,
     SpanEvseSnapshot,
@@ -46,34 +47,47 @@ from span_panel_api import (
     SpanPVSnapshot,
 )
 
+type IdentityRow = Literal["manufacturer", "model", "serial_number", "hw_version", "sw_version"]
+"""An identity row a card can show, named as `DeviceInfo` and `async_update_device` name it."""
 
-@dataclass(frozen=True, slots=True)
-class CardIdentity:
+IDENTITY_ROWS: Final[tuple[IdentityRow, ...]] = (
+    "manufacturer",
+    "model",
+    "serial_number",
+    "hw_version",
+    "sw_version",
+)
+
+
+class CardIdentity(TypedDict):
     """The identity rows a sub-device's card shows, as the panel publishes them now.
 
-    None for a row the panel has not published. UNDEFINED for a row the card
-    does not show at all: the Solar and inverter cards show no serial, and
-    only the MID's shows a hardware revision. Those are never written,
-    whatever the panel publishes.
+    None for a row the panel has not published. A row the card does not show
+    at all is absent: the Solar and inverter cards show no serial, and only
+    the MID's shows a hardware revision. Those are never written, whatever
+    the panel publishes.
+    """
+
+    manufacturer: ReadOnly[str | None]
+    model: ReadOnly[str | None]
+    serial_number: ReadOnly[NotRequired[str | None]]
+    """Stripped of surrounding whitespace (`_serial`): what is written, and what is compared."""
+    hw_version: ReadOnly[NotRequired[str | None]]
+    sw_version: ReadOnly[str | None]
+
+
+class IdentityRows(TypedDict, total=False):
+    """What to write to each identity row: a value, or None to clear it. A row absent is left as the registry stores it.
+
+    Keyed as `DeviceInfo` and `async_update_device` take them, so it is passed
+    to either as keyword arguments.
     """
 
     manufacturer: str | None
     model: str | None
-    serial_number: str | None | UndefinedType
-    """Stripped of surrounding whitespace (`_serial`): what is written, and what is compared."""
-    hw_version: str | None | UndefinedType
+    serial_number: str | None
+    hw_version: str | None
     sw_version: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class IdentityRows:
-    """What to write to each identity row: a value, None to clear it, or UNDEFINED to leave it."""
-
-    manufacturer: str | None | UndefinedType
-    model: str | None | UndefinedType
-    serial_number: str | None | UndefinedType
-    hw_version: str | None | UndefinedType
-    sw_version: str | None | UndefinedType
 
 
 def battery_identity(battery: SpanBatterySnapshot) -> CardIdentity:
@@ -83,7 +97,6 @@ def battery_identity(battery: SpanBatterySnapshot) -> CardIdentity:
         # `model` is the human designation, which the BESS publishes as `info/model`.
         model=battery.model,
         serial_number=_serial(battery.serial_number),
-        hw_version=UNDEFINED,
         sw_version=battery.software_version,
     )
 
@@ -110,7 +123,6 @@ def evse_identity(evse: SpanEvseSnapshot) -> CardIdentity:
         manufacturer=evse.vendor_name,
         model=evse.model,
         serial_number=_serial(evse.serial_number),
-        hw_version=UNDEFINED,
         sw_version=evse.software_version,
     )
 
@@ -124,8 +136,6 @@ def pv_identity(pv: SpanPVSnapshot) -> CardIdentity:
     return CardIdentity(
         manufacturer=pv.vendor_name,
         model=pv.model,
-        serial_number=UNDEFINED,
-        hw_version=UNDEFINED,
         sw_version=pv.software_version,
     )
 
@@ -142,9 +152,9 @@ def _serial(value: str | None) -> str | None:
     return stripped or None
 
 
-def published(value: str | None) -> str | UndefinedType:
-    """Return a value the panel publishes, or UNDEFINED where it publishes none (None or an empty string)."""
-    return value if value else UNDEFINED
+def _published(value: str | None) -> str | None:
+    """Return a value the panel publishes, or None where it publishes none (None or an empty string)."""
+    return value or None
 
 
 def is_another_unit(identity: CardIdentity, stored_serial: str | None) -> bool:
@@ -155,54 +165,38 @@ def is_another_unit(identity: CardIdentity, stored_serial: str | None) -> bool:
     Compared stripped, as the published one already is (`_serial`), so a
     serial stored before it was stripped is not taken for another unit.
     """
-    serial = identity.serial_number
-    if serial is UNDEFINED:
-        return False
-    current = published(serial)
+    current = _published(identity.get("serial_number"))
     stored = stored_serial.strip() if stored_serial else ""
-    return current is not UNDEFINED and bool(stored) and current != stored
+    return current is not None and bool(stored) and current != stored
 
 
 def rows_for_existing(identity: CardIdentity, stored_serial: str | None) -> IdentityRows:
     """Return what to write to a card the entry already has, whose stored serial is `stored_serial`.
 
     A published value always; for an unpublished one, None where the card now
-    describes another unit (`is_another_unit`), else UNDEFINED, so the stored
-    value stands. A row the card does not show is always UNDEFINED.
+    describes another unit (`is_another_unit`), else nothing, so the stored
+    value stands. A row the card does not show is never in it.
     """
     another_unit = is_another_unit(identity, stored_serial)
-
-    def row(value: str | None | UndefinedType) -> str | None | UndefinedType:
-        if value is UNDEFINED:
-            return UNDEFINED
-        current = published(value)
-        if current is UNDEFINED and another_unit:
-            return None
-        return current
-
-    return IdentityRows(
-        manufacturer=row(identity.manufacturer),
-        model=row(identity.model),
-        serial_number=row(identity.serial_number),
-        hw_version=row(identity.hw_version),
-        sw_version=row(identity.sw_version),
-    )
+    rows = IdentityRows()
+    for row in IDENTITY_ROWS:
+        if row not in identity:
+            continue
+        value = _published(identity[row])
+        if value is not None or another_unit:
+            rows[row] = value
+    return rows
 
 
 def rows_for_new(
     identity: CardIdentity, fallback_manufacturer: str, fallback_model: str
 ) -> IdentityRows:
     """Return what a new card is created with: what the panel publishes, and the fallbacks where it has no manufacturer or model."""
-    manufacturer = published(identity.manufacturer)
-    model = published(identity.model)
-
-    def row(value: str | None | UndefinedType) -> str | UndefinedType:
-        return UNDEFINED if value is UNDEFINED else published(value)
-
-    return IdentityRows(
-        manufacturer=fallback_manufacturer if manufacturer is UNDEFINED else manufacturer,
-        model=fallback_model if model is UNDEFINED else model,
-        serial_number=row(identity.serial_number),
-        hw_version=row(identity.hw_version),
-        sw_version=row(identity.sw_version),
+    rows = IdentityRows(
+        manufacturer=_published(identity["manufacturer"]) or fallback_manufacturer,
+        model=_published(identity["model"]) or fallback_model,
     )
+    for row in IDENTITY_ROWS:
+        if row not in rows and (value := _published(identity.get(row))) is not None:
+            rows[row] = value
+    return rows

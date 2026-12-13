@@ -40,12 +40,13 @@ import logging
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from span_panel_api import SpanPanelSnapshot
 
 from .bess_binding import battery_for
 from .card_identity import (
+    IDENTITY_ROWS,
     CardIdentity,
+    IdentityRows,
     battery_identity,
     evse_identity,
     mid_identity,
@@ -105,11 +106,20 @@ def _cards(
             yield (DOMAIN, pv_inverter_device_identifier(serial, key)), pv_identity(inverter)
 
 
-def _changed(row: str | None | UndefinedType, stored: str | None) -> str | None | UndefinedType:
-    """Return `row` where it would change what the registry stores, else UNDEFINED, so no call is made for nothing."""
-    if row is UNDEFINED or row == stored:
-        return UNDEFINED
-    return row
+def _changes(rows: IdentityRows, device: dr.DeviceEntry) -> IdentityRows:
+    """Return the rows of `rows` that would change what `device` stores, so no call is made for nothing."""
+    stored = IdentityRows(
+        manufacturer=device.manufacturer,
+        model=device.model,
+        serial_number=device.serial_number,
+        hw_version=device.hw_version,
+        sw_version=device.sw_version,
+    )
+    changes = IdentityRows()
+    for row in IDENTITY_ROWS:
+        if row in rows and rows[row] != stored[row]:
+            changes[row] = rows[row]
+    return changes
 
 
 @callback
@@ -130,23 +140,8 @@ def async_follow_sub_device_identity(
         device = registry.async_get_device_by_identifier(identifier, entry.entry_id)
         if device is None:
             continue
-        rows = rows_for_existing(now, device.serial_number)
-        manufacturer = _changed(rows.manufacturer, device.manufacturer)
-        model = _changed(rows.model, device.model)
-        serial_number = _changed(rows.serial_number, device.serial_number)
-        hw_version = _changed(rows.hw_version, device.hw_version)
-        sw_version = _changed(rows.sw_version, device.sw_version)
-        if all(
-            value is UNDEFINED
-            for value in (manufacturer, model, serial_number, hw_version, sw_version)
-        ):
+        changes = _changes(rows_for_existing(now, device.serial_number), device)
+        if not changes:
             continue
         _LOGGER.debug("Following the panel's published identity for device %s", identifier[1])
-        registry.async_update_device(
-            device.id,
-            manufacturer=manufacturer,
-            model=model,
-            serial_number=serial_number,
-            hw_version=hw_version,
-            sw_version=sw_version,
-        )
+        registry.async_update_device(device.id, **changes)

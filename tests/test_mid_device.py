@@ -10,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from homeassistant.helpers.typing import UNDEFINED
 from span_panel_api import SpanMidSnapshot, SpanPanelSnapshot
 
 from custom_components.span_panel.helpers import detect_capabilities, has_mid
@@ -21,6 +20,7 @@ from custom_components.span_panel.util import mid_device_info
 
 from .adapter_fixtures import schema_one_snapshot, schema_one_tree
 from .factories import SpanPanelSnapshotFactory
+from .helpers import UNSET
 
 MID_DEVICE = "bess-mid"
 """The capture's MID, which it declares as a child of the BESS."""
@@ -98,8 +98,8 @@ def test_the_mid_becomes_its_own_device_hung_off_the_panel() -> None:
     # _a_producer_publishes` covers the other. The fallback is what a new card is
     # created with; a card that exists keeps what it stores (`card_identity`).
     assert info.model == "Microgrid Interconnect Device"
-    assert info.sw_version is UNDEFINED
-    assert info.hw_version is UNDEFINED
+    assert info.sw_version is UNSET
+    assert info.hw_version is UNSET
 
 
 def test_the_mid_carries_grid_state_and_nothing_already_surfaced() -> None:
@@ -214,5 +214,5 @@ def test_an_unpublished_revision_leaves_the_row_unset_rather_than_blanking_it() 
         panel_device_id="panel-device-id",
     ).device_info(None)
 
-    assert info.sw_version is UNDEFINED
-    assert info.hw_version is UNDEFINED
+    assert info.sw_version is UNSET
+    assert info.hw_version is UNSET

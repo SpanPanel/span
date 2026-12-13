@@ -539,9 +539,9 @@ The follower, besides, writes only to a device the entry already has, looked up 
 creates or removes a device, never writes a fallback, never writes a name, and calls the registry only for a row that would change.
 
 Setup gets the rule through the registry's own semantics. Core writes every set `DeviceInfo` field to a device it already has, and a `None` is a value it
-writes, clearing what the device stores; only an unset (UNDEFINED) field leaves it alone. So each builder in `util` returns a `SubDeviceInfo` rather than a
-`DeviceInfo`, and `util.resolve_sub_device_info` makes it one against the device the entry stores for it, if any: a new card gets what the panel publishes and a
-fallback manufacturer and model where it publishes neither; a stored one gets `card_identity`'s rows, UNDEFINED wherever the stored value stands. Every caller
+writes, clearing what the device stores; only a field left out leaves it alone. So each builder in `util` returns a `SubDeviceInfo` rather than a `DeviceInfo`,
+and `util.resolve_sub_device_info` makes it one against the device the entry stores for it, if any: a new card gets what the panel publishes and a fallback
+manufacturer and model where it publishes neither; a stored one gets `card_identity`'s rows, which leave out every row whose stored value stands. Every caller
 has to go through it, because a `SubDeviceInfo` is not a `DeviceInfo`. The fallbacks are written only when a card is created, and the first snapshot that
 carries the real values replaces them.
 

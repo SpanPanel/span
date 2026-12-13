@@ -18,8 +18,6 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from homeassistant.helpers.typing import UNDEFINED
-
 from custom_components.span_panel.binary_sensor import (
     _EV_CONNECTED_STATUSES,
     EVSE_BINARY_SENSORS,
@@ -39,6 +37,7 @@ from .factories import (
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
 )
+from .helpers import UNSET
 
 
 class TestEvseDetection:
@@ -227,7 +226,7 @@ class TestEvseDeviceInfo:
     def test_evse_device_info_no_serial(self):
         evse = SpanEvseSnapshotFactory.create(serial_number=None)
         card = evse_device_info("panel-serial", evse, "Span Panel", panel_device_id="pd")
-        assert card.device_info(None).serial_number is UNDEFINED
+        assert card.device_info(None).serial_number is UNSET
 
 
 class TestEvseStatusOptions:

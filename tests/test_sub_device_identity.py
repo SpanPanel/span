@@ -25,7 +25,6 @@ from unittest.mock import MagicMock, patch
 
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
-from homeassistant.helpers.typing import UNDEFINED
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import SpanMqttClient, SpanPanelSnapshot
@@ -69,7 +68,7 @@ from .adapter_fixtures import (
 )
 from .captures_replay import RetainedTree, with_battery_like
 from .factories import bess_binding_for, pv_binding_for
-from .helpers import PANEL_NAME, register_panel_device
+from .helpers import PANEL_NAME, UNSET, register_panel_device
 from .replayed_panel import Panel as ReplayedPanel, replayed_panels
 
 MID_DEVICE = "bess-mid"
@@ -697,6 +696,28 @@ async def test_setup_registers_a_replaced_battery_as_the_new_unit(hass: HomeAssi
     assert again.name == card.name
 
 
+
+async def test_a_row_the_card_does_not_show_is_kept_for_another_unit(hass: HomeAssistant) -> None:
+    """A replaced unit clears the rows its card shows and does not publish, never a row the card does not show.
+
+    The battery card shows no hardware revision, so whatever the registry
+    stores there is not the panel's to clear, even once a changed serial says
+    the card describes another unit.
+    """
+    panel = _Panel(hass, schema_one_snapshot())
+    card = panel.battery_card()
+    panel.registry.async_update_device(card.id, hw_version="rev-stored")
+    tree = schema_one_tree()
+    tree[BESS_DEVICE]["info/serial-number"] = "EXAMPLE-BESS-40T-009"
+    del tree[BESS_DEVICE]["info/firmware-version"]
+
+    await panel.push(schema_one_snapshot(tree))
+
+    after = panel.device(card.id)
+    assert after.serial_number == "EXAMPLE-BESS-40T-009"
+    assert after.sw_version is None
+    assert after.hw_version == "rev-stored"
+
 def _sub_device_identifiers(snapshot: SpanPanelSnapshot) -> dict[str, tuple[str, str]]:
     """Return the identifier of every card the capture's setup builds, by what it describes.
 
@@ -872,9 +893,11 @@ def test_each_card_follows_exactly_the_values_its_builder_shows() -> None:
     for card, (info, identity) in pairs.items():
         for row in IDENTITY_ROWS:
             shown = getattr(info.device_info(None), row)
-            followed = getattr(identity, row)
-            if followed is not UNDEFINED:
-                assert isinstance(followed, str) and followed, (
-                    f"the capture publishes no {row} for the {card}, so the comparison proves nothing"
-                )
+            if row not in identity:
+                assert shown is UNSET, (card, row)
+                continue
+            followed = identity[row]
+            assert isinstance(followed, str) and followed, (
+                f"the capture publishes no {row} for the {card}, so the comparison proves nothing"
+            )
             assert shown == followed, (card, row)

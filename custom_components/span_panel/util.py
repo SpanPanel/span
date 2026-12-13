@@ -14,7 +14,6 @@ from homeassistant.helpers.device_registry import (
     DeviceRegistry,
     async_get as async_get_device_registry,
 )
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 from span_panel_api import (
     SpanBatterySnapshot,
     SpanCircuitSnapshot,
@@ -29,7 +28,6 @@ from .card_identity import (
     battery_identity,
     evse_identity,
     mid_identity,
-    published,
     pv_identity,
     rows_for_existing,
     rows_for_new,
@@ -305,24 +303,18 @@ class SubDeviceInfo:
 
         Identity rows by `card_identity`'s rule: for a new card, what the panel
         publishes with the fallbacks; for a stored one, only what may be
-        written over what it stores. Core leaves every UNDEFINED field alone.
+        written over what it stores. Core leaves every field it is not given
+        alone, the name of a stored card built from a fallback included.
         """
-        if stored is None:
-            rows = rows_for_new(self.identity, self.fallback_manufacturer, self.fallback_model)
-            name: str | UndefinedType = self.name
-        else:
-            rows = rows_for_existing(self.identity, stored.serial_number)
-            name = UNDEFINED if self.name_from_fallback else self.name
-        return DeviceInfo(
-            identifiers={self.identifier},
-            name=name,
-            manufacturer=rows.manufacturer,
-            model=rows.model,
-            serial_number=rows.serial_number,
-            hw_version=rows.hw_version,
-            sw_version=rows.sw_version,
-            via_device_id=self.via_device_id,
+        rows = (
+            rows_for_new(self.identity, self.fallback_manufacturer, self.fallback_model)
+            if stored is None
+            else rows_for_existing(self.identity, stored.serial_number)
         )
+        info = DeviceInfo(identifiers={self.identifier}, via_device_id=self.via_device_id, **rows)
+        if stored is None or not self.name_from_fallback:
+            info.name = self.name
+        return info
 
 
 def resolve_sub_device_info(
@@ -548,7 +540,7 @@ def evse_device_info(
     return SubDeviceInfo(
         identifier=(DOMAIN, evse_device_identifier(panel_identifier, evse.node_id)),
         name=evse_display_name(evse, panel_name, display_suffix),
-        name_from_fallback=published(evse.model) is UNDEFINED,
+        name_from_fallback=not evse.model,
         via_device_id=panel_device_id,
         identity=evse_identity(evse),
         fallback_manufacturer="SPAN",

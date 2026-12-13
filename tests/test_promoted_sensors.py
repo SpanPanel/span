@@ -40,7 +40,6 @@ from custom_components.span_panel.sensor_definitions import (
 )
 from custom_components.span_panel.util import bess_device_info
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.typing import UNDEFINED
 
 from .adapter_fixtures import add_grid_forming_inverter, schema_one_snapshot, schema_one_tree
 from .factories import (
@@ -48,6 +47,7 @@ from .factories import (
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
 )
+from .helpers import UNSET
 
 PANEL_DIAGNOSTIC_SENSORS = (
     L1_VOLTAGE_SENSOR,
@@ -257,8 +257,8 @@ class TestBessDeviceInfo:
         info = bess_device_info("serial", battery, "Panel", panel_device_id="pd").device_info(None)
         assert info.manufacturer == "Unknown"
         assert info.model == "Battery Storage"
-        assert info.serial_number is UNDEFINED
-        assert info.sw_version is UNDEFINED
+        assert info.serial_number is UNSET
+        assert info.sw_version is UNSET
 
 
 class TestBessMetadataSensorDefinitions:

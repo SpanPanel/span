@@ -68,7 +68,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, TypedDict
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.generated import languages
@@ -79,7 +79,6 @@ from homeassistant.helpers import (
     issue_registry as ir,
     translation,
 )
-from homeassistant.helpers.typing import UNDEFINED, UndefinedType
 
 from .const import DOMAIN
 from .entity_resolver import entity_id_in_entry
@@ -112,6 +111,17 @@ _NAMES: Final = "names"
 _AREAS: Final = "areas"
 _ENABLED: Final = "enabled"
 """The notice's lists: each placeholder's name, and the key its lines are kept under in the issue's data."""
+
+
+class _AreaKept(TypedDict, total=False):
+    """The card's area, for a moved row whose card was in another area than the panel's device, so the row stays where it was.
+
+    Absent otherwise, and the row takes the panel's device's area, as a row
+    with none of its own does. Passed to `async_update_entity` as keyword
+    arguments, which leaves an area it is not given alone.
+    """
+
+    area_id: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,16 +258,16 @@ async def async_move_power_flows_to_panel(
             registry.async_update_entity(row.entity_id, device_id=panel_device_id)
             continue
         card_area = dr.async_get_effective_area_id(hass, card)
-        area: str | UndefinedType = (
-            card_area if card_area is not None and card_area != panel_area else UNDEFINED
+        area: _AreaKept = (
+            {"area_id": card_area} if card_area is not None and card_area != panel_area else {}
         )
         name_key = _name_key(flow.card_named)
         registry.async_update_entity(
             row.entity_id,
             device_id=panel_device_id,
-            area_id=area,
             translation_key=flow.card_named.translation_key,
             original_name=labels[name_key],
+            **area,
         )
         registry.async_get_or_create(
             "sensor", DOMAIN, row.unique_id, object_id_base=id_bases[name_key]
