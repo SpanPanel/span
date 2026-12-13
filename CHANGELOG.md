@@ -70,7 +70,7 @@ See the README.md for an explanation of the new attributes.
   a restart could give it a second device whose entities end in `_2`.
 - **Deleting the device of a battery, EV charger, solar inverter or microgrid interconnect that the panel no longer reports now keeps it deleted**, including a
   Battery or Solar device whose unit was replaced, while a device the panel still reports can't be deleted, since it would return at the next restart.
-- A panel you add after renaming another panel's entry no longer takes that panel's name, which gave its entity IDs a `_2` ending.
+- **A panel you add after renaming another panel's entry no longer takes that panel's name, which gave its entity IDs a `_2` ending.**
 
 ## [2.3.4] - 11/2026
 
