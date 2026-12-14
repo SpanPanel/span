@@ -2381,7 +2381,7 @@ wheels = [
 
 [[package]]
 name = "span"
-version = "2.4.0b3"
+version = "2.4.0b4"
 source = { virtual = "." }
 dependencies = [
     { name = "homeassistant" },
