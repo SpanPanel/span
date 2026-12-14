@@ -35,7 +35,6 @@ from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.httpx_client import create_async_httpx_client
-from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 import httpx
 import pytest
@@ -46,7 +45,6 @@ from custom_components.span_panel.const import CONF_HTTP_PORT, DOMAIN
 
 # One TEST-NET-1 address per case, each used by no other test in this suite.
 ZEROCONF_HOST: Final = "192.0.2.41"
-SUPERVISOR_HOST: Final = "192.0.2.42"
 USER_HOST: Final = "192.0.2.43"
 
 PANEL_SERIAL: Final = "sp3-synthetic-0041"
@@ -151,25 +149,6 @@ async def _discover_by_zeroconf(hass: HomeAssistant, host: str) -> ConfigFlowRes
     )
 
 
-async def _discover_by_supervisor(hass: HomeAssistant, host: str) -> ConfigFlowResult:
-    """Discover a panel through an add-on, which publishes the ports it allocated."""
-    return await hass.config_entries.flow.async_init(
-        DOMAIN,
-        context={"source": config_entries.SOURCE_HASSIO},
-        data=HassioServiceInfo(
-            config={
-                "host": host,
-                "port": 9090,
-                "https_port": 9443,
-                "serial": PANEL_SERIAL,
-            },
-            name="SPAN Panel Simulator",
-            slug="span_panel_simulator",
-            uuid="synthetic-uuid-0041",
-        ),
-    )
-
-
 async def _add_by_hand(hass: HomeAssistant, host: str) -> ConfigFlowResult:
     """Submit the user step with a moved HTTP port.
 
@@ -192,9 +171,6 @@ type StepDriver = Callable[[HomeAssistant, str], Awaitable[ConfigFlowResult]]
     ("drive", "host", "next_step"),
     [
         pytest.param(_discover_by_zeroconf, ZEROCONF_HOST, "confirm_discovery", id="zeroconf"),
-        pytest.param(
-            _discover_by_supervisor, SUPERVISOR_HOST, "confirm_discovery", id="supervisor"
-        ),
         pytest.param(_add_by_hand, USER_HOST, "panel_https_port", id="user"),
     ],
 )

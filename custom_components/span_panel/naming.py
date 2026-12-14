@@ -31,15 +31,23 @@ label can be reworded without touching a single id.
 
 `CIRCUIT_SUFFIX_MAPPING` in `id_builder` builds unique ids and is closed; the
 tables here govern entity ids only.
+
+The panel's part of an id, where the user's format has one, is its device's
+name (`panel_device_name`), which a new panel takes from `unused_panel_name`.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
-from homeassistant.helpers import entity_registry as er
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import slugify
+
+from .const import CONF_DEVICE_NAME, DOMAIN
 
 ENTITY_ID_SUFFIX_FORMS: dict[str, frozenset[str]] = {
     "power": frozenset({"power", "current_power"}),
@@ -538,3 +546,97 @@ def trim_leading_circuit_name(name: str, circuit_name: str) -> str | None:
     if not first_word.islower():
         return rest
     return rest[0].upper() + rest[1:]
+
+
+def is_blank_name(name: str) -> bool:
+    """Whether `name` names nothing: empty, or spaces alone.
+
+    Home Assistant takes any string as an entry's title
+    (`config_entries/update`), so a user can empty one or leave it spaces.
+    Such a title is no panel's name: setup retitles an entry that has one
+    before anything reads the panel's name (`panel_device_name`).
+    """
+    return not name.strip()
+
+
+def panel_device_name(entry: ConfigEntry) -> str:
+    """Name the entry's panel device: the `device_name` the entry stored, else its title.
+
+    The one source for it, read by setup where it registers the device, by
+    every entity's device info, which Home Assistant writes to the device's
+    `name` before it composes an entity ID from it, and by each sub-device
+    named after the panel ("Span Panel Battery").
+
+    An entry from before 1.20 stored no `device_name` and is named by its
+    title. The stored name is never blank: its only writer, the config flow,
+    has always stored "Span Panel" or "Span Simulator", numbered (today through
+    `unused_panel_name`), and a user cannot edit entry data. Nor is the title:
+    every reader runs in setup after it retitles an entry whose title is blank
+    (`is_blank_name`), or in a platform setup that follows, and a title emptied
+    while the entry is loaded reloads it before anything reads the name again.
+    A name is returned as it is, spaces around it included: a device holds the
+    name it was given, and trimming it would rename a device whose title was
+    never emptied.
+    """
+    stored = entry.data.get(CONF_DEVICE_NAME)
+    if isinstance(stored, str):
+        return stored
+    return entry.title
+
+
+type PanelBaseName = Literal["Span Panel", "SPAN Panel"]
+"""The names a panel's name is numbered from.
+
+Never blank, so neither is any name numbered from one.
+"""
+
+
+def unused_panel_name(
+    hass: HomeAssistant, base_name: PanelBaseName, *, besides: ConfigEntry | None = None
+) -> str:
+    """Name a panel: `base_name`, else `base_name 2`, `3`, ..., the first no existing SPAN entry holds.
+
+    The name becomes the entry's title, and for a new entry its stored
+    `device_name` and so its panel device's name, from which Home Assistant
+    composes the entity IDs on the panel. So a name is held where its
+    entity-ID form, Core's `slugify`, is that of any name an existing entry or
+    its panel device goes by (`_panel_names`), whether or not the entry is
+    loaded. `besides` is an existing entry being named, whose own names are not
+    held against it. Comparing titles alone let a panel added after another
+    was retitled take that one's device name, and its entity IDs then took
+    Core's `_2` beside the other panel's.
+
+    Finite by construction: `len(held) + 2` candidates with distinct slugs
+    against at most `len(held)` held ones, so one is always free.
+    """
+    held = {slugify(name) for name in _panel_names(hass, besides)}
+    numbered = (f"{base_name} {number}" for number in range(2, len(held) + 3))
+    return next(name for name in (base_name, *numbered) if slugify(name) not in held)
+
+
+def _panel_names(hass: HomeAssistant, besides: ConfigEntry | None) -> Iterator[str]:
+    """Every name each SPAN entry's panel goes by, but for the entry `besides`.
+
+    The entry's title and the `device_name` it stored, which part ways when the
+    entry is retitled, and its panel device's `name` and the `name_by_user` the
+    user gave it, which is the one Core composes entity IDs from. The device is
+    found by its identifier, the panel's serial, within the entry, as setup
+    registers it.
+    """
+    registry = dr.async_get(hass)
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        if besides is not None and entry.entry_id == besides.entry_id:
+            continue
+        yield entry.title
+        stored = entry.data.get(CONF_DEVICE_NAME)
+        if isinstance(stored, str):
+            yield stored
+        if entry.unique_id is None:
+            continue
+        device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+        if device is None:
+            continue
+        if device.name is not None:
+            yield device.name
+        if device.name_by_user is not None:
+            yield device.name_by_user

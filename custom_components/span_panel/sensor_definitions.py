@@ -16,7 +16,7 @@ first registration only, so existing installs keep them.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, NamedTuple
 
 from homeassistant.components.sensor import (
@@ -779,6 +779,33 @@ CIRCUIT_BREAKER_RATING_SENSOR: SpanPanelCircuitsSensorEntityDescription = (
 # BESS metadata sensors (on BESS sub-device)
 # ---------------------------------------------------------------------------
 
+UNIT_COUNT_ATTRIBUTE: Final = "unit_count"
+"""The nameplate sensors' attribute: how many physical units stand behind the battery or inverter."""
+
+
+def _no_unit_attributes(_unit: SpanBatterySnapshot | SpanPVSnapshot) -> dict[str, int]:
+    """Publish nothing beside the reading: every battery and PV metadata sensor but the nameplate ones."""
+    return {}
+
+
+def unit_count_attributes(unit: SpanBatterySnapshot | SpanPVSnapshot) -> dict[str, int]:
+    """Return the unit's count as its `unit_count` attribute, where it is valued.
+
+    The `attributes_fn` of the battery and PV Nameplate Capacity sensors.
+
+    The `connection/count` of the one circuit or lugs device naming the battery
+    or inverter, as the library reads it onto the unit's record. Omitted where
+    that connection declares no count or has not published one, where no
+    connection or more than one names the unit, and on a record describing
+    several units together: the library leaves `unit_count` `None` in each, so
+    an absent count is never shown as 0 or 1.
+
+    An attribute of the nameplate sensor rather than a sensor of its own: it
+    qualifies the rating beside it. It is read on every update, so a count the
+    panel publishes, changes or withdraws shows at once, with no reload.
+    """
+    return {} if unit.unit_count is None else {UNIT_COUNT_ATTRIBUTE: unit.unit_count}
+
 
 @dataclass(frozen=True)
 class SpanBessMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
@@ -791,7 +818,16 @@ class SpanBessMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
 class SpanBessMetadataSensorEntityDescription(
     SensorEntityDescription, SpanBessMetadataRequiredKeysMixin
 ):
-    """Describes a BESS metadata sensor entity."""
+    """Describes a BESS metadata sensor entity.
+
+    `attributes_fn` is carried on the description, as on
+    `SpanPcsSensorEntityDescription` and for its reason: one entity class renders
+    every sensor on a battery's card, and only the Nameplate Capacity carries the
+    unit count (`unit_count_attributes`).
+    """
+
+    attributes_fn: Callable[[SpanBatterySnapshot], dict[str, int]] = _no_unit_attributes
+    """What this sensor publishes beside its state, from the battery it reads. Empty for most."""
 
 
 @dataclass(frozen=True)
@@ -883,6 +919,7 @@ BESS_METADATA_SENSORS: tuple[
         native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
+        attributes_fn=unit_count_attributes,
         value_fn=lambda b: b.nameplate_capacity_kwh,
     ),
     SpanBessMetadataSensorEntityDescription(
@@ -898,20 +935,23 @@ BESS_METADATA_SENSORS: tuple[
     ),
 )
 
+BESS_METER_POWER_SENSOR: Final = SpanBessMetadataSensorEntityDescription(
+    key="meter_power",
+    field_path="battery.power_w",
+    translation_key="bess_meter_power",
+    device_class=SensorDeviceClass.POWER,
+    state_class=SensorStateClass.MEASUREMENT,
+    native_unit_of_measurement=UnitOfPower.WATT,
+    suggested_display_precision=0,
+    value_fn=lambda b: b.power_w,
+)
+"""Meter Power: the battery's own meter, discharge-positive; the first of `BESS_TELEMETRY_SENSORS`."""
+
 BESS_TELEMETRY_SENSORS: tuple[
     SpanBessMetadataSensorEntityDescription,
     SpanBessMetadataSensorEntityDescription,
 ] = (
-    SpanBessMetadataSensorEntityDescription(
-        key="meter_power",
-        field_path="battery.power_w",
-        translation_key="bess_meter_power",
-        device_class=SensorDeviceClass.POWER,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement=UnitOfPower.WATT,
-        suggested_display_precision=0,
-        value_fn=lambda b: b.power_w,
-    ),
+    BESS_METER_POWER_SENSOR,
     SpanBessMetadataSensorEntityDescription(
         key="communication_state",
         field_path="battery.communication_state",
@@ -983,6 +1023,28 @@ the BESS's own `$description`, and each sensor its Repair mention and its
 unavailability when the panel stops resolving the property.
 """
 
+BESS_UNIT_BATTERY_SENSOR: SpanBessMetadataSensorEntityDescription = (
+    SpanBessMetadataSensorEntityDescription(
+        key="battery_level",
+        field_path=BATTERY_SENSOR.field_path,
+        translation_key=BATTERY_SENSOR.translation_key,
+        native_unit_of_measurement=BATTERY_SENSOR.native_unit_of_measurement,
+        state_class=BATTERY_SENSOR.state_class,
+        suggested_display_precision=BATTERY_SENSOR.suggested_display_precision,
+        device_class=BATTERY_SENSOR.device_class,
+        value_fn=lambda b: b.soe_percentage,
+    )
+)
+"""`BATTERY_SENSOR` on the card of a battery the battery card does not read.
+
+The same source field, translation, unit, class and precision, under the key
+`battery_level`, which the card's unique ids carry. `BATTERY_SENSOR` keeps the
+key it has always had, `storage_battery_percentage`, which the battery card's
+panel-scoped id is built from; an own card has no such id to keep. Typed as a
+metadata description so that one entity class renders every sensor on an own
+card, as `SpanPVInverterSensor` renders every sensor on an inverter's.
+"""
+
 # ---------------------------------------------------------------------------
 # PV metadata sensors (on the solar sub-device, or on each inverter's)
 # ---------------------------------------------------------------------------
@@ -1004,7 +1066,14 @@ class SpanPVMetadataRequiredKeysMixin(FieldPathDeclarationMixin):
 class SpanPVMetadataSensorEntityDescription(
     SensorEntityDescription, SpanPVMetadataRequiredKeysMixin
 ):
-    """Describes a PV metadata sensor entity."""
+    """Describes a PV metadata sensor entity.
+
+    `attributes_fn` as on `SpanBessMetadataSensorEntityDescription`: only the PV
+    Nameplate Capacity carries the unit count.
+    """
+
+    attributes_fn: Callable[[SpanPVSnapshot], dict[str, int]] = _no_unit_attributes
+    """What this sensor publishes beside its state, from the inverter it reads. Empty for most."""
 
 
 PV_METADATA_SENSORS: tuple[
@@ -1037,39 +1106,43 @@ PV_METADATA_SENSORS: tuple[
         # never a limit on what `pv_power` can read. The name stays
         # "PV Nameplate Capacity" because renaming it would change the entity id
         # every new installation derives.
+        attributes_fn=unit_count_attributes,
         value_fn=lambda pv: pv.nameplate_capacity_w,
     ),
 )
 
 
 # Panel power sensor definitions
+CURRENT_POWER_SENSOR: Final = SpanPanelDataSensorEntityDescription(
+    key="instantGridPowerW",
+    field_path="panel.instant_grid_power_w",
+    translation_key="instant_grid_power",
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=lambda s: s.instant_grid_power_w,
+)
+"""Current Power: the upstream lugs' meter, rendered by `SpanPanelCurrentPowerSensor`."""
+
+FEEDTHROUGH_POWER_SENSOR: Final = SpanPanelDataSensorEntityDescription(
+    key="feedthroughPowerW",
+    field_path="panel.feedthrough_power_w",
+    # Unreliable in the SPAN API; see the module docstring (#234).
+    entity_registry_enabled_default=False,
+    translation_key="feedthrough_power",
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=lambda s: s.feedthrough_power_w,
+)
+"""Feed Through Power: the downstream lugs' meter, rendered by `SpanPanelFeedthroughPowerSensor`."""
+
 PANEL_POWER_SENSORS: tuple[
     SpanPanelDataSensorEntityDescription,
     SpanPanelDataSensorEntityDescription,
-] = (
-    SpanPanelDataSensorEntityDescription(
-        key="instantGridPowerW",
-        field_path="panel.instant_grid_power_w",
-        translation_key="instant_grid_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        device_class=SensorDeviceClass.POWER,
-        value_fn=lambda s: s.instant_grid_power_w,
-    ),
-    SpanPanelDataSensorEntityDescription(
-        key="feedthroughPowerW",
-        field_path="panel.feedthrough_power_w",
-        # Unreliable in the SPAN API; see the module docstring (#234).
-        entity_registry_enabled_default=False,
-        translation_key="feedthrough_power",
-        native_unit_of_measurement=UnitOfPower.WATT,
-        state_class=SensorStateClass.MEASUREMENT,
-        suggested_display_precision=0,
-        device_class=SensorDeviceClass.POWER,
-        value_fn=lambda s: s.feedthrough_power_w,
-    ),
-)
+] = (CURRENT_POWER_SENSOR, FEEDTHROUGH_POWER_SENSOR)
 
 # Battery power sensor (conditionally created when BESS is commissioned)
 BATTERY_POWER_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(
@@ -1094,6 +1167,72 @@ PV_POWER_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntit
     device_class=SensorDeviceClass.POWER,
     value_fn=lambda s: _negated(s.power_flow_pv),
 )
+
+PV_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    PV_POWER_SENSOR, key="pv_power_flow", translation_key="pv_power_flow"
+)
+"""PV Power Flow: the panel's own reading of the site's solar, on the panel's device.
+
+PV Power's description under a key of its own, so a unique id of its own. PV
+Power is the Solar card's reading; this is the site's total wherever the solar
+is.
+"""
+
+BATTERY_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = replace(
+    BATTERY_POWER_SENSOR, key="battery_power_flow", translation_key="battery_power_flow"
+)
+"""Battery Power Flow: the panel's own reading of the site's battery flow, on the panel's device; see `PV_POWER_FLOW_SENSOR`."""
+
+
+def _delivered(circuit: SpanCircuitSnapshot) -> float | None:
+    """Return a feeding circuit's power as its unit delivers it: positive while the unit delivers to the house.
+
+    The library reads `instant_power_w` in one of two frames. A breaker in the
+    panel is into-the-device, a load reading positive, so a unit delivering
+    through it reads negative there and is negated here. A meter outside the
+    panel (`measures_outside_panel`) is import-positive, positive while power
+    flows into the panel, which is the unit delivering, so it is read as
+    published. An inverter producing and a battery discharging both deliver, so
+    both read positive in either case; through a breaker, the inverter's as its
+    generation circuit's Power does and the battery's as its own meter does
+    (`bess_meter_power`, discharge-positive). `None`, never 0, where the
+    circuit publishes no reading.
+    """
+    if circuit.measures_outside_panel:
+        return circuit.instant_power_w
+    return _negated(circuit.instant_power_w)
+
+
+PV_POWER_FROM_FEED_SENSOR: Final = SpanPanelCircuitsSensorEntityDescription(
+    key=PV_POWER_SENSOR.key,
+    field_path="circuit.instant_power_w",
+    translation_key=PV_POWER_SENSOR.translation_key,
+    native_unit_of_measurement=UnitOfPower.WATT,
+    state_class=SensorStateClass.MEASUREMENT,
+    suggested_display_precision=0,
+    device_class=SensorDeviceClass.POWER,
+    value_fn=_delivered,
+)
+"""PV Power on the Solar card, read from the circuit that feeds the inverter the card describes.
+
+`PV_POWER_SENSOR`'s key, so the same unique id, and its label; the reading
+is the feeding circuit's, through the gate the circuit's own Power passes
+(`circuit.instant_power_w`). The card reads the flow instead where no circuit
+feeds what it describes (`pv_binding.solar_card_feed`).
+"""
+
+BATTERY_POWER_FROM_FEED_SENSOR: Final = replace(
+    PV_POWER_FROM_FEED_SENSOR,
+    key=BATTERY_POWER_SENSOR.key,
+    translation_key=BATTERY_POWER_SENSOR.translation_key,
+)
+"""Battery Power on the battery card, read from the circuit that feeds its bound battery; see `bess_binding.battery_card_feed`."""
+
+PV_INVERTER_POWER_SENSOR: Final = replace(PV_POWER_FROM_FEED_SENSOR, key="pv_power")
+"""PV Power on a further inverter's own card, read from the circuit that feeds it, built only where one does."""
+
+BESS_UNIT_POWER_SENSOR: Final = replace(BATTERY_POWER_FROM_FEED_SENSOR, key="battery_power")
+"""Battery Power on a further battery's own card, read from the circuit that feeds it; see `bess_binding.own_card_feed`."""
 
 # Grid power flow sensor (conditionally created when power-flows data is available)
 GRID_POWER_FLOW_SENSOR: SpanPanelDataSensorEntityDescription = SpanPanelDataSensorEntityDescription(
@@ -1440,8 +1579,15 @@ def all_sensor_descriptions() -> tuple[SensorEntityDescription, ...]:
         *EVSE_SENSORS,
         *SHED_FORECAST_SENSORS,
         BATTERY_SENSOR,
+        BESS_UNIT_BATTERY_SENSOR,
         BATTERY_POWER_SENSOR,
         PV_POWER_SENSOR,
+        BATTERY_POWER_FLOW_SENSOR,
+        PV_POWER_FLOW_SENSOR,
+        PV_POWER_FROM_FEED_SENSOR,
+        BATTERY_POWER_FROM_FEED_SENSOR,
+        PV_INVERTER_POWER_SENSOR,
+        BESS_UNIT_POWER_SENSOR,
         GRID_POWER_FLOW_SENSOR,
         SITE_POWER_SENSOR,
         L1_VOLTAGE_SENSOR,
@@ -1470,8 +1616,11 @@ def sensor_descriptions_by_field_path() -> dict[str, SensorEntityDescription]:
     entry here; including it keeps this map a plain index of what each sensor
     names rather than a second copy of the gate's rule.
 
-    Each field path has one reader today. Were a second added, only the first
-    would be kept, which is safe only while the two agree on
+    A field path can have more than one reader: Battery Power and Battery
+    Power Flow read the same flow, as PV Power and PV Power Flow do, and a
+    unit's power read from its feeding circuit reads `circuit.instant_power_w`
+    as the circuit's Power does. Only the
+    first is kept, which is safe only while the readers agree on
     `native_unit_of_measurement`, all this map is consulted for;
     `test_readers_of_the_same_field_path_agree_on_unit` pins that rather than
     leaving it to chance.

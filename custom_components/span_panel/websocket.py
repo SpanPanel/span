@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
-from typing import TYPE_CHECKING, Any, Final, TypedDict
+from collections.abc import Callable, Collection, Mapping
+import functools
+from typing import TYPE_CHECKING, Any, Final, NotRequired, TypedDict
 
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
@@ -12,6 +13,7 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 import probatio as vol
 from span_panel_api import shared_meter_groups
 
+from .battery_topology import BatteryTopology, battery_topology
 from .const import DOMAIN
 from .control_access import control_access
 from .control_gate import ControlMode
@@ -20,6 +22,7 @@ from .energy_orientation import circuit_is_generation
 from .entity_resolver import entity_id_in_entry
 from .helpers import (
     build_panel_unique_id,
+    circuit_facts,
     circuit_has_a_breaker_switch,
     circuit_has_a_priority_select,
     construct_voltage_attribute,
@@ -32,9 +35,16 @@ from .package_ratings import (
     package_ratings_payload,
     panel_describes_breakers,
 )
+from .pv_binding import inverter_card_unique_ids
 from .runtime import SpanPanelRuntimeData, loaded_runtime_data
 from .solar_topology import SolarTopology, solar_topology
-from .util import circuit_device, classify_sub_device_identifier, device_display_name, pv_device_ref
+from .util import (
+    bess_device_identifier,
+    circuit_device,
+    classify_sub_device_identifier,
+    device_display_name,
+    pv_device_ref,
+)
 from .websocket_adopted import handle_adopted_curate, handle_adopted_list
 from .websocket_panel import resolve_panel_device
 
@@ -54,8 +64,8 @@ _PANEL_SENSOR_KEYS: dict[str, str] = {
     "site_power": "sitePowerW",
     "grid_power": "gridPowerFlowW",
     "feedthrough_power": "feedthroughPowerW",
-    "pv_power": "pvPowerW",
-    "battery_power": "batteryPowerW",
+    "pv_power": "pv_power_flow",
+    "battery_power": "battery_power_flow",
     "battery_level": "storage_battery_percentage",
     "dsm_state": "dsm_grid_state",
     "main_breaker_rating": "main_breaker_rating",
@@ -122,7 +132,10 @@ async def handle_panel_topology(
     circuit's own device, and sub-devices -- every kind
     `classify_sub_device_identifier` names, which is BESS, MID, EVSE and PV.
     A PV sub-device also carries a `solar` block, the inverter it describes and
-    the circuit reading that is its power; see `solar_topology`.
+    the circuit reading that is its power; see `solar_topology`. The battery
+    card carries a `battery` block, the panel's Battery Power Flow as the site
+    total beside the battery's own power; see `battery_topology`. Each
+    record's shape is `SubDeviceRecord`.
     """
     resolved = resolve_panel_device(hass, connection, msg)
     if resolved is None:
@@ -163,7 +176,15 @@ async def handle_panel_topology(
     # feed circuit's sensors on the EVSE sub-device, so we search all entities
     # for the config entry, whatever device each is on.
     circuit_ids = set(snapshot.circuits)
-    entity_map = _build_circuit_entity_map(circuit_ids, all_entities)
+    entity_map = _build_circuit_entity_map(
+        circuit_ids,
+        all_entities,
+        not_the_circuits={
+            unique_id
+            for circuit_id in circuit_ids
+            for unique_id in inverter_card_unique_ids(snapshot.serial_number, circuit_id).values()
+        },
+    )
     # The `power` role of every circuit, for the `solar` blocks below.
     circuit_power = {cid: roles["power"] for cid, roles in entity_map.items() if "power" in roles}
 
@@ -232,6 +253,11 @@ async def handle_panel_topology(
             # null says so rather than the previous 120, which this branch
             # returned for every circuit that was not exactly two-pole.
             "voltage": construct_voltage_attribute(circuit),
+            # What the circuit says about itself -- `tags`, `locations`,
+            # `dedicated`, `poles` and `connection_point` -- under the names its
+            # power sensor's attributes carry them by. Each is null where the
+            # circuit has not published it; the attribute is omitted there.
+            **circuit_facts(circuit),
             "device_type": circuit.device_type,
             "relay_state": circuit.relay_state,
             "relay_state_target": circuit.relay_state_target,
@@ -268,7 +294,8 @@ async def handle_panel_topology(
         }
 
     # Build sub-devices section from devices linked via via_device_id.
-    sub_devices: dict[str, dict[str, Any]] = {}
+    sub_devices: dict[str, SubDeviceRecord] = {}
+    own_reading = functools.partial(_enabled_sensor, entity_registry, config_entry_id)
 
     # Matched against the panel device itself rather than the id the request
     # carried: they differ when that id was saved before 2026.8, and every
@@ -280,30 +307,40 @@ async def handle_panel_topology(
             continue
 
         sub_device_entities = entities_by_device.get(dev.id, [])
-        sub_device_type = _classify_sub_device(dev)
+        sub_device_type = _classify_sub_device(dev, snapshot.serial_number)
 
-        record: dict[str, Any] = {
+        record = SubDeviceRecord(
             # The name Home Assistant shows for the device, a rename included.
-            "name": device_display_name(dev),
-            "type": sub_device_type,
-            "manufacturer": dev.manufacturer,
-            "model": dev.model,
-            "serial_number": dev.serial_number,
-            "sw_version": dev.sw_version,
-            "entities": {
-                ent.entity_id: {
-                    "domain": ent.domain,
-                    "original_name": ent.original_name,
-                    "unique_id": ent.unique_id,
-                }
+            name=device_display_name(dev),
+            type=sub_device_type,
+            manufacturer=dev.manufacturer,
+            model=dev.model,
+            serial_number=dev.serial_number,
+            sw_version=dev.sw_version,
+            entities={
+                ent.entity_id: SubDeviceEntityRecord(
+                    domain=ent.domain,
+                    original_name=ent.original_name,
+                    unique_id=ent.unique_id,
+                )
                 for ent in sub_device_entities
             },
-        }
+        )
         solar = _solar_block(
-            dev, runtime_data, snapshot, circuit_power, panel_entities.get("pv_power")
+            dev,
+            runtime_data,
+            snapshot,
+            circuit_power,
+            own_reading,
+            panel_entities.get("pv_power"),
         )
         if solar is not None:
             record["solar"] = solar
+        battery = _battery_block(
+            dev, runtime_data, own_reading, panel_entities.get("battery_power")
+        )
+        if battery is not None:
+            record["battery"] = battery
         sub_devices[dev.id] = record
 
     connection.send_result(
@@ -366,6 +403,33 @@ class MeterGroupRecord(TypedDict):
     monitoring_rating_user_set: bool
 
 
+class SubDeviceEntityRecord(TypedDict):
+    """One entity of a sub-device, under its entity id in `SubDeviceRecord.entities`."""
+
+    domain: str
+    original_name: str | None
+    unique_id: str
+
+
+class SubDeviceRecord(TypedDict):
+    """One sub-device in the topology, under its registry id in `sub_devices`.
+
+    `name` is the name Home Assistant shows for the device, a rename included,
+    and `type` its kind (`_classify_sub_device`). `solar` is on a PV device
+    only, and `battery` on the battery card only.
+    """
+
+    name: str | None
+    type: str
+    manufacturer: str | None
+    model: str | None
+    serial_number: str | None
+    sw_version: str | None
+    entities: dict[str, SubDeviceEntityRecord]
+    solar: NotRequired[SolarTopology]
+    battery: NotRequired[BatteryTopology]
+
+
 def _meter_group_record(point: MonitoredCircuit) -> MeterGroupRecord:
     return MeterGroupRecord(
         members=list(point.members),
@@ -380,7 +444,7 @@ def _group_of(groups: Mapping[str, tuple[str, ...]]) -> dict[str, str]:
     return {member: key for key, members in groups.items() for member in members}
 
 
-def _classify_sub_device(device_entry: dr.DeviceEntry) -> str:
+def _classify_sub_device(device_entry: dr.DeviceEntry, panel_identifier: str) -> str:
     """Classify a sub-device by its identifiers, or 'unknown'.
 
     The grammar lives with the builders that write it, in `util`, rather than
@@ -392,9 +456,23 @@ def _classify_sub_device(device_entry: dr.DeviceEntry) -> str:
     documented wire value for this field and a consumer distinguishes on it.
     """
     for _, identifier in device_entry.identifiers:
-        if (kind := classify_sub_device_identifier(identifier)) is not None:
+        if (kind := classify_sub_device_identifier(identifier, panel_identifier)) is not None:
             return kind
     return "unknown"
+
+
+def _enabled_sensor(registry: er.EntityRegistry, entry_id: str, unique_id: str) -> str | None:
+    """Return the entity id of this entry's sensor under `unique_id`, or None where it is not registered or is disabled.
+
+    What a block names as a unit's own reading, which the card's tile heads
+    with: a disabled row has no state to show, so the block falls back as if
+    it were not there.
+    """
+    entity_id = entity_id_in_entry(registry, entry_id, "sensor", unique_id)
+    if entity_id is None:
+        return None
+    entry = registry.async_get(entity_id)
+    return None if entry is None or entry.disabled_by is not None else entity_id
 
 
 def _solar_block(
@@ -402,15 +480,18 @@ def _solar_block(
     runtime_data: SpanPanelRuntimeData,
     live: SpanPanelSnapshot,
     circuit_power: Mapping[str, str],
+    entity_id_of: Callable[[str], str | None],
     site_power_entity_id: str | None,
 ) -> SolarTopology | None:
     """Return the `solar` block for a PV device; see `solar_topology`.
 
     Structure is the setup snapshot's, from which the devices and the binding
-    were built; identity and `circuit_power` come from the live one. A circuit
-    gone from the live snapshot before the reload it causes therefore gives
-    `power_entity_id: None` for that moment, which the card shows as no
-    individual reading. That is accepted.
+    were built; identity and `circuit_power` come from the live one.
+    `power_entity_id` is the unit's PV Power where it is live, which stays
+    registered while its circuit leaves the panel and reads unavailable until
+    the reload. Only the fallback to the circuit's own Power reads the live
+    circuits, so it gives `power_entity_id: None` for that moment, which the
+    card shows as no individual reading. That is accepted.
     """
     setup = runtime_data.setup_snapshot
     for domain, identifier in device.identifiers:
@@ -424,9 +505,23 @@ def _solar_block(
                 setup,
                 live,
                 circuit_power,
+                entity_id_of,
                 site_power_entity_id,
             )
     return None
+
+
+def _battery_block(
+    device: dr.DeviceEntry,
+    runtime_data: SpanPanelRuntimeData,
+    entity_id_of: Callable[[str], str | None],
+    site_power_entity_id: str | None,
+) -> BatteryTopology | None:
+    """Return the `battery` block for the battery card, and None for any other device; see `battery_topology`."""
+    setup = runtime_data.setup_snapshot
+    if (DOMAIN, bess_device_identifier(setup.serial_number)) not in device.identifiers:
+        return None
+    return battery_topology(runtime_data.bess_binding, setup, entity_id_of, site_power_entity_id)
 
 
 _CONTROL_ROLES: Final = ("switch", "select")
@@ -460,6 +555,8 @@ def _offered_roles(
 def _build_circuit_entity_map(
     circuit_ids: Collection[str],
     entities: list[er.RegistryEntry],
+    *,
+    not_the_circuits: Collection[str] = (),
 ) -> dict[str, dict[str, str]]:
     """Build a circuit_id to {role: entity_id} map in a single pass.
 
@@ -467,6 +564,12 @@ def _build_circuit_entity_map(
     names among the known circuit ids (`match_circuit_id`). The match is on
     whole `_`-separated segments, so neither `1` inside `15` nor `b-7` inside
     `sub-b-7` is taken for the other, whichever id is tried first.
+
+    `not_the_circuits` are unique ids that name a circuit and are not its own
+    entities: an inverter's card keyed by the circuit that feeds it, whose PV
+    Power reads that circuit and would otherwise take its `power` role. They
+    are built with the card's own builder (`inverter_card_unique_ids`), not
+    recognised by their shape.
     """
     result: dict[str, dict[str, str]] = {}
 
@@ -474,7 +577,7 @@ def _build_circuit_entity_map(
         uid = entity.unique_id
 
         # Skip entities without a unique_id, as we cannot reliably match them.
-        if not uid:
+        if not uid or uid in not_the_circuits:
             continue
 
         matched_circuit_id = match_circuit_id(uid, circuit_ids)

@@ -27,7 +27,8 @@ cases was withdrawn. R2's creation preset is not such a bypass: it is composed u
 
 For a circuit's own device and the entities on it, the two modes differ in one thing only: the entity ID a new entity is created with. The device's name, the
 displayed names, the base and what Recreate offers are the same in both. Outside that, the naming flag still chooses the suffix in the name of a charger's
-device and of an additional solar inverter's (§4.1), which reaches every entity on those devices, a charger feed circuit's sensors among them (§4.5).
+device, of an additional solar inverter's and of an additional battery's (§4.1), which reaches every entity on those devices, a charger feed circuit's sensors
+among them (§4.5).
 
 ## 2. Four values and their owners
 
@@ -124,13 +125,17 @@ registers the device calls. The name is the same in both naming modes:
 The name **always answers**. A device with no name would leave Core composing from the label alone, which gives every unnamed circuit the same ID and leaves the
 registry to disambiguate with `_2`, `_3` — the pre-2.1.0 behavior that is now gone.
 
-The naming flag no longer decides a circuit's name. It still chooses the suffix in two other devices' names:
+The naming flag no longer decides a circuit's name. It still chooses the suffix in three other devices' names:
 
 - **A charger's device**: the fed circuit's name, or in circuit-numbers mode the charger's serial (`entity_resolver.resolve_evse_display_suffix`).
 - **An additional solar inverter's device**: its feed circuit's name, or that circuit's breaker positions in circuit-numbers mode and where the circuit has no
-  name (`helpers.resolve_pv_display_suffix`, with `helpers.resolve_pv_display_suffixes` keeping several inverters' names apart).
+  name (`helpers.resolve_pv_display_suffix`, which names it by `helpers._feeding_circuit_suffix`, with `helpers.resolve_pv_display_suffixes` keeping several
+  inverters' names apart).
+- **An additional battery's device**: its feed circuit, named as an inverter's is, else the battery's model (`helpers.resolve_battery_display_suffix`, with
+  `helpers.resolve_battery_display_suffixes` keeping several batteries' names apart and numbering them, by device id, where neither tells them apart).
+  `bess_binding.own_battery_cards` builds each such device's name from it.
 
-The suffix is part of the device's name, so the displayed names of the entities on those two devices, and the IDs Core composes for them, differ by mode.
+The suffix is part of the device's name, so the displayed names of the entities on those devices, and the IDs Core composes for them, differ by mode.
 
 For a circuit, the flag resolves an _identifier_, by `sensor_circuit._resolve_circuit_identifier` and the same branch inline in `switch.py` / `select.py`, which
 is used for two things only: an existing ID is read back against it (§4.3), and in circuit-numbers mode it stands in the device's place in the creation preset
@@ -514,6 +519,20 @@ space, hyphen or colon must follow the circuit's name, a lower-case first word i
 empty. Like that migration, it skips an entity that keeps an area of its own, whose name already displays without the device. A name that does not begin with
 the circuit's name, such as "Fridge Power", is left alone and displays with the circuit's name in front.
 
+### 6.3 An additional battery's device whose key moved
+
+An additional battery's device and its entities are keyed by the battery's key, which is its serial, else the circuit feeding it, else its device id. A serial
+published late, or another unit the panel reports under the same device id, moves that key. The battery store records each such device by its battery's device
+id at the setup that builds it. The next setup finds each recorded battery by `bess_binding.battery_for`: the battery under the device id while it still holds
+or publishes the recorded key, else the battery the key names, else the battery under the device id. So a panel that renumbers its batteries and gives the
+device id to another moves no device onto it. Where the battery's key moved, the next setup, before the platforms are forwarded, re-keys the device's identifier
+and every unique id in place (`bess_binding.own_card_moves`, `device_id_rekey.async_rekey_battery_cards`): the registry id, every `entity_id`, history and
+customisations stay. No name is written. Where a target unique id or identifier is already held, nothing of that device moves, a warning names what holds it,
+and setup goes on.
+
+The device's name is rebuilt from the suffix at every setup (§4.2). Two batteries told apart only by number are numbered in the order of their device ids, not
+their keys, so a moved key leaves each device its number and its name.
+
 ## 7. Offers that are legitimate — and the ones that are not fully avoidable
 
 Recreate offers a different ID only where the user's own configuration composes one. The README's Entity Naming Pattern section gives users the general rule:
@@ -541,6 +560,15 @@ circuit-numbers offer. The other rows, the three uncaused ones among them, are s
 | Unnamed circuit in circuit-names mode whose ID carries `single_circuit`/`power_2`                                 | `circuit_7…`                                                                        | **uncaused** — no computed identifier reproduces both eras; accepted and documented                                                                            |
 | Unnamed charger circuit whose sensors are not on the charger's device, in circuit-names mode, on `ev_charger` IDs | `circuit_7…`                                                                        | **uncaused** — the circuit's device is named by its tabs (noted below); accepted and documented, by the maintainer's ruling of 2026-11-15                      |
 | Inverter card a remote CT feeds, on a panel with several inverters, either mode                                   | `…_remote_ct_3_{pv_panel_link, pv_nameplate_capacity, pv_product, pv_vendor}`       | **uncaused** — the card's name was built from the remote CT's wire id, which no name may be; accepted and documented, by the maintainer's ruling of 2026-11-20 |
+
+The second panel's row starts from the name the config flow gives a new panel (`naming.unused_panel_name`): `Span Panel`, else `Span Panel 2`, `3` and so on,
+the first whose entity-ID form (`slugify`) matches no existing SPAN entry's title or stored `device_name`, nor its panel device's `name` or `name_by_user`. So a
+new panel never takes a name an existing panel's entry or device still goes by, which is how a retitled entry used to lose its name to the next panel. The rule
+reads names only: an entity ID that outlived the name it was composed from, or a name on a device that is not a SPAN panel's, is not held. Setup titles an entry
+still titled with its serial by the same rule, and so an entry whose title is blank (empty, or spaces alone), numbered from `Span Panel`. It names the panel
+device by `naming.panel_device_name`, as every entity's device info and every sub-device named after the panel do: the entry's stored `device_name`, else its
+title; setup retitles a blank title before anything reads it. An entry from before 1.20 stored no `device_name`, and Home Assistant accepts any string as a
+title, so before this rule a title of spaces alone gave such a panel's device a blank name, and its sub-devices names that began with spaces.
 
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"

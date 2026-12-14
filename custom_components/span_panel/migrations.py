@@ -9,7 +9,12 @@ from typing import TYPE_CHECKING
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_API_VERSION, CONF_HOP_PASSPHRASE, PANEL_CA_PENDING
+from .const import (
+    CONF_API_VERSION,
+    CONF_HOP_PASSPHRASE,
+    PANEL_CA_PENDING,
+    SOLAR_MIGRATION_PENDING,
+)
 from .control_gate import ControlMode
 from .options import ALLOW_CONTEXTLESS_CONTROL, CONTROL_MODE
 
@@ -83,9 +88,9 @@ async def async_migrate_entry(hass: HomeAssistant, config_entry: SpanPanelConfig
         updated_options.pop("leg2", None)
 
         if solar_was_enabled:
-            # PV circuit UUID is only known at runtime (from MQTT data),
-            # so defer entity registry update to first coordinator refresh.
-            updated_data["solar_migration_pending"] = True
+            # Only the panel can say which circuit the solar tabs became, so the
+            # entity registry update is deferred to setup (`solar_migration`).
+            updated_data[SOLAR_MIGRATION_PENDING] = True
             _LOGGER.info(
                 "Solar was configured — setting solar_migration_pending flag "
                 "for runtime entity registry migration"

@@ -49,9 +49,9 @@ from .options import (
 )
 from .package_ratings import (
     circuit_package_ratings_form,
+    mains_limit_a,
     package_ratings_payload,
     panel_describes_breakers,
-    service_rating_a,
 )
 from .threshold_evaluator import (
     MonitoringSettings,
@@ -547,7 +547,7 @@ class CurrentMonitor:
     def get_monitoring_status(self) -> MonitoringStatus:
         """Return current monitoring state for all tracked points."""
         snapshot = self._last_snapshot
-        main_rating = service_rating_a(snapshot)
+        main_rating = mains_limit_a(snapshot)
 
         circuits: dict[str, CircuitMonitoringStatus] = {}
         # Include all circuits from the snapshot, not just those with active state.
@@ -834,7 +834,7 @@ class CurrentMonitor:
 
     def _evaluate_mains(self, snapshot: SpanPanelSnapshot) -> None:
         """Evaluate thresholds for all mains legs."""
-        rating = service_rating_a(snapshot)
+        rating = mains_limit_a(snapshot)
         if rating is None:
             return
 

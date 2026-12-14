@@ -7,8 +7,8 @@ stores -- over SPAN's reference captures of the same panel before and after
 (`r202639-e` and `r202645-e`, and `r202639-a` and `r202645-a`, whose remote CT
 is the first captured on r202645), over a recommissioned pair (`r202639-c`,
 `r202645-c`), and over trees derived from the captures where no capture shows
-the case: an inverter a circuit feeds, a vendor extension on a circuit, a
-partial tree, collisions an earlier release left, and a registry from before
+the case: an inverter or a battery a circuit feeds, a vendor extension on a
+circuit, a partial tree, collisions an earlier release left, and a registry from before
 circuits had devices. The vendored captures are never edited; a derived
 tree is built in memory by `captures_replay.renamed_devices`.
 
@@ -60,16 +60,26 @@ from custom_components.span_panel.device_id_migration import (
 )
 from custom_components.span_panel.device_id_rekey import async_migrate_device_ids, holds_old_ids
 from custom_components.span_panel.entry_reloads import async_request_rebuild
+from custom_components.span_panel.extension import (
+    BATTERY_KINDS,
+    rekey_overflow_fingerprint,
+    rekeyed_scopes,
+)
 from custom_components.span_panel.frontend import async_get_favorites
 from custom_components.span_panel.helpers import outside_meter_label
 from custom_components.span_panel.id_builder import (
+    build_bess_unit_unique_id,
     build_circuit_device_identifier,
     build_circuit_unique_id,
+    build_pv_inverter_unique_id,
     build_switch_unique_id,
     circuit_entity_unique_ids,
 )
 from custom_components.span_panel.notices import async_raise as raise_notice, is_standing
-from custom_components.span_panel.util import pv_inverter_device_identifier
+from custom_components.span_panel.util import (
+    bess_unit_device_identifier,
+    pv_inverter_device_identifier,
+)
 
 from .captures_replay import (
     RetainedTree,
@@ -86,8 +96,14 @@ from .captures_replay import (
     without_topics,
 )
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
-from .replayed_panel import PANEL_NAME, Panel, replayed_panels
-from .test_expected_entities import FRESH_INSTALL_OPTIONS
+from .replayed_panel import FRESH_INSTALL_OPTIONS, PANEL_NAME, Panel, replayed_panels
+from .test_battery_units import (
+    VENDOR_PATH,
+    circuit_keyed_second_battery,
+    fed_by_a_circuit,
+    with_vendor_reading,
+)
+from .test_bess_binding import legacy_device, one_battery, second_device, without_serial
 
 BEFORE: Final = "r202639-e"
 AFTER: Final = "r202645-e"
@@ -926,6 +942,15 @@ class TestHoldsOldIds:
         )
         assert holds_old_ids(hass, entry.entry_id, _SERIAL, _LATE_PAIR)
 
+    async def test_the_card_of_a_battery_it_feeds(self, hass: HomeAssistant) -> None:
+        """A battery's own card keyed by the feeding circuit's id counts, as the migration re-keys it."""
+        entry, _ = self.entry(hass)
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={(DOMAIN, bess_unit_device_identifier(_SERIAL, "circuit-12"))},
+        )
+        assert holds_old_ids(hass, entry.entry_id, _SERIAL, _LATE_PAIR)
+
     @pytest.mark.parametrize(
         ("domain", "unique_id"),
         [
@@ -1059,13 +1084,28 @@ async def test_the_panel_updating_under_a_running_session_reloads_it(
     await assert_carried_over(panel, before, bathroom, caplog)
 
 
-async def test_a_circuit_leaving_a_panel_on_new_ids_reloads_nothing(
-    panels: Callable[..., Panel],
+GUARD_REBUILD: Final = "now calls its circuits by new device ids"
+"""What the device-id guard logs, once a session, when it drops a snapshot and rebuilds the entry."""
+
+STRUCTURE_RELOAD: Final = "changed the devices it declares"
+"""What the coordinator logs when the panel's declared structure changes and it asks for a reload."""
+
+
+def logged(caplog: pytest.LogCaptureFixture, text: str) -> int:
+    """How many records carry `text`."""
+    return sum(text in record.getMessage() for record in caplog.records)
+
+
+async def test_a_circuit_leaving_a_panel_on_new_ids_is_not_migrated(
+    panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
     """On a panel whose ids are new already, a circuit that goes is just gone.
 
-    Fails when `migration_pending` drops its old-form test.
+    The guard asks for nothing, and the snapshot is read. The one rebuild asked
+    for is the declared structure's: a device left the tree. Fails when
+    `migration_pending` drops its old-form test.
     """
+    caplog.set_level(logging.INFO)
     panel = panels(capture(AFTER).tree())
     await panel.set_up(capture(AFTER).tree())
     rebuilds: list[str] = []
@@ -1076,19 +1116,22 @@ async def test_a_circuit_leaving_a_panel_on_new_ids_reloads_nothing(
     ):
         await panel.push(without_device(capture(AFTER).tree(), new_id_e(RANGE)))
 
-    assert rebuilds == []
+    assert rebuilds == [panel.entry.entry_id]
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert new_id_e(RANGE) not in panel.runtime.coordinator.data.circuits
 
 
 async def test_a_main32_update_that_drops_a_circuit_behaves_as_today(
-    panels: Callable[..., Panel],
+    panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """MAIN 32's ids do not change: its firmware moving and a circuit going reload nothing.
+    """MAIN 32's ids do not change: its firmware moving and a circuit going migrate nothing.
 
     The circuit's copied package is removed as it always was, with the notice.
-    Fails when `migration_pending` drops its old-form test or keys on the
-    firmware version.
+    The guard asks for nothing; the one rebuild asked for is the declared
+    structure's, a circuit having left the tree. Fails when `migration_pending`
+    drops its old-form test or keys on the firmware version.
     """
+    caplog.set_level(logging.INFO)
     tree = capture("main32_r202639").tree()
     panel = panels(tree)
     await panel.set_up(tree)
@@ -1115,7 +1158,8 @@ async def test_a_main32_update_that_drops_a_circuit_behaves_as_today(
     ):
         await panel.push(updated)
 
-    assert rebuilds == []
+    assert rebuilds == [panel.entry.entry_id]
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert circuit_id not in manager.diagnostics(panel.runtime.coordinator.data)["packages"]
     assert is_standing(panel.hass, panel.entry, _PACKAGE_NOTICE)
 
@@ -1294,8 +1338,9 @@ async def test_a_late_circuit_whose_rows_the_user_deleted_keeps_its_device(
         ),
     ],
 )
-async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothing(
+async def test_circuits_arriving_with_nothing_held_under_an_old_id_migrate_nothing(
     panels: Callable[..., Panel],
+    caplog: pytest.LogCaptureFixture,
     first: Callable[[], RetainedTree],
     then: Callable[[], RetainedTree],
 ) -> None:
@@ -1303,9 +1348,13 @@ async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothin
 
     A circuit commissioned after the update has an old-form counterpart that
     this entry holds nothing under; `main32_r202645`'s opaque ids and a
-    downgraded panel's old ones pair nothing. Each snapshot is read as it is today. Fails when the
-    guard rebuilds for a circuit whose old id the entry holds nothing under.
+    downgraded panel's old ones pair nothing. Each snapshot is read, and the
+    guard asks for nothing; the one rebuild is the declared structure's, the
+    tree's devices having changed, and the setup after it reads the circuits
+    the panel serves. Fails when the guard rebuilds for a circuit whose old id
+    the entry holds nothing under.
     """
+    caplog.set_level(logging.INFO)
     panel = panels(first())
     await panel.set_up(first())
 
@@ -1315,7 +1364,8 @@ async def test_circuits_arriving_with_nothing_held_under_an_old_id_reload_nothin
     ) as rebuilds:
         await panel.push(then())
 
-    rebuilds.assert_not_called()
+    assert rebuilds.call_count == 1
+    assert (logged(caplog, GUARD_REBUILD), logged(caplog, STRUCTURE_RELOAD)) == (0, 1)
     assert panel.snapshot.circuits.keys() == snapshot(then()).circuits.keys()
 
 
@@ -1326,8 +1376,11 @@ async def test_the_guard_judges_each_set_of_circuits_once(
 
     Pairing runs once for each new set of circuits a snapshot carries, and the
     registries are asked only about circuits whose new ids the session does
-    not know. Fails when the guard pairs every snapshot, or asks the
-    registries about pairs the session is keyed by.
+    not know. A circuit leaving changes the declared structure, so the entry
+    reloads and the setup after it is keyed by the circuits that stayed: when
+    the circuit returns, beside `circuit-12`, that session knows neither.
+    Fails when the guard pairs every snapshot, or asks the registries about
+    pairs the session is keyed by.
     """
     tree = without_late_circuit(capture(AFTER).tree())
     panel = panels(tree)
@@ -1350,7 +1403,10 @@ async def test_the_guard_judges_each_set_of_circuits_once(
             arriving = (pairings.call_count, registry_lookups.call_count)
 
     assert (settled, leaving, arriving) == ((0, 0), (1, 0), (2, 1))
-    assert registry_lookups.call_args.args[-1] == {LATE: new_id_e(LATE)}
+    assert registry_lookups.call_args.args[-1] == {
+        LATE: new_id_e(LATE),
+        RANGE: new_id_e(RANGE),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1950,19 +2006,12 @@ async def test_a_remote_ct_and_its_panel_carry_over_and_what_is_new_is_announced
             for key in panel.snapshot.evse
         )
     }
-    # The charger's feed circuit has no device of its own: its sensors are on
-    # the charger's, and it has neither a breaker switch nor a priority select.
-    gained = {
-        device.id
-        for n in (1, 2, 5)
-        if (
-            device := dr.async_get(panel.hass).async_get_child_device_by_identifier(
-                (DOMAIN, build_circuit_device_identifier(panel.serial, renamed[f"circuit-{n}"])),
-                panel.entry.entry_id,
-            )
-        )
-        is not None
-    }
+    # Each of the three new circuits has a device of its own, the charger's feed
+    # circuit (`circuit-5`) included: its sensors are on the charger's device,
+    # and the breaker switch and priority select the panel declares for it are
+    # on its own.
+    gained = {panel.circuit_device(renamed[f"circuit-{n}"]).id for n in (1, 2, 5)}
+    assert len(gained) == 3
     added = {
         row.device_id
         for row in er.async_entries_for_config_entry(entities, panel.entry.entry_id)
@@ -2056,11 +2105,16 @@ async def test_an_inverter_a_circuit_feeds_follows_its_circuit(
     devices = dr.async_get(panel.hass)
     card = devices.async_get_device_by_identifier((DOMAIN, f"{panel.serial}_pv_{carded}"), entry_id)
     assert card is not None
+    # Disabled rows included: the card's PV Nameplate Capacity is off by
+    # default, and it is registered and must follow too.
     card_rows = {
         row.id: row.entity_id
-        for row in er.async_entries_for_device(er.async_get(panel.hass), card.id)
+        for row in er.async_entries_for_device(er.async_get(panel.hass), card.id, True)
     }
-    assert card_rows
+    nameplate = er.async_get(panel.hass).async_get_entity_id(
+        "sensor", DOMAIN, build_pv_inverter_unique_id(panel.serial, carded, "pv_nameplate_capacity")
+    )
+    assert nameplate is not None and nameplate in card_rows.values()
     await panel.call("set_subdevice_graph_horizon", subdevice_id=card.id, horizon="1M")
 
     await panel.restart_on(after_tree)
@@ -2072,7 +2126,7 @@ async def test_an_inverter_a_circuit_feeds_follows_its_circuit(
     assert moved is not None and moved.id == card.id
     assert {
         row.id: row.entity_id
-        for row in er.async_entries_for_device(er.async_get(panel.hass), moved.id)
+        for row in er.async_entries_for_device(er.async_get(panel.hass), moved.id, True)
     } == card_rows
     assert panel.runtime.curation.as_dicts() == {
         f"pv_{after_ids[carded]}/vendor/cell-temperature": {"entity_category": "none"}
@@ -2359,17 +2413,20 @@ def conflicts(caplog: pytest.LogCaptureFixture) -> list[str]:
 async def test_a_refused_pairing_is_warned_of_once_a_session(
     panels: Callable[..., Panel], caplog: pytest.LogCaptureFixture
 ) -> None:
-    """Two new ids claiming one trait instance migrate nothing, reload nothing, and warn once.
+    """Two new ids claiming one trait instance migrate nothing, ask the guard for no rebuild, and warn once.
 
     Once a session, not once a snapshot: a running session that keeps being
     told the same thing is warned once, whichever circuits the snapshots carry
     besides, and a new session -- the setup after a restart -- once more. SPAN
-    says the case cannot arise; the tree is derived.
+    says the case cannot arise; the tree is derived. Every rebuild the running
+    session asks for is the declared structure's: each set of circuits is a
+    change in the devices the panel declares.
 
     Fails when the guard warns at every snapshot or at every set of circuits
     it judges, or the pairing logs by itself.
     """
     caplog.set_level(logging.WARNING)
+    caplog.set_level(logging.INFO, logger="custom_components.span_panel.coordinator")
     after = capture(AFTER).tree()
     second = f"{panel_device_id(after)}-{DERIVED_HEX}-1-16-5"
     conflicting = renamed_devices(after, {new_id_e("circuit-6"): second})
@@ -2385,7 +2442,8 @@ async def test_a_refused_pairing_is_warned_of_once_a_session(
         for tree in (conflicting, without_device(conflicting, new_id_e(BATH)), conflicting):
             await panel.push(tree)
 
-    assert rebuilds == []
+    assert logged(caplog, GUARD_REBUILD) == 0
+    assert len(rebuilds) == logged(caplog, STRUCTURE_RELOAD) == 3
     assert len(conflicts(caplog)) == 1
     assert second in conflicts(caplog)[0]
 
@@ -2403,3 +2461,138 @@ async def test_a_refused_pairing_is_warned_of_once_a_session(
     assert setups.call_count >= 1
     assert settled == 1 + setups.call_count
     assert len(conflicts(caplog)) == settled
+
+
+def test_a_battery_s_scope_and_overflow_key_follow_its_circuit() -> None:
+    """A battery keyed by its feeding circuit: its extension scope and its overflow key move with the circuit."""
+    mapping = {"circuit-12": "nt-1-0123456789abcdef-1-16-12"}
+    assert rekeyed_scopes(mapping)["bess_circuit-12"] == "bess_nt-1-0123456789abcdef-1-16-12"
+    assert (
+        rekey_overflow_fingerprint("battery:circuit-12 (2), circuit:circuit-12 (1)", mapping)
+        == "battery:nt-1-0123456789abcdef-1-16-12 (2), circuit:nt-1-0123456789abcdef-1-16-12 (1)"
+    )
+
+
+def test_a_battery_kind_re_key_moves_only_the_battery_s_scope_and_overflow_key() -> None:
+    """A battery's own card re-keyed by its serial: a circuit or charger under the same string keeps its own."""
+    mapping = {"sp3-000000-001-b": "aa000000000002yy"}
+    assert rekeyed_scopes(mapping, BATTERY_KINDS) == {
+        "bess_sp3-000000-001-b": "bess_aa000000000002yy"
+    }
+    assert (
+        rekey_overflow_fingerprint(
+            "battery:sp3-000000-001-b (2), circuit:sp3-000000-001-b (1)", mapping, BATTERY_KINDS
+        )
+        == "battery:aa000000000002yy (2), circuit:sp3-000000-001-b (1)"
+    )
+
+
+def battery_trees_on_new_ids(
+    before: RetainedTree, *more: RetainedTree
+) -> tuple[dict[str, str], dict[str, str], list[RetainedTree], RetainedTree]:
+    """Return the circuits' names on r202639 and their ids on r202645, the trees before, and the last after.
+
+    Every circuit of `before` is renamed `circuit-<lowest space>`, as the PV
+    case renames them, and each of `more` the same way; the last of them, or
+    `before`, is then re-ided as r202645 ids them.
+    """
+    replayed = snapshot(before)
+    root = panel_device_id(before)
+    names = {cid: f"circuit-{min(circuit.tabs)}" for cid, circuit in replayed.circuits.items()}
+    renamed = [renamed_devices(tree, names) for tree in (before, *more)]
+    after_ids = {
+        old: f"{root}-{DERIVED_HEX}-1-16-{old.removeprefix('circuit-')}" for old in names.values()
+    }
+    return names, after_ids, renamed, on_new_ids(renamed[-1], after_ids)
+
+
+async def test_a_battery_a_circuit_feeds_follows_its_circuit(
+    panels: Callable[..., Panel], hass_storage: dict[str, object]
+) -> None:
+    """A second battery no serial names is keyed by its feeding circuit; its card follows the circuit.
+
+    The card is re-keyed in place, its entities -- a vendor reading among them
+    -- keep their entity ids under ids built for the new key, and its curated
+    extension key moves, as an inverter's card does
+    (`test_an_inverter_a_circuit_feeds_follows_its_circuit`). Fails when
+    battery cards are not re-keyed in place, `bess_binding.own_card_unique_ids`
+    is not among the migration's builders, or the battery's scope is not in
+    `extension.rekeyed_scopes`.
+    """
+    one, fed, circuit_id = circuit_keyed_second_battery()
+    fed = with_vendor_reading(fed, second_device(one), "12.5")
+    names, after_ids, (before_one, before_two), after_two = battery_trees_on_new_ids(one, fed)
+    carded = names[circuit_id]
+    node, prop = VENDOR_PATH
+
+    panel = panels(before_one)
+    entry_id = panel.entry.entry_id
+    hass_storage[f"{DOMAIN}.curation.{entry_id}"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.curation.{entry_id}",
+        "data": {"records": {f"bess_{carded}/{node}/{prop}": {"entity_category": "none"}}},
+    }
+    await panel.set_up(before_one)
+    await panel.restart_on(before_two)
+    # Its vendor reading joins the card at the setup after the one that registers it.
+    await panel.restart_on(before_two)
+    bound = panel.runtime.bess_binding.bound_key
+    devices = dr.async_get(panel.hass)
+    card = devices.async_get_device_by_identifier(
+        (DOMAIN, bess_unit_device_identifier(panel.serial, carded)), entry_id
+    )
+    assert card is not None
+    entities = er.async_get(panel.hass)
+    card_rows = {
+        row.id: row.entity_id for row in er.async_entries_for_device(entities, card.id, True)
+    }
+    vendor = f"span_{panel.serial}_adopted_bess_{carded}/{node}/{prop}"
+    assert entities.async_get_entity_id("sensor", DOMAIN, vendor) in card_rows.values()
+    # Disabled rows included: the card's Nameplate Capacity is off by default.
+    nameplate = build_bess_unit_unique_id(panel.serial, carded, "nameplate_capacity")
+    assert entities.async_get_entity_id("sensor", DOMAIN, nameplate) in card_rows.values()
+
+    await panel.restart_on(after_two)
+
+    new_key = after_ids[carded]
+    moved = devices.async_get_device_by_identifier(
+        (DOMAIN, bess_unit_device_identifier(panel.serial, new_key)), entry_id
+    )
+    assert moved is not None and moved.id == card.id
+    rows = er.async_entries_for_device(entities, moved.id, True)
+    assert {row.id: row.entity_id for row in rows} == card_rows
+    assert all(new_key in row.unique_id and carded not in row.unique_id for row in rows)
+    assert panel.runtime.curation.as_dicts() == {
+        f"bess_{new_key}/{node}/{prop}": {"entity_category": "none"}
+    }
+    assert panel.runtime.bess_binding.bound_key == bound
+    await assert_a_second_migration_writes_nothing(panel)
+
+
+async def test_the_bound_battery_a_circuit_feeds_follows_its_circuit(
+    panels: Callable[..., Panel],
+) -> None:
+    """The battery the battery card reads, keyed by its circuit: the record follows it and no card of its own appears.
+
+    The record keeps the battery's device id, which the update does not change,
+    so the setup after the migration finds the battery under its new key
+    (`bess_binding._followed`) rather than reading a battery that has gone.
+    """
+    one = one_battery()
+    fed, circuit_id = fed_by_a_circuit(without_serial(one, legacy_device(one)), legacy_device(one))
+    names, after_ids, (before,), after = battery_trees_on_new_ids(fed)
+    panel = panels(before)
+    await panel.set_up(before)
+    assert panel.runtime.bess_binding.bound_key == names[circuit_id]
+
+    await panel.restart_on(after)
+
+    assert panel.runtime.bess_binding.bound_key == after_ids[names[circuit_id]]
+    registered = dr.async_entries_for_config_entry(dr.async_get(panel.hass), panel.entry.entry_id)
+    assert not [
+        device
+        for device in registered
+        for _, identifier in device.identifiers
+        if identifier.startswith(f"{panel.serial}_bess_")
+    ]
+    await assert_a_second_migration_writes_nothing(panel)

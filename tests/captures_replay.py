@@ -283,6 +283,131 @@ def with_serial(tree: RetainedTree, serial: str) -> RetainedTree:
     return renamed
 
 
+BESS_TYPE: Final = "energy.ebus.device.bess"
+
+
+def with_second_battery(tree: RetainedTree, *, device_id: str, serial: str) -> RetainedTree:
+    """Return the tree with a second battery published beside the one the capture has.
+
+    No capture publishes two battery devices, so this is the case derived rather
+    than vendored. The new battery is the capture's own, copied under
+    `device_id` and publishing `serial`, with every other value as the first
+    publishes it; a test changes those it needs told apart. It is listed after
+    the first among their parent's children, so the first stays first in tree
+    order: the battery a panel with one showed, `legacy_battery_key`. It has no
+    children of its own, and no connection names it, so nothing reports its
+    link.
+    """
+    batteries = devices_of_type(tree, BESS_TYPE)
+    assert len(batteries) == 1, f"the capture publishes {len(batteries)} batteries, not one"
+    return with_battery_like(tree, batteries[0], device_id=device_id, serial=serial)
+
+
+def with_battery_like(
+    tree: RetainedTree, source: str, *, device_id: str, serial: str
+) -> RetainedTree:
+    """Return the tree with one more battery: battery `source` copied under `device_id`, publishing `serial`.
+
+    Every other value is as `source` publishes it. It is listed last among
+    their parent's children, has no children of its own, and no connection
+    names it. `with_second_battery` is this over a capture's one battery.
+    """
+    assert device_id not in tree, f"{device_id!r} is already a device of the tree"
+    result = {other: dict(topics) for other, topics in tree.items()}
+    copied = dict(description(tree, source))
+    copied["children"] = []
+    copied["name"] = device_id
+    result[device_id] = {
+        **tree[source],
+        "$description": json.dumps(copied),
+        "info/serial-number": serial,
+    }
+    parent = copied.get("parent")
+    assert isinstance(parent, str), f"{source} names no parent"
+    listed = dict(description(result, parent))
+    children = listed.get("children")
+    assert isinstance(children, list), f"{parent} lists no children"
+    listed["children"] = [*children, device_id]
+    result[parent]["$description"] = json.dumps(listed)
+    return result
+
+
+FEEDS_RECORD: Final = ("feeds-device-id", "feeds-device-status", "feeds-device-type")
+"""The `connection` properties a circuit says what it feeds with."""
+
+
+def with_device_from(
+    tree: RetainedTree, donor_tree: RetainedTree, donor: str, *, device_id: str
+) -> RetainedTree:
+    """Return the tree with device `donor` of another capture published in it under `device_id`.
+
+    For a unit no capture publishes beside what a test needs, such as a battery
+    on a panel with a meter outside it. The donor's description and every
+    value it publishes are copied, reparented under this tree's enclosure and
+    listed last among its children, with no children of its own and no
+    connection naming it.
+    """
+    assert device_id not in tree, f"{device_id!r} is already a device of the tree"
+    root = panel_device_id(tree)
+    result = {other: dict(topics) for other, topics in tree.items()}
+    copied = dict(description(donor_tree, donor))
+    copied.update(name=device_id, parent=root, root=root, children=[])
+    result[device_id] = {**donor_tree[donor], "$description": json.dumps(copied)}
+    listed = dict(description(result, root))
+    children = listed.get("children")
+    assert isinstance(children, list), f"{root} lists no children"
+    listed["children"] = [*children, device_id]
+    result[root]["$description"] = json.dumps(listed)
+    return result
+
+
+def unfed_hosted_circuit(tree: RetainedTree) -> str:
+    """Return a circuit in breaker spaces that feeds nothing, the first by id: one a test can make feed a unit."""
+    replayed = snapshot(tree)
+    return min(
+        circuit_id
+        for circuit_id, circuit in replayed.circuits.items()
+        if not circuit.measures_outside_panel
+        and circuit.device_type == "circuit"
+        and "connection/feeds-device-id" not in tree.get(circuit_id, {})
+    )
+
+
+def with_circuit_feeding(tree: RetainedTree, circuit_id: str, device_id: str) -> RetainedTree:
+    """Return the tree with circuit `circuit_id` declaring and publishing that it feeds device `device_id`.
+
+    The `connection` record a hosted circuit already declares where it feeds a
+    unit, copied from a circuit of the tree that declares it, and published
+    with the device's type, as `r202639-c`'s battery circuit publishes it.
+    """
+    declaring = next(
+        other
+        for other, topics in tree.items()
+        if "connection/feeds-device-id" in topics and "$description" in topics
+    )
+    nodes = description(tree, declaring)["nodes"]
+    assert isinstance(nodes, dict)
+    connection = nodes["connection"]
+    assert isinstance(connection, dict)
+    result = {other: dict(topics) for other, topics in tree.items()}
+    circuit = dict(description(result, circuit_id))
+    circuit_nodes = circuit.setdefault("nodes", {})
+    assert isinstance(circuit_nodes, dict)
+    node = circuit_nodes.setdefault(
+        "connection", {key: connection[key] for key in ("name", "type")}
+    )
+    declared = node.setdefault("properties", {})
+    for prop in FEEDS_RECORD:
+        declared.setdefault(prop, connection["properties"][prop])
+    result[circuit_id]["$description"] = json.dumps(circuit)
+    device_type = description(tree, device_id)["type"]
+    assert isinstance(device_type, str)
+    result[circuit_id]["connection/feeds-device-id"] = device_id
+    result[circuit_id]["connection/feeds-device-status"] = "OK"
+    result[circuit_id]["connection/feeds-device-type"] = device_type
+    return result
+
+
 CONNECTION_POINT: Final = "connection-point"
 """Whether the enclosure hosts a circuit or only measures it, which r202645 circuits declare."""
 
@@ -386,7 +511,7 @@ def mapped_snapshot(tree: RetainedTree) -> SpanPanelSnapshot:
 
 
 def _unregister() -> None:
-    """What every `register_*_callback` hands back; a replay never fires them."""
+    """What every `register_*_callback` a replay never fires hands back."""
 
 
 class ReplayClient:
@@ -396,14 +521,17 @@ class ReplayClient:
     fails here by name instead of answering with a truthy mock. The tree is
     static until a test says otherwise: it can `serve` another tree, which the
     next poll reads, or `push` one, which the snapshot callback the coordinator
-    registered receives as the library's stream would deliver it. Nothing
-    reconnects or changes schema, and no other callback fires. Commands are not
-    supported, because nothing that reads a capture sends one.
+    registered receives as the library's stream would deliver it. It can also
+    `report_connection`, which the connection callback the coordinator
+    registered receives as the library reports the broker dropping or coming
+    back. Nothing reconnects or changes schema, and no other callback fires.
+    Commands are not supported, because nothing that reads a capture sends one.
     """
 
     def __init__(self, adapter: SchemaAdapter) -> None:
         self._adapter = adapter
         self._snapshot_callback: Callable[[SpanPanelSnapshot], Awaitable[None]] | None = None
+        self._connection_callback: Callable[[bool], None] | None = None
         self.interceptor: ControlInterceptor | None = None
 
     def serve(self, adapter: SchemaAdapter) -> None:
@@ -460,8 +588,21 @@ class ReplayClient:
     ) -> Callable[[], None]:
         return _unregister
 
-    def register_connection_callback(self, _callback: Callable[[bool], None]) -> Callable[[], None]:
-        return _unregister
+    def report_connection(self, connected: bool) -> None:
+        """Report the broker connection lost or back, as the library calls the connection callback on each edge."""
+        callback = self._connection_callback
+        assert callback is not None, "nothing registered for connection edges"
+        callback(connected)
+
+    def register_connection_callback(self, callback: Callable[[bool], None]) -> Callable[[], None]:
+        """Record the callback `report_connection` calls; unregistering forgets it."""
+        self._connection_callback = callback
+
+        def _forget() -> None:
+            if self._connection_callback is callback:
+                self._connection_callback = None
+
+        return _forget
 
     def register_schema_change_callback(
         self, _callback: Callable[[str | None, str | None], None]

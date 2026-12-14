@@ -27,14 +27,21 @@ from span_panel_api import (
     SpanPanelSnapshot,
 )
 
-from .const import CONF_DEVICE_NAME, USE_CIRCUIT_NUMBERS
+from .const import EVSE_LOCK_KEY, USE_CIRCUIT_NUMBERS
 from .control_gate import ControlMode
 from .coordinator import SpanPanelCoordinator
 from .entity import SpanPanelEntity
 from .field_paths import FieldPathDeclarationMixin
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
+from .naming import panel_device_name
 from .runtime import SpanPanelConfigEntry
-from .util import EMPTY_EVSE, evse_device_info, evse_display_name
+from .util import (
+    EMPTY_EVSE,
+    charger_for,
+    evse_device_info,
+    evse_display_name,
+    resolve_sub_device_info,
+)
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
 
@@ -58,7 +65,7 @@ class SpanEvseLockEntityDescription(LockEntityDescription, SpanEvseLockRequiredK
 
 
 EVSE_LOCK: Final = SpanEvseLockEntityDescription(
-    key="lock",
+    key=EVSE_LOCK_KEY,
     # The field the read-only lock-state sensor already reads, which the
     # adapter maps; only the control is new, and the library resolves it from
     # the declaration rather than from this description.
@@ -87,38 +94,38 @@ class SpanEvseLock(SpanPanelEntity, LockEntity):
         self.entity_description = description
         self._description = description
 
-        panel_name = (
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            )
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(data_coordinator.config_entry)
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
+        # Finds the charger again under its other key, should its serial arrive
+        # or vanish in this session (`charger_for`).
+        self._evse_device_id = evse.device_id
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
-        # Named in the log line of each command; `_evse_id` is the wire's node id.
+        # Named in the log line of each command; the wire addresses the charger
+        # by its key, which nobody reading a message can act on.
         self._charger_name = evse_display_name(evse, panel_name, display_suffix)
 
-        self._attr_device_info = evse_device_info(
-            snapshot.serial_number,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            evse_device_info(
+                snapshot.serial_number,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
         self._attr_unique_id = build_evse_unique_id_for_entry(
             data_coordinator,
             snapshot,
             evse_id,
             description.key,
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            ),
         )
         self._apply(evse)
 
     def _evse(self) -> SpanEvseSnapshot:
-        return self.coordinator.data.evse.get(self._evse_id, EMPTY_EVSE)
+        return charger_for(self.coordinator.data, self._evse_id, self._evse_device_id)
 
     def _apply(self, evse: SpanEvseSnapshot) -> None:
         """Take the lock state the charger reports: locked, unlocked, or not known.
@@ -159,7 +166,9 @@ class SpanEvseLock(SpanPanelEntity, LockEntity):
         charger as its card is shown, the user's name for it included.
         """
         await self._async_control(
-            self._description.set_fn(self.coordinator.client, self._evse_id, locked),
+            # The charger's key now: unavailable while it is not found, so this
+            # is the one the client addresses (`charger_for`).
+            self._description.set_fn(self.coordinator.client, self._evse().node_id, locked),
             command=f"a lock command for {self._charger_name}",
             failed_key="evse_lock_failed",
             not_delivered_key="evse_lock_not_delivered",

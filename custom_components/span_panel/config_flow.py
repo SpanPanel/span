@@ -23,7 +23,6 @@ from homeassistant.helpers.selector import (
     SelectSelectorConfig,
     SelectSelectorMode,
 )
-from homeassistant.helpers.service_info.hassio import HassioServiceInfo
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util.network import is_ipv4_address
 import httpx
@@ -101,6 +100,7 @@ from .flat_firmware_repairs import FLAT_FIRMWARE_TRANSLATION_KEY
 from .hardware_guard import registers_by_passphrase_only
 from .http_client import async_get_http_client
 from .migrations import CURRENT_CONFIG_MINOR_VERSION, CURRENT_CONFIG_VERSION
+from .naming import unused_panel_name
 from .options import (
     ALLOW_CONTEXTLESS_CONTROL,
     CONTROL_MODE,
@@ -178,14 +178,16 @@ STEP_AUTH_PASSPHRASE_DATA_SCHEMA = vol.Schema(
 )
 
 
-def _discovered_port(record: Mapping[str, Any], *names: str) -> int | None:
-    """Read a port out of a discovery record, or None when it names none.
+def _discovered_port(record: Mapping[str, str | None], *names: str) -> int | None:
+    """Read a port out of an announcement's mDNS TXT record, or None when it names none.
 
-    Everything in a discovery record is whatever the panel put on the wire:
-    mDNS TXT values arrive as strings, may be absent, and may be spelled in a
-    case this integration did not pick. Anything unreadable is treated as
-    unpublished rather than raising, because a malformed TXT record must not be
-    the reason a panel cannot be set up.
+    Everything in a TXT record is whatever the panel put on the wire. Home
+    Assistant hands the values over decoded: a string, or None for a key sent
+    without a value. A key may be absent, or spelled in a case this
+    integration did not pick, so each spelling is passed in `names` and the
+    first present one is read. A value that is not a number is treated as
+    unpublished rather than raising, because a malformed TXT record must not
+    be the reason a panel cannot be set up.
 
     A number that is not a port -- outside 1 to 65535 -- is unreadable too. It
     would otherwise reach the probe, and from an announcement that matches an
@@ -200,18 +202,18 @@ def _discovered_port(record: Mapping[str, Any], *names: str) -> int | None:
             continue
         try:
             port = int(raw)
-        except (TypeError, ValueError):
-            _LOGGER.debug("Discovery record carried an unreadable %s: %r", name, raw)
+        except ValueError:
+            _LOGGER.debug("TXT record carried an unreadable %s: %r", name, raw)
             return None
         if not 1 <= port <= 65535:
-            _LOGGER.debug("Discovery record carried %s %r, which is not a port", name, raw)
+            _LOGGER.debug("TXT record carried %s %r, which is not a port", name, raw)
             return None
         return port
     return None
 
 
-def _discovered_tls_port(record: Mapping[str, Any], *names: str) -> int | None:
-    """Read a TLS port out of a discovery record, or None when it names no usable one.
+def _discovered_tls_port(record: Mapping[str, str | None], *names: str) -> int | None:
+    """Read a TLS port out of an announcement's TXT record, or None when it names no usable one.
 
     `_discovered_port`, and 80 refused as well: it is the plaintext port, which
     the library refuses under a pin, and the HTTPS port form refuses from a
@@ -221,7 +223,7 @@ def _discovered_tls_port(record: Mapping[str, Any], *names: str) -> int | None:
     """
     port = _discovered_port(record, *names)
     if port == 80:
-        _LOGGER.debug("Discovery record named the plaintext port 80 as its TLS port")
+        _LOGGER.debug("TXT record named the plaintext port 80 as its TLS port")
         return None
     return port
 
@@ -524,6 +526,16 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         a port as it follows a host. There is no pin to protect and no check to
         make, so refusing the move would cost an unpinned install its panel and
         buy nothing.
+
+        Before any of that, an announcement from an address the entry does not
+        store asks whether there is anything to move at all; see
+        `_async_configured_host_answers`. While the stored host still answers
+        for this panel the abort carries nothing, so the entry is not written
+        and a loaded entry does not reload. An entry waiting to retry setup is
+        the exception Core makes for every discovery: it reloads that entry on
+        the abort whatever the abort carries, so a retrying entry is retried
+        sooner, at the host it already stores. Only a discovery asks it: a user
+        typing a new address for a configured panel is moving it on purpose.
         """
         host = self.host
         if not host or self.unique_id is None:
@@ -538,9 +550,14 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             # Found exactly where the entry already points: nothing would move,
             # so there is no move for the pin to authorise.
             return updates
+        stored_host_fell_silent = False
+        if self.source == config_entries.SOURCE_ZEROCONF and entry.data.get(CONF_HOST) != host:
+            if await self._async_configured_host_answers(entry):
+                return None
+            stored_host_fell_silent = True
         ca_pem = entry.data.get(CONF_PANEL_CA_PEM)
         if not ca_pem:
-            return updates
+            return self._moving(entry, updates, stored_host_fell_silent=stored_host_fell_silent)
 
         tls_port = as_port(
             updates.get(CONF_HTTPS_PORT, entry.data.get(CONF_HTTPS_PORT)), DEFAULT_HTTPS_PORT
@@ -560,10 +577,113 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             _LOGGER.exception("Could not verify %s against the pinned authority", host)
             verdict = None
         if verdict is LeafVerdict.TRUSTED:
-            return updates
+            return self._moving(entry, updates, stored_host_fell_silent=stored_host_fell_silent)
 
         self._log_refused_move(entry, updates, tls_port, verdict)
         return None
+
+    def _moving(
+        self,
+        entry: config_entries.ConfigEntry,
+        updates: dict[str, Any],
+        *,
+        stored_host_fell_silent: bool,
+    ) -> dict[str, Any]:
+        """Return `updates`, saying at INFO that a discovery moves the entry off a host that stopped answering.
+
+        Only on a move that happens: the abort that carries `updates` writes
+        the new host, because it differs from the stored one. An announcement
+        that leaves the entry where it is logs at DEBUG
+        (`_async_configured_host_answers`), since a panel on two addresses
+        announces many times a day, and a move the pin refuses has its own
+        WARNING (`_log_refused_move`). This line is what tells a user why an
+        entry they pointed at one address, or at a name, now holds another.
+        """
+        if stored_host_fell_silent:
+            _LOGGER.info(
+                "Panel %s: moving its entry from %s to %s, where it announced itself, "
+                "because %s no longer answers for it",
+                self.unique_id,
+                entry.data.get(CONF_HOST),
+                self.host,
+                entry.data.get(CONF_HOST),
+            )
+        return updates
+
+    async def _async_configured_host_answers(self, entry: config_entries.ConfigEntry) -> bool:
+        """Whether the host `entry` stores still answers for this panel, asked as the entry asks.
+
+        A panel with Ethernet and Wi-Fi both up announces from both addresses,
+        and an announcement from the one the entry does not store is not a
+        claim that the panel has moved. Moving on it anyway flipped the entry
+        between the two addresses, one reload per announcement, many times a
+        day. So a discovery moves an entry only once the address it stores no
+        longer reaches this panel.
+
+        Asked the way the entry's own connections ask it, so "answers" means
+        what setup would find: over `panel_rest_transport`, on the port the
+        entry connects on. A pinned entry reads the status over its pinned
+        transport, with the hostname check, on the TLS port it stores, whatever
+        `httpsPort` the announcement carried: the question is whether the entry
+        as it stands still reaches its panel, and an announced port belongs to
+        the address that announced it. A host that cannot present a
+        certificate the anchor validates and that names it does not answer, so
+        nothing without the panel's key can hold an entry in place. An unpinned
+        entry reads it in plaintext on the HTTP port it stores.
+
+        Anything but this serial in reply counts as not answering: a failed
+        read, another serial, a v1 reply, and an error the read was not
+        expected to raise. The move then goes on exactly as it would have, pin
+        check included. The last is caught broadly, as the pin check beside it
+        is, so that an entry the read cannot even address (an unbracketed IPv6
+        host, a TLS port of 80 edited in by hand) still follows its panel
+        rather than ending the discovery in a traceback; it is logged with
+        its traceback, once per announcement that reaches it. The verdict is logged at DEBUG either
+        way, because a panel on two addresses announces many times a day. The
+        one WARNING this can add is the transport's own: a pinned entry whose
+        stored PEM does not parse is read in plaintext, and
+        `panel_rest_transport` says so each time it is built, here as on every
+        other connection the entry makes.
+        """
+        configured = entry.data.get(CONF_HOST)
+        if not isinstance(configured, str) or not configured:
+            return False
+        try:
+            transport = panel_rest_transport(self.hass, entry.data)
+            detection = await detect_api_version(
+                configured,
+                port=transport.port,
+                httpx_client=transport.httpx_client,
+                ssl_context=transport.ssl_context,
+            )
+        except Exception:
+            # `detect_api_version` answers for the connection failures it
+            # anticipates, so reaching here means the read could not even be
+            # made. Caught as the pin check's guard is: an escaped error ends
+            # the discovery in a traceback, and an entry the read cannot
+            # address is exactly one whose stored host cannot be what the
+            # panel answers on.
+            _LOGGER.exception(
+                "Could not ask the configured host %s whether it still answers for panel %s",
+                configured,
+                self.unique_id,
+            )
+            return False
+        answers = (
+            detection.status_info is not None
+            and detection.status_info.serial_number == self.unique_id
+        )
+        _LOGGER.debug(
+            "Panel %s announced from %s; its configured host %s %s on port %s",
+            self.unique_id,
+            self.host,
+            configured,
+            "still answers for it, so the entry stays"
+            if answers
+            else "does not answer for it, so the entry may move",
+            transport.port,
+        )
+        return answers
 
     def _log_refused_move(
         self,
@@ -632,95 +752,6 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             found,
         )
 
-    async def _async_hassio_host_update(self, host: str, port: int, serial: str) -> dict[str, Any]:
-        """Return the host keys a Supervisor discovery should carry, usually none.
-
-        An add-on restart republishes the container hostname it answers on,
-        which is not a claim that the panel has moved and is not the address the
-        user configured. Overwriting the stored host with it broke a working
-        entry seconds after creation: the panel's certificate names the address
-        the user typed and does not name the add-on's hostname, so every
-        connection afterwards failed verification against the entry's own pin.
-
-        The question that decides it is the same one the entry itself asks on
-        every setup -- does this address still reach this panel -- so it is
-        asked directly rather than by proxy: probe the configured host on the
-        *newly discovered* port, because a reallocated port on the same machine
-        is exactly the case the ports being unguarded exists for. A v2 answer
-        carrying this serial means the entry is fine where it is and is left
-        alone.
-
-        Deliberately not `_async_host_update`'s pinned-address check. That one
-        decides whether an unauthenticated claim may move an entry, and answers
-        "no" by refusing the move outright; this one decides whether there is
-        anything to move at all, and its evidence is the panel the entry already
-        has rather than the candidate. An add-on that has genuinely taken the
-        panel's place still moves the entry, which is the Supervisor route's
-        documented trade.
-
-        `CONF_EBUS_BROKER_HOST` moves with `CONF_HOST` or not at all. The two
-        are the same address for the same panel -- `async_setup_entry` dials the
-        configured host and only logs the broker's own advertisement -- and
-        moving one without the other left the entry describing two different
-        machines.
-        """
-        entry = self.hass.config_entries.async_entry_for_domain_unique_id(self.handler, serial)
-        if entry is None:
-            return {CONF_HOST: host}
-
-        configured = str(entry.data.get(CONF_HOST, ""))
-        if not configured or configured == host:
-            return {CONF_HOST: host}
-
-        # The identity read below decides whether the entry moves, and a pinned
-        # entry owes that read its own transport — since 3.4.1 the library's
-        # plaintext warning is silent for this endpoint, so nothing else would
-        # say the serial arrived unverified. The TLS port follows the same rule
-        # as the plaintext one: the add-on's newly published port when it
-        # published one, because a reallocated port is the very case this probe
-        # exists for, else the transport's own. 80 is the one value the library
-        # refuses under a context, so it falls back to the TLS default rather
-        # than raising out of a background discovery.
-        transport = panel_rest_transport(self.hass, entry.data)
-        if transport.ssl_context is not None:
-            probe_port = self._https_port if self._https_port_known else transport.port
-            if probe_port == 80:
-                probe_port = DEFAULT_HTTPS_PORT
-            detection = await detect_api_version(
-                configured, port=probe_port, ssl_context=transport.ssl_context
-            )
-        else:
-            detection = await detect_api_version(
-                configured,
-                port=port,
-                httpx_client=async_get_http_client(self.hass, verify_ssl=False),
-            )
-        reached = (
-            detection.api_version == "v2"
-            and detection.status_info is not None
-            and detection.status_info.serial_number == serial
-        )
-        if reached:
-            _LOGGER.debug(
-                "Supervisor discovery published host %s, but panel %s still answers at its "
-                "configured host %s on port %s. Taking the ports and leaving the host alone",
-                host,
-                serial,
-                configured,
-                port,
-            )
-            return {}
-
-        _LOGGER.info(
-            "Moving the entry for panel %s from %s to %s: the configured host no longer "
-            "answers for this panel on port %s",
-            serial,
-            configured,
-            host,
-            port,
-        )
-        return {CONF_HOST: host, CONF_EBUS_BROKER_HOST: host}
-
     def _async_real_panel_configured_at(self, host: str, http_port: int) -> bool:
         """Whether this is a real panel's announcement from an address an entry already has.
 
@@ -731,10 +762,9 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         entry is loaded or not, exactly as it always has.
 
         An entry that stores a port, an explicit 80 included, is not that shape
-        and is not matched: the Supervisor route always writes the port, and an
-        entry that followed its panel back to 80 keeps the key. Its
-        announcements are simply probed, which costs a request and never drops
-        a panel.
+        and is not matched: an entry that followed its panel off 80 and back
+        keeps the key. Its announcements are simply probed, which costs a
+        request and never drops a panel.
 
         A stored port is never such evidence. Several panels can share a host,
         and an emulator hands each the lowest free port when it restarts, so
@@ -774,10 +804,12 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         work, the second by keeping one probe per host and port in flight.
         Every other announcement, a moved panel's included, reaches the probe
         and is caught by the serial check in `ensure_not_already_configured`.
-        There `_async_host_update` decides whether its entry may follow it: a
-        pinned entry takes the new host and ports only once the HTTPS port it
-        would use -- the announced one, or the stored one where the
-        announcement publishes none -- serves a certificate its anchor
+        There `_async_host_update` decides whether its entry may follow it. An
+        entry leaves the host it stores only once that host no longer answers
+        for its panel, so a panel announcing from a second address leaves it
+        where it is. A pinned entry takes the new host and ports only once the
+        HTTPS port it would use -- the announced one, or the stored one where
+        the announcement publishes none -- serves a certificate its anchor
         validates.
         """
         host = discovery_info.host
@@ -847,95 +879,6 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
 
         # Non-v2 panels are not supported
         return self.async_abort(reason="v1_not_supported")
-
-    async def async_step_hassio(self, discovery_info: HassioServiceInfo) -> ConfigFlowResult:
-        """Handle discovery from Home Assistant Supervisor (add-on).
-
-        Several panels may be reachable on the same host IP on different HTTP
-        ports (for example the SPAN Panel Simulator add-on). Deduplicate by
-        panel serial, not by host, so each panel gets its own config entry.
-
-        **The ports are deliberately not held to the pinned-address check** that
-        `async_step_zeroconf` and the by-hand re-add both go through, in
-        `_async_host_update`. A Supervisor discovery arrives over the
-        authenticated Supervisor API from an add-on the user installed, and
-        add-ons legitimately reallocate their own ports across restarts, so
-        holding the ports to the stored values would freeze the entry against
-        its own add-on. They go straight into the update below.
-
-        The *host* is a different question and is not carried by that argument.
-        An add-on reallocating a port has not moved, and the address the user
-        configured is the one their panel's certificate names; overwriting it
-        with the add-on's own container hostname broke a working entry seconds
-        after it was created, because that hostname is not a name the panel
-        serves. So the host moves only when the configured one has stopped
-        answering for this panel -- see `_async_hassio_host_update`. See
-        developer.md, "The Supervisor discovery path is unguarded on ports".
-        """
-        config = discovery_info.config
-        host = str(config.get("host", ""))
-        discovered_port = _discovered_port(config, "port")
-        port = 80 if discovered_port is None else discovered_port
-        serial = str(config.get("serial", ""))
-
-        if not host:
-            return self.async_abort(reason="no_host")
-
-        # The add-on serves TLS on a port it allocated and publishes here.
-        # Nobody else can tell the flow what it is, so being told is the
-        # difference between a silent setup and a prompt for a number the user
-        # would have to go read out of the add-on log.
-        https_port = _discovered_tls_port(config, "https_port", "httpsPort")
-        if https_port is not None:
-            self._https_port = https_port
-            self._https_port_known = True
-
-        # Validate panel is reachable and v2
-        self._http_port = port
-        httpx_client = async_get_http_client(self.hass, verify_ssl=False)
-        detection = await detect_api_version(host, port=port, httpx_client=httpx_client)
-        if detection.api_version != "v2" or detection.status_info is None:
-            return self.async_abort(reason="not_span_panel")
-
-        # Use the serial from the panel (prefer detected over discovery hint)
-        panel_serial = detection.status_info.serial_number or serial
-        self._hardware_version = detection.status_info.hardware_version
-        if not panel_serial:
-            return self.async_abort(reason="no_serial")
-
-        # Dedup by serial — multiple panels may share the same host IP. The
-        # ports go into the update because the add-on reallocates them across
-        # restarts: an entry left pointing at last run's ports is an entry that
-        # cannot reach its panel.
-        await self.async_set_unique_id(panel_serial)
-        updates: dict[str, Any] = {CONF_HTTP_PORT: port}
-        if self._https_port_known:
-            updates[CONF_HTTPS_PORT] = self._https_port
-        updates.update(await self._async_hassio_host_update(host, port, panel_serial))
-        self._abort_if_unique_id_configured(
-            updates=updates, reload_on_update=self._home_assistant_reloads_the_entry()
-        )
-
-        schema = await self._async_read_schema(
-            host, port=port, httpx_client=httpx_client, ssl_context=None
-        )
-        if schema == "flat":
-            return self.async_abort(reason=FLAT_FIRMWARE_TRANSLATION_KEY)
-
-        # Set up flow — same path as v2 zeroconf discovery
-        self.api_version = "v2"
-        self.host = host
-        self.serial_number = panel_serial
-        self.trigger_flow_type = TriggerFlowType.CREATE_ENTRY
-        self.context = {
-            **self.context,
-            "title_placeholders": {
-                **self.context.get("title_placeholders", {}),
-                CONF_HOST: panel_serial,
-            },
-        }
-        self._is_flow_setup = True
-        return await self.async_step_confirm_discovery()
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle a flow initiated by the user."""
@@ -1094,14 +1037,13 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         Several panels can answer at one host on different HTTP ports, and a
         discovery card or confirmation naming only the host reads the same for
         every one of them. Port 80 -- every real SPAN panel -- is left off, so
-        those read exactly as they did. An IPv6 literal is bracketed, as it has
-        to be beside a port.
+        those read exactly as they did. The host is always an IPv4 address,
+        because `async_step_zeroconf` refuses any other before it sets one, so
+        no literal here needs bracketing beside its port.
         """
         host = self.host or ""
         if self._http_port == 80:
             return host
-        if ":" in host:
-            host = f"[{host}]"
         return f"{host}:{self._http_port}"
 
     async def async_step_confirm_discovery(
@@ -1484,10 +1426,11 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         something that also moved the TLS one. Asking everybody would put a
         question about reverse proxies in front of users who have none.
 
-        Discovery outranks the prompt. A panel that published its TLS port has
-        already answered the question, and better than the user could: the
-        add-on allocates that port per panel and reallocates it across restarts,
-        so the only correct answer is the one it just gave.
+        Discovery outranks the prompt. A panel that published its TLS port in
+        its announcement's `httpsPort` has already answered the question, and
+        better than the user could: an emulator allocates that port per panel
+        and can reallocate it across restarts, so the only correct answer is the
+        one it just gave.
         """
         if self._https_port_is_the_users():
             return await self.async_step_panel_https_port()
@@ -1690,8 +1633,7 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
         self, host: str, serial_number: str, access_token: str
     ) -> ConfigFlowResult:
         """Create a new SPAN panel entry."""
-        base_name = "Span Panel"
-        device_name = self.get_unique_device_name(base_name)
+        device_name = unused_panel_name(self.hass, "Span Panel")
         _LOGGER.debug(
             "CONFIG_FLOW_DEBUG: Creating entry with precision - power: %s, energy: %s",
             self.power_display_precision,
@@ -1817,16 +1759,6 @@ class SpanPanelConfigFlow(config_entries.ConfigFlow):
             self.host,
             fingerprint,
         )
-
-    def get_unique_device_name(self, base_name: str) -> str:
-        """Return a unique device name based on existing config entry titles."""
-        existing_names = {entry.title for entry in self.hass.config_entries.async_entries(DOMAIN)}
-        if base_name not in existing_names:
-            return base_name
-        i = 2
-        while f"{base_name} {i}" in existing_names:
-            i += 1
-        return f"{base_name} {i}"
 
     async def async_step_choose_entity_naming_initial(
         self, user_input: dict[str, Any] | None = None

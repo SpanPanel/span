@@ -20,6 +20,7 @@ from custom_components.span_panel.util import mid_device_info
 
 from .adapter_fixtures import schema_one_snapshot, schema_one_tree
 from .factories import SpanPanelSnapshotFactory
+from .helpers import UNSET
 
 MID_DEVICE = "bess-mid"
 """The capture's MID, which it declares as a child of the BESS."""
@@ -81,9 +82,10 @@ def test_the_mid_becomes_its_own_device_hung_off_the_panel() -> None:
     BESS: Home Assistant's device graph is what a user navigates, and every SPAN
     sub-device hangs off the panel there.
     """
-    info = mid_device_info(
+    card = mid_device_info(
         "sim-40t-001", _mid(), "SPAN Panel", panel_device_id="panel-device-id"
     )
+    info = card.device_info(None)
 
     assert info.identifiers == {("span_panel", "sim-40t-001_mid")}
     assert info.name == "SPAN Panel Microgrid Interconnect"
@@ -93,10 +95,11 @@ def test_the_mid_becomes_its_own_device_hung_off_the_panel() -> None:
     # A panel that publishes no MID model still needs a legible card. This was written
     # when no producer published one at all; panelbench does now, so this is the
     # fallback path rather than the only path — `test_the_mid_card_carries_the_identity
-    # _a_producer_publishes` covers the other.
+    # _a_producer_publishes` covers the other. The fallback is what a new card is
+    # created with; a card that exists keeps what it stores (`card_identity`).
     assert info.model == "Microgrid Interconnect Device"
-    assert info.sw_version is None
-    assert info.hw_version is None
+    assert info.sw_version is UNSET
+    assert info.hw_version is UNSET
 
 
 def test_the_mid_carries_grid_state_and_nothing_already_surfaced() -> None:
@@ -188,27 +191,28 @@ def test_the_mid_card_carries_the_identity_a_producer_publishes() -> None:
         _mid(model="SPAN MID", software_version="sim-mid/v0.1.0", hardware_version="rev1"),
         "SPAN Panel",
         panel_device_id="panel-device-id",
-    )
+    ).device_info(None)
 
     assert info.model == "SPAN MID"
     assert info.sw_version == "sim-mid/v0.1.0"
     assert info.hw_version == "rev1"
 
 
-def test_an_unpublished_revision_omits_the_row_rather_than_blanking_it() -> None:
-    """`None` and `""` are different to a user, so the library's distinction is kept.
+def test_an_unpublished_revision_leaves_the_row_unset_rather_than_blanking_it() -> None:
+    """An unpublished version is left unset: neither a blank row nor a clear.
 
-    `DeviceInfo` omits a `None` field and renders an empty string as a present-but-blank
-    row. Defaulting with `or ""` here would invent a firmware row reading empty for a
-    panel that published nothing, which is worse than no row: it asserts the panel
-    answered and the answer was nothing.
+    Defaulting with `or ""` would invent a firmware row reading empty for a panel
+    that published nothing, which asserts the panel answered and the answer was
+    nothing. Passing `None` would be no better: Core writes a set `None` to a
+    device it already has, clearing a version a previous session stored. Unset
+    is the only value that leaves the card as it is (`card_identity`).
     """
     info = mid_device_info(
         "sim-40t-001",
         _mid(software_version=None, hardware_version=None),
         "SPAN Panel",
         panel_device_id="panel-device-id",
-    )
+    ).device_info(None)
 
-    assert info.sw_version is None
-    assert info.hw_version is None
+    assert info.sw_version is UNSET
+    assert info.hw_version is UNSET

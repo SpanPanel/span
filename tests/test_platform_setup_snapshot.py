@@ -31,7 +31,7 @@ from custom_components.span_panel.sensor import async_setup_entry as sensor_setu
 from custom_components.span_panel.switch import async_setup_entry as switch_setup
 
 from .adapter_fixtures import schema_one_snapshot
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 if TYPE_CHECKING:
@@ -62,6 +62,7 @@ async def _entities_built(
         panel_device_id=register_panel_device(hass, entry, decided.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(decided),
+        bess_binding=bess_binding_for(decided),
         setup_snapshot=decided,
     )
     added: list[Entity] = []

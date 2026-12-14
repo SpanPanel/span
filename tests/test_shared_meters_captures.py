@@ -20,7 +20,8 @@ from custom_components.span_panel.helpers import construct_circuit_label, shared
 from custom_components.span_panel.id_builder import build_circuit_unique_id, build_switch_unique_id
 
 from .captures_replay import CAPTURES, Capture, snapshot
-from .test_expected_entities import _install, _topology
+from .replayed_panel import install_replay
+from .test_expected_entities import _topology
 from .test_shared_meters import panel_ratings
 
 WITH_GROUPS = [c for c in CAPTURES if shared_meter_groups(snapshot(c.tree()).circuits)]
@@ -45,7 +46,7 @@ async def test_every_member_keeps_its_entities_and_names_its_peers(
 ) -> None:
     tree = captured.tree()
     replayed = snapshot(tree)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     serial = str(entry.unique_id)
     registry = er.async_get(hass)
 
@@ -97,7 +98,7 @@ async def test_topology_and_diagnostics_carry_the_groups(
     replayed = snapshot(tree)
     meter_groups = shared_meter_groups(replayed.circuits)
     relay_groups = shared_relay_groups(replayed.circuits)
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     rows = topology["circuits"]

@@ -2,6 +2,75 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.0] - Unreleased
+
+- **Upgrading keeps the entity ID, device and name of each entity you have.**
+
+### Added
+
+See the README.md for an explanation of the new attributes.
+
+- **The Current Power sensor carries a `service_rating` attribute giving the utility service rating, on panels that publish one at their upstream lugs**, while
+  current monitoring goes on judging the mains against the main breaker, or the Upstream Protection Rating where there is none.
+- **Circuit sensors carry `tags`, `locations`, `dedicated`, `poles` and `connection_point` attributes where the circuit publishes them**, and the
+  `span_panel/panel_topology` WebSocket response carries the same fields for each circuit.
+- **The Current Power sensor carries a `fed_by_device_type` attribute naming what feeds the panel's upstream lugs**, such as `bess` for a battery or
+  `distribution-enclosure` for another panel, where the panel publishes it.
+- **The Feed Through Power sensor carries a `feeds_role` attribute saying what the feedthrough feeds**, such as `LOADS`, or `UNUSED` where nothing is connected,
+  where the panel publishes it.
+- **The Software Version sensor carries a `data_model_version` attribute**, the eBus data model version the panel publishes.
+- **The battery and PV Nameplate Capacity sensors carry a `unit_count` attribute giving how many physical units stand behind the battery or inverter**, such as
+  battery modules or microinverters, where the panel publishes a count.
+- **When the panel publishes more than one battery, each battery after the first gets a Battery device of its own**, named after the circuit that feeds it, else
+  its model, else a number, and the existing Battery device keeps showing the battery it showed before.
+- **A Battery device follows its battery**, keeping its entity IDs and history when its battery publishes its serial number late or when the panel renumbers its
+  batteries.
+- **The integration reloads on its own when the panel adds or removes a device or changes what one declares**, such as a newly commissioned circuit or a second
+  battery, so the new device and its entities appear without a manual reload.
+- **The panel's device gains PV Power Flow, the panel's total for its solar.**
+- **The panel's device gains Battery Power Flow, the panel's total for its batteries.**
+- **A second or later solar inverter gains a PV Power sensor where a circuit feeds it.**
+- **A second or later battery gains a Battery Power sensor where a circuit feeds it and it reports no power of its own.**
+
+### Changed
+
+- **Circuit, panel, battery and solar power sensors, Breaker switches, Circuit Priority selects and the Software Version and Nameplate Capacity sensors keep
+  their fixed attributes, such as tags, tabs, voltage, service rating and unit count, out of the recorder database**, and still show them on the entity.
+- **PV Power now reads the circuit that feeds the solar inverter, where there is one.**
+- **Battery Power now reads the circuit that feeds the battery, where there is one.**
+- **With more than one inverter or battery, PV Power and Battery Power now show their own unit instead of the panel's total.**
+- **PV Power now shows the inverter's own small draw at night, as its circuit does.**
+- **Where the panel lets you control a circuit that feeds an EV charger, the integration reloads once shortly after starting to add that circuit's controls.**
+- **The SPAN Panel card's Battery tile shows the battery's own power, with the panel's battery total beneath it.**
+
+### Fixed
+
+- **A circuit that feeds an EV charger or a solar inverter now gets its Breaker switch and Circuit Priority select where the panel lets you control it**, on the
+  circuit's own device, where these circuits had neither.
+- **The Grid Forming Entity sensor now carries the `grid_forming_device` attribute naming the device that forms the grid**, which the integration read but did
+  not show.
+- **Diagnostics now mask an EV charger's serial number wherever the download names the charger**, including its entities' unique IDs, as they already did for a
+  battery.
+- **An install first set up on a 1.x release now moves its old solar entities, with their entity IDs and history, onto the circuit feeding its inverter where
+  two circuits feed it, and onto its one solar circuit where the panel shows no inverter**, where before it left them waiting or removed them.
+- **The notice about old solar entities from a 1.x release that could not be moved now says why and that nothing needs doing**, rather than pointing to solar
+  options that no longer exist, and no longer returns on each update after you dismiss it.
+- **An install whose old solar entities from a 1.x release were still waiting to move now loads when its panel shows a single solar circuit**, where it failed
+  to set up, and a notice says the old entities stay as they are.
+- **A panel connected by both Ethernet and Wi-Fi no longer has its integration entry flip between its two addresses and reload on every discovery**, because a
+  discovered address now replaces the configured one only after the configured address stops answering for that panel.
+- **The Microgrid Interconnect and Power Control System sensors, including the Power Control System active sensor, now show unavailable when an update arrives
+  without the panel's microgrid interconnect or power control data**, instead of logging a "Value function failed" warning or reading unknown.
+- **The battery, microgrid interconnect, EV charger and solar inverter devices now pick up a manufacturer, model or firmware version the panel publishes after
+  setup without waiting for a reload**, keep their published details and an EV charger's device name through a restart that reads them late, and take a replaced
+  unit's details whole when the panel reports a new serial number.
+- **An EV charger keeps its device and entity IDs when the panel reports its serial number late or reports a replacement charger in the old one's place**, where
+  a restart could give it a second device whose entities end in `_2`.
+- **Deleting the device of a battery, EV charger, solar inverter or microgrid interconnect that the panel no longer reports now keeps it deleted**, including a
+  Battery or Solar device whose unit was replaced, while a device the panel still reports can't be deleted, since it would return at the next restart.
+- **A panel you add after renaming another panel's entry no longer takes that panel's name, which gave its entity IDs a `_2` ending.**
+- **The dashboard, the SPAN Panel card and its editor name each panel as you named it, and the dashboard and card show a rename without a reload.**
+
 ## [2.3.4] - 11/2026
 
 This release is a dashboard focused release.

@@ -177,8 +177,12 @@ async def test_scenario_d_a_record_that_has_not_arrived_mints_no_card(hass: Home
     assert entry.runtime_data.pv_binding.withheld == frozenset({PV_DEVICE})
 
 
-async def test_scenario_e_a_replaced_circuit_reads_unknown_and_the_inverter_gets_a_card(hass: HomeAssistant) -> None:
-    """Not expected for in-panel PV; the honest outcome if a panel ever does it."""
+async def test_scenario_e_a_replaced_circuit_unbuilds_the_solar_card_and_the_inverter_gets_a_card(hass: HomeAssistant) -> None:
+    """Not expected for in-panel PV; the honest outcome if a panel ever does it.
+
+    The Solar card's rows stay as they were, and the card is not built while its
+    bound circuit is gone, so they read unavailable.
+    """
     fed = schema_one_snapshot()
     entry = add_panel_entry(hass, "entry-e", fed.serial_number)
     held = _seed_2_1_1(hass, entry)
@@ -470,26 +474,33 @@ async def test_a_lone_inverter_has_the_link_exactly_as_2_1_1_did(
     assert link is None or link.is_on is expected
 
 
-async def test_a_bound_link_is_kept_and_reads_unknown_while_its_inverter_is_not_published(
+async def test_a_bound_link_is_not_built_while_its_source_is_not_published(
     hass: HomeAssistant,
 ) -> None:
+    """The link is the Solar card's, built while the card's bound source is published.
+
+    Neither while the bound circuit is published without its record nor once
+    the circuit has gone: the card is not built, and the link's row stays
+    registered, unavailable.
+    """
     fed = schema_one_snapshot()
     entry = add_panel_entry(hass, "entry-link-bound", fed.serial_number)
-    await _unload(await _setup(hass, entry, fed))
+    platforms = await _setup(hass, entry, fed)
+    held = _solar_link(platforms, fed.serial_number)
+    assert held is not None and held.entity_id is not None
+    link_id = held.entity_id
+    await _unload(platforms)
 
     pending = schema_one_snapshot(_unfed_tree())
     platforms = await _setup(hass, entry, pending)
-    link = _solar_link(platforms, pending.serial_number)
-    assert link is not None
-    assert link.is_on is None and link.available
+    assert _solar_link(platforms, pending.serial_number) is None
+    assert er.async_get(hass).async_get(link_id) is not None
     await _unload(platforms)
 
     tree = schema_one_tree()
     tree[NEW_CIRCUIT] = tree.pop(SOLAR_CIRCUIT)
     departed = schema_one_snapshot(tree)
-    link = _solar_link(await _setup(hass, entry, departed), departed.serial_number)
-    assert link is not None
-    assert link.is_on is None and link.available
+    assert _solar_link(await _setup(hass, entry, departed), departed.serial_number) is None
 
 
 async def test_an_unbound_link_over_several_does_not_come_and_go_with_a_reading(hass: HomeAssistant) -> None:

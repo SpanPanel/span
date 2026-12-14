@@ -38,6 +38,9 @@ ROOF: Final = "circuit-roof"
 GARAGE: Final = "circuit-garage"
 KITCHEN: Final = "circuit-kitchen"
 
+_UNREGISTERED: Final[Mapping[str, str]] = {}
+"""No PV Power row registered, so a block falls back to the feeding circuit's Power."""
+
 
 def _circuit(
     circuit_id: str, tabs: list[int], *, role: FeedsRole | None = None, device_type: str = "circuit"
@@ -230,7 +233,13 @@ def test_the_solar_device_block_of_a_role_source_says_so() -> None:
     )
 
     block = solar_topology(
-        None, identity, panel, panel, {ROOF: "sensor.roof_power"}, "sensor.pv_power"
+        None,
+        identity,
+        panel,
+        panel,
+        {ROOF: "sensor.roof_power"},
+        _UNREGISTERED.get,
+        "sensor.pv_power",
     )
 
     assert block is not None

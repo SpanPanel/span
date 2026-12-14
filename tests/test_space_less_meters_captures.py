@@ -24,7 +24,8 @@ from custom_components.span_panel.id_builder import (
 from custom_components.span_panel.runtime import loaded_runtime_data
 
 from .captures_replay import CAPTURES, Capture, RetainedTree, description, devices_of_type
-from .test_expected_entities import _install, _topology
+from .replayed_panel import install_replay
+from .test_expected_entities import _topology
 
 CIRCUIT_TYPE = "energy.ebus.device.circuit"
 
@@ -60,7 +61,7 @@ async def test_a_space_less_meter_reads_its_wire_values_import_positive(
     hass: HomeAssistant, captured: Capture
 ) -> None:
     tree = captured.tree()
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     serial = str(entry.unique_id)
     registry = er.async_get(hass)
 
@@ -88,7 +89,7 @@ async def test_a_space_less_meter_gets_meter_entities_only(
     hass: HomeAssistant, captured: Capture
 ) -> None:
     tree = captured.tree()
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     serial = str(entry.unique_id)
     registered = {
         entity.unique_id
@@ -108,7 +109,7 @@ async def test_topology_names_a_space_less_meter_like_its_entities(
 ) -> None:
     tree = captured.tree()
     meters = set(_space_less(tree))
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     circuits = topology["circuits"]
@@ -137,7 +138,7 @@ async def test_a_space_less_meter_never_looks_like_a_breaker(
 ) -> None:
     """No relay, shed or backup fact anywhere, no monitored breaker, and its label wherever it is named."""
     tree = captured.tree()
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     serial = str(entry.unique_id)
     registry = er.async_get(hass)
     runtime = loaded_runtime_data(entry)

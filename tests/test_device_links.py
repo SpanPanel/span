@@ -36,6 +36,7 @@ from custom_components.span_panel.util import (
     evse_device_info,
     mid_device_info,
     pv_device_info,
+    resolve_sub_device_info,
 )
 
 from .factories import (
@@ -109,8 +110,11 @@ def test_every_builders_identifier_classifies_as_its_own_kind(label: str, build:
     without teaching `classify_sub_device_identifier` fails here rather than in
     someone's dashboard.
     """
-    info = build()
-    kinds = {classify_sub_device_identifier(identifier) for _domain, identifier in info.identifiers}
+    info = build().device_info(None)
+    kinds = {
+        classify_sub_device_identifier(identifier, "sp3-link-001")
+        for _domain, identifier in info.identifiers
+    }
 
     assert kinds == {label}, f"{label} identifier classifies as {kinds}"
 
@@ -118,25 +122,24 @@ def test_every_builders_identifier_classifies_as_its_own_kind(label: str, build:
 def test_the_panel_is_not_mistaken_for_a_sub_device() -> None:
     """A bare serial names the panel, and the panel is nobody's child.
 
-    The classifier reads suffixes, so the guard worth having is that an
-    identifier carrying no kind at all comes back as None rather than matching
-    something by accident.
+    The classifier reads the token after the panel's identifier, so the guard
+    worth having is that an identifier carrying no kind at all comes back as
+    None rather than matching something by accident.
     """
-    assert classify_sub_device_identifier("sp3-link-001") is None
-    assert classify_sub_device_identifier("sim-40t-001") is None
+    assert classify_sub_device_identifier("sp3-link-001", "sp3-link-001") is None
+    assert classify_sub_device_identifier("sim-40t-001", "sim-40t-001") is None
 
 
 def test_a_charger_node_ending_in_a_kind_is_still_a_charger() -> None:
-    """The infix wins over the suffixes, which is why it is tested first.
+    """The kind is the token after the panel's identifier; the charger's key after it is opaque.
 
-    A charger's identifier carries its Homie node id, and nothing stops a node id
-    from ending in `_pv` or `_bess`. Testing the suffix rules first would classify
-    such a charger as whatever its node id happened to end with -- a device
-    rendering as the wrong type on a dashboard, which is the failure the MID
-    already shipped once.
+    A charger's identifier carries its key, and nothing stops a key from ending
+    in `_pv` or `_bess`. Reading a kind from anywhere else would classify such a
+    charger as whatever its key happened to hold -- a device rendering as the
+    wrong type on a dashboard, which is the failure the MID already shipped once.
     """
-    assert classify_sub_device_identifier("sp3-link-001_evse_inverter_pv") == "evse"
-    assert classify_sub_device_identifier("sp3-link-001_evse_garage_bess") == "evse"
+    assert classify_sub_device_identifier("sp3-link-001_evse_inverter_pv", "sp3-link-001") == "evse"
+    assert classify_sub_device_identifier("sp3-link-001_evse_garage_bess", "sp3-link-001") == "evse"
 
 
 @pytest.mark.parametrize(("label", "build"), _builders(), ids=lambda v: v if isinstance(v, str) else "")
@@ -147,7 +150,7 @@ def test_sub_devices_link_by_registry_id(label: str, build: Any) -> None:
     passes both, which Home Assistant accepts today and stops accepting in
     2027.8 -- a regression that would sit unnoticed until the deadline.
     """
-    info = build()
+    info = build().device_info(None)
 
     assert info.via_device_id == _PANEL_ID, label
     assert "via_device" not in info.as_dict(), f"{label} still links by identifiers"
@@ -261,11 +264,15 @@ async def test_a_sub_device_really_lands_under_the_panel(hass: HomeAssistant) ->
     panel_device_id = await ensure_device_registered(hass, entry, snapshot, "SPAN Panel")
     bess = registry.async_get_or_create_from_info(
         config_entry_id=entry.entry_id,
-        device_info=bess_device_info(
-            "sp3-link-e2e",
-            SpanBatterySnapshotFactory.create(),
-            "SPAN Panel",
-            panel_device_id=panel_device_id,
+        device_info=resolve_sub_device_info(
+            hass,
+            entry.entry_id,
+            bess_device_info(
+                "sp3-link-e2e",
+                SpanBatterySnapshotFactory.create(),
+                "SPAN Panel",
+                panel_device_id=panel_device_id,
+            ),
         ),
     )
 

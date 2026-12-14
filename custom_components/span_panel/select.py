@@ -35,6 +35,14 @@ PARALLEL_UPDATES = 1
 # Sentinel value to distinguish "never synced" from "circuit name is None"
 _NAME_UNSET: object = object()
 
+# Keys from a Circuit Priority select's extra_state_attributes that we omit from
+# the recorder (SpanPanelCircuitsSelect). The circuit's `tabs` and `voltage` change
+# only when the circuit is recommissioned or the panel rewired, while
+# `priority_target` beside them changes whenever the priority is set, and each such
+# change would otherwise copy them into a new attribute row. They stay on the live
+# entity for the UI and automations, as they do on the circuit's power sensor.
+_PRIORITY_SELECT_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
+
 
 class SpanPanelSelectEntityDescriptionWrapper:
     """Wrapper class for Span Panel Select entities."""
@@ -84,15 +92,23 @@ CIRCUIT_PRIORITY_DESCRIPTION: Final = SpanPanelSelectEntityDescriptionWrapper(
 class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
     """Represent a select entity for Span Panel circuits."""
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _PRIORITY_SELECT_UNRECORDED_ATTRIBUTES
+    )
+
     # Read in entity code rather than through a description: the wrapper
     # class is not a frozen dataclass description, so it cannot carry the
     # declaration. `priority` is the selected option (`current_option_fn`);
     # `name` and `tabs` name its circuit's device and build its id base
-    # (`__init__`).
+    # (`__init__`); `poles` is what the `voltage` attribute is inferred from
+    # where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.priority",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(
@@ -101,7 +117,6 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         description: SpanPanelSelectEntityDescriptionWrapper,
         snapshot: SpanPanelSnapshot,
         circuit_id: str,
-        device_name: str,
     ) -> None:
         """Initialize the select.
 
@@ -122,7 +137,6 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         self.entity_description = description.entity_description
         self.description_wrapper = description
         self.id = circuit_id
-        self._device_name = device_name
 
         self._attr_unique_id = self._construct_select_unique_id(coordinator, snapshot, self.id)
 
@@ -360,7 +374,7 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         select_id: str,
     ) -> str:
         """Construct unique ID for select entities."""
-        return build_select_unique_id_for_entry(coordinator, snapshot, select_id, self._device_name)
+        return build_select_unique_id_for_entry(coordinator, snapshot, select_id)
 
 
 async def async_setup_entry(
@@ -381,18 +395,13 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
     snapshot: SpanPanelSnapshot = config_entry.runtime_data.setup_snapshot
 
-    # Get device name from config entry data
-    device_name = config_entry.data.get("device_name", config_entry.title)
-
     remove_withdrawn_controls(
         er.async_get(hass),
         config_entry.entry_id,
         "select",
         snapshot.circuits,
         circuit_has_a_priority_select,
-        lambda circuit_id: build_select_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, device_name
-        ),
+        lambda circuit_id: build_select_unique_id_for_entry(coordinator, snapshot, circuit_id),
     )
 
     entities: list[SpanPanelCircuitsSelect | AdoptedSelect] = []
@@ -406,7 +415,6 @@ async def async_setup_entry(
                 CIRCUIT_PRIORITY_DESCRIPTION,
                 snapshot,
                 circuit_id,
-                device_name,
             )
         )
 

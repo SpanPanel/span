@@ -67,9 +67,23 @@
       "hidden_by": null,
       "original_name": "Battery Power",
       "platform": "sensor",
-      "state": "0.0",
+      "state": "-0.1",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-7814-15i6h_battery_power_flow": {
+      "device": "xg-7814-15i6h",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-7814-15i6h_bess_communication_state": {
@@ -1078,6 +1092,20 @@
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-7814-15i6h_pv_power_flow": {
+      "device": "xg-7814-15i6h",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-7814-15i6h_pv_product": {

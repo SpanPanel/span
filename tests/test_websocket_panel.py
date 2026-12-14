@@ -33,7 +33,12 @@ from custom_components.span_panel.websocket import handle_panel_topology
 from custom_components.span_panel.websocket_adopted import handle_adopted_list
 from custom_components.span_panel.websocket_panel import resolve_panel_device
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import (
     add_panel_entry,
     register_circuit_device,
@@ -142,6 +147,7 @@ async def _split_panel(
         panel_device_id=panel.id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return panel

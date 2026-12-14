@@ -49,6 +49,7 @@ do not change one without the other.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime
 from decimal import Decimal
 import json
@@ -61,7 +62,7 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.typing import StateType
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
-from span_panel_api import SpanPanelSnapshot
+from span_panel_api import SpanBatterySnapshot, SpanPanelSnapshot
 
 from custom_components.span_panel import SpanPanelRuntimeData
 from custom_components.span_panel.curation import CurationOverlay
@@ -80,7 +81,7 @@ from custom_components.span_panel.sensor_panel import (
 )
 
 from .adapter_fixtures import SCHEMA_ONE_PANEL, schema_one_snapshot, schema_one_tree
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 BESS = "bess"
@@ -136,6 +137,7 @@ def _coordinator(hass: HomeAssistant, snapshot: SpanPanelSnapshot) -> MagicMock:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator
@@ -678,6 +680,24 @@ def test_no_bess_device_creates_no_battery_sensors_at_all(hass: HomeAssistant) -
     snapshot = _without_bess()
 
     assert create_battery_sensors(_coordinator(hass, snapshot), snapshot) == []
+
+
+def test_a_battery_beside_another_still_says_it_publishes_telemetry() -> None:
+    """Asked of each battery: with several, `battery` describes them together and carries neither field.
+
+    Otherwise a battery gaining these nodes beside another would reload nothing,
+    and the card bound to it would get its sensors only at the next restart.
+    """
+    metered = SpanBatterySnapshot(power_w=-250.0, present=True, device_id="bess-a", node_id="a")
+    quiet = SpanBatterySnapshot(present=True, device_id="bess-b", node_id="b")
+    snapshot = replace(
+        SpanPanelSnapshotFactory.create(),
+        battery=SpanBatterySnapshot(present=True),
+        batteries={"a": metered, "b": quiet},
+    )
+
+    assert has_bess_telemetry(snapshot) is True
+    assert "bess_telemetry" in detect_capabilities(snapshot)
 
 
 def test_the_telemetry_appearing_is_a_capability_change() -> None:

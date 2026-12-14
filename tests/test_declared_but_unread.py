@@ -31,8 +31,8 @@ touches has not reached anybody: `circuit.is_240v`, `evse.part_number` and
 are baselined here rather than counted as read.
 
 **The two enumerations, and why neither can absorb a new property.**
-`_INTERNAL_ROUTES` holds what the snapshot cannot express — adapter dispatch, a
-shadowed fallback tier, a topology branch no producer reaches. The baseline file
+`_INTERNAL_ROUTES` holds what the snapshot cannot express — a shadowed fallback
+tier, a topology branch no producer reaches. The baseline file
 holds what is genuinely unread, one reason per line. Both are compared as exact
 sets, so an entry that stops being true fails just as loudly as a declaration
 that arrives untriaged. A new property can only ever land in either by somebody
@@ -119,10 +119,6 @@ class Declaration(NamedTuple):
 
 
 _INTERNAL_ROUTES: Mapping[Declaration, str] = {
-    Declaration("distribution-enclosure", "info", "data-model-version"): (
-        "tier-1 adapter dispatch (span_panel_api/dispatch.py) — it chooses which "
-        "adapter parses the tree, so it is consumed before any snapshot exists"
-    ),
     Declaration("distribution-enclosure", "shed", "asserted-islanding-state"): (
         "tier 1 of resolve_islanding_state (schema_1 panel.py), whose probe value "
         "ON_GRID matches every tree's MID, and the write target of the existing "
@@ -135,7 +131,7 @@ _INTERNAL_ROUTES: Mapping[Declaration, str] = {
 }
 """Declarations consumed by a route no snapshot field can show.
 
-Three, and each names the code that reads it. This is the category the
+Two, and each names the code that reads it. This is the category the
 experiment cannot measure, so it is the category most at risk of becoming the
 allowlist that swallowed the problem — hence
 `test_no_internal_route_is_observable_after_all`, which fails the moment an

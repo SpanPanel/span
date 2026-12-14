@@ -53,7 +53,7 @@ from custom_components.span_panel.runtime import loaded_runtime_data
 from custom_components.span_panel.util import SUB_DEVICE_BESS, SUB_DEVICE_PV
 from custom_components.span_panel.websocket import async_register_commands
 
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 
 if TYPE_CHECKING:
     from span_panel_api import SpanPanelSnapshot
@@ -186,6 +186,7 @@ def _setup(
         panel_device_id=panel.id,
         curation=overlay if overlay is not None else CurationOverlay.empty(),
         pv_binding=pv_binding if pv_binding is not None else pv_binding_for(published),
+        bess_binding=bess_binding_for(published),
         setup_snapshot=published,
     )
     if register_adopted:

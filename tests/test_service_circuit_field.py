@@ -61,6 +61,7 @@ def test_the_not_arrived_refusal_promises_no_value(language: str) -> None:
     assert _RETRY[language] not in message
     if language == "en":
         assert message == (
-            "The panel has not reported this circuit's rating, its breaker space or its service rating, "
-            "which copied ratings are checked against, so they cannot be checked."
+            "The panel has not reported this circuit's rating, its breaker space or its mains rating "
+            "(its main breaker, else the protection ahead of it), which copied ratings are checked "
+            "against, so they cannot be checked."
         )

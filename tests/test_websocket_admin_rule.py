@@ -38,13 +38,14 @@ from custom_components.span_panel.id_builder import (
 )
 from custom_components.span_panel.package_rating_manager import PackageRatingManager
 from custom_components.span_panel.runtime import SpanPanelRuntimeData
-from custom_components.span_panel.util import bess_device_info
+from custom_components.span_panel.util import bess_device_info, resolve_sub_device_info
 from custom_components.span_panel.websocket import async_register_commands
 
 from .factories import (
     SpanBatterySnapshotFactory,
     SpanCircuitSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import PANEL_NAME, register_circuit_device, register_panel_device
@@ -169,6 +170,7 @@ async def panel_device_id(hass: HomeAssistant) -> str:
         panel_device_id=device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     entry.mock_state(hass, ConfigEntryState.LOADED)
@@ -178,7 +180,11 @@ async def panel_device_id(hass: HomeAssistant) -> str:
     )
     battery_device = dr.async_get(hass).async_get_or_create_from_info(
         config_entry_id=entry.entry_id,
-        device_info=bess_device_info(_SERIAL, battery, PANEL_NAME, panel_device_id=device_id),
+        device_info=resolve_sub_device_info(
+            hass,
+            entry.entry_id,
+            bess_device_info(_SERIAL, battery, PANEL_NAME, panel_device_id=device_id),
+        ),
     )
     entities = er.async_get(hass)
     for domain, unique_id, on_device in (

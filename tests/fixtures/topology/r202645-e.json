@@ -3,6 +3,8 @@
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-1": {
       "always_on": false,
       "breaker_rating_a": 35.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-1",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 35.0,
       "monitoring_rating_user_set": false,
       "name": "HVAC",
@@ -25,6 +28,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "OPEN",
@@ -35,11 +39,16 @@
         1,
         3
       ],
+      "tags": [
+        "HVAC"
+      ],
       "voltage": 240.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-12": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-12",
       "device_type": "circuit",
       "entities": {
@@ -55,6 +64,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen Sink Garbage Disposal",
@@ -62,6 +72,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -71,11 +82,16 @@
       "tabs": [
         23
       ],
+      "tags": [
+        "DISPOSAL"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-13": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-13",
       "device_type": "circuit",
       "entities": {
@@ -91,6 +107,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Dishwasher",
@@ -98,6 +115,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -107,11 +125,16 @@
       "tabs": [
         25
       ],
+      "tags": [
+        "DISHWASHER"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-14": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-14",
       "device_type": "circuit",
       "entities": {
@@ -127,6 +150,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "OFFICE"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Main Office & Fam TV",
@@ -134,6 +160,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -143,11 +170,14 @@
       "tabs": [
         27
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-15": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-15",
       "device_type": "circuit",
       "entities": {
@@ -163,6 +193,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Basement Outlets French Door Wall",
@@ -170,6 +203,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -179,11 +213,14 @@
       "tabs": [
         29
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-16": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-16",
       "device_type": "circuit",
       "entities": {
@@ -199,6 +236,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Basement / Lights & Outlets",
@@ -206,6 +246,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -215,11 +256,14 @@
       "tabs": [
         31
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-17": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-17",
       "device_type": "circuit",
       "entities": {
@@ -235,6 +279,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Utility Room",
@@ -242,6 +289,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -251,11 +299,14 @@
       "tabs": [
         33
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-18": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-18",
       "device_type": "circuit",
       "entities": {
@@ -271,6 +322,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Hood",
@@ -278,6 +330,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "UNKNOWN",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -287,11 +340,16 @@
       "tabs": [
         35
       ],
+      "tags": [
+        "HOOD"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-19": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-19",
       "device_type": "circuit",
       "entities": {
@@ -307,6 +365,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Basement / Lights & Outlets",
@@ -314,6 +375,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -323,11 +385,14 @@
       "tabs": [
         37
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-2": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-2",
       "device_type": "circuit",
       "entities": {
@@ -343,6 +408,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Heat Pump Water Heater",
@@ -350,6 +416,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -360,11 +427,16 @@
         5,
         7
       ],
+      "tags": [
+        "WATER_HEATER_HEAT_PUMP"
+      ],
       "voltage": 240.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-21": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-21",
       "device_type": "circuit",
       "entities": {
@@ -380,6 +452,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Electric Infared Sauna",
@@ -387,6 +460,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -396,11 +470,16 @@
       "tabs": [
         43
       ],
+      "tags": [
+        "SAUNA_HEATER"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-22": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-22",
       "device_type": "circuit",
       "entities": {
@@ -416,6 +495,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "OFFICE"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Main Office Dedicated Outlets",
@@ -423,6 +505,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -432,11 +515,14 @@
       "tabs": [
         45
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-23": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-23",
       "device_type": "circuit",
       "entities": {
@@ -452,6 +538,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bidet Outlets Basement & Main Floor",
@@ -459,6 +546,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -468,11 +556,16 @@
       "tabs": [
         47
       ],
+      "tags": [
+        "MACHINERY"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-24": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-24",
       "device_type": "circuit",
       "entities": {
@@ -488,6 +581,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "DINING_ROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Dining room / Lights & Outlets",
@@ -495,6 +591,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -504,11 +601,14 @@
       "tabs": [
         10
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-25": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-25",
       "device_type": "circuit",
       "entities": {
@@ -524,6 +624,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen fr. door & Isle Alt. Outlets",
@@ -531,6 +634,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -540,11 +644,14 @@
       "tabs": [
         12
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-26": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-26",
       "device_type": "circuit",
       "entities": {
@@ -560,6 +667,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Furnace",
@@ -567,6 +675,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "SOC_THRESHOLD",
       "priority_target": null,
       "relay_state": "OPEN",
@@ -576,11 +685,16 @@
       "tabs": [
         14
       ],
+      "tags": [
+        "FURNACE"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-27": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-27",
       "device_type": "circuit",
       "entities": {
@@ -596,6 +710,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Bed 2 & Shared Bath Lights & Outlets",
@@ -603,6 +720,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -612,11 +730,14 @@
       "tabs": [
         16
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-28": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-28",
       "device_type": "circuit",
       "entities": {
@@ -632,6 +753,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "MASTER_BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Primary bedroom / Lights & Outlets",
@@ -639,6 +763,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -648,11 +773,14 @@
       "tabs": [
         18
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-3": {
       "always_on": false,
       "breaker_rating_a": 40.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-3",
       "device_type": "circuit",
       "entities": {
@@ -668,6 +796,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 40.0,
       "monitoring_rating_user_set": false,
       "name": "Electric Double-Oven",
@@ -675,6 +804,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -685,11 +815,16 @@
         2,
         4
       ],
+      "tags": [
+        "OVEN"
+      ],
       "voltage": 240.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-30": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-30",
       "device_type": "circuit",
       "entities": {
@@ -705,6 +840,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Primary Bath & Closets",
@@ -712,6 +850,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -721,11 +860,14 @@
       "tabs": [
         22
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-31": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-31",
       "device_type": "circuit",
       "entities": {
@@ -741,6 +883,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Smoke/CO Detectors",
@@ -748,6 +891,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -757,11 +901,16 @@
       "tabs": [
         24
       ],
+      "tags": [
+        "SMOKE_CO_DETECTOR"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-32": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-32",
       "device_type": "circuit",
       "entities": {
@@ -777,6 +926,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BASEMENT"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Basement Outlets exit door wall",
@@ -784,6 +936,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -793,11 +946,14 @@
       "tabs": [
         26
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-33": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": false,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-33",
       "device_type": "circuit",
       "entities": {
@@ -813,6 +969,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "LIVING_ROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Living room / Lights & Outlets",
@@ -820,6 +979,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -829,11 +989,14 @@
       "tabs": [
         28
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-34": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-34",
       "device_type": "circuit",
       "entities": {
@@ -849,6 +1012,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Sump Pump",
@@ -856,6 +1020,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -865,11 +1030,16 @@
       "tabs": [
         30
       ],
+      "tags": [
+        "PUMP"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-35": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-35",
       "device_type": "circuit",
       "entities": {
@@ -885,6 +1055,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen / Lights",
@@ -892,6 +1065,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -901,11 +1075,14 @@
       "tabs": [
         32
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-36": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-36",
       "device_type": "circuit",
       "entities": {
@@ -921,6 +1098,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Security system",
@@ -928,6 +1106,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -937,11 +1116,16 @@
       "tabs": [
         34
       ],
+      "tags": [
+        "SECURITY_SYSTEM"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-37": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-37",
       "device_type": "circuit",
       "entities": {
@@ -957,6 +1141,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Refrigerator",
@@ -964,6 +1149,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -973,11 +1159,16 @@
       "tabs": [
         38
       ],
+      "tags": [
+        "FRIDGE"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-38": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-38",
       "device_type": "circuit",
       "entities": {
@@ -993,6 +1184,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Freezer",
@@ -1000,6 +1192,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1009,11 +1202,16 @@
       "tabs": [
         40
       ],
+      "tags": [
+        "FREEZER"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-4": {
       "always_on": false,
       "breaker_rating_a": 30.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-4",
       "device_type": "circuit",
       "entities": {
@@ -1029,6 +1227,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 30.0,
       "monitoring_rating_user_set": false,
       "name": "Laundry Room",
@@ -1036,6 +1235,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1046,11 +1246,16 @@
         6,
         8
       ],
+      "tags": [
+        "DRYER"
+      ],
       "voltage": 240.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-41": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-41",
       "device_type": "circuit",
       "entities": {
@@ -1066,6 +1271,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Utility Room Dedicated",
@@ -1073,6 +1279,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1082,11 +1289,16 @@
       "tabs": [
         36
       ],
+      "tags": [
+        "OTHER"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-48": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-48",
       "device_type": "circuit",
       "entities": {
@@ -1102,6 +1314,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom / Outlets",
@@ -1109,6 +1324,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1118,11 +1334,14 @@
       "tabs": [
         20
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-49": {
       "always_on": false,
       "breaker_rating_a": 10.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-49",
       "device_type": "circuit",
       "entities": {
@@ -1138,6 +1357,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 10.0,
       "monitoring_rating_user_set": false,
       "name": "Bathroom / Outlets",
@@ -1145,6 +1367,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1154,11 +1377,14 @@
       "tabs": [
         39
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-5": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-5",
       "device_type": "circuit",
       "entities": {
@@ -1174,6 +1400,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Electric range",
@@ -1181,6 +1408,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1190,11 +1418,16 @@
       "tabs": [
         9
       ],
+      "tags": [
+        "RANGE"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-50": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-50",
       "device_type": "circuit",
       "entities": {
@@ -1210,6 +1443,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen / Outlets",
@@ -1217,6 +1453,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1226,11 +1463,14 @@
       "tabs": [
         41
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-51": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-51",
       "device_type": "circuit",
       "entities": {
@@ -1246,6 +1486,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen / Lights",
@@ -1253,6 +1496,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1262,11 +1506,14 @@
       "tabs": [
         42
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-52": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-52",
       "device_type": "circuit",
       "entities": {
@@ -1282,6 +1529,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom / Lights",
@@ -1289,6 +1539,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1298,11 +1549,14 @@
       "tabs": [
         44
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-53": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-53",
       "device_type": "circuit",
       "entities": {
@@ -1318,6 +1572,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BEDROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Bedroom / Outlets",
@@ -1325,6 +1582,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1334,11 +1592,14 @@
       "tabs": [
         44
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-54": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-54",
       "device_type": "circuit",
       "entities": {
@@ -1354,6 +1615,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "LIVING_ROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Living room / Outlets",
@@ -1361,6 +1625,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1370,11 +1635,14 @@
       "tabs": [
         46
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-55": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-55",
       "device_type": "circuit",
       "entities": {
@@ -1390,6 +1658,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "LIVING_ROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Living room / Lights",
@@ -1397,6 +1668,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1406,11 +1678,14 @@
       "tabs": [
         46
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-56": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-56",
       "device_type": "circuit",
       "entities": {
@@ -1426,6 +1701,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "DINING_ROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Dining room / Outlets",
@@ -1433,6 +1711,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1442,11 +1721,14 @@
       "tabs": [
         48
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-57": {
       "always_on": false,
       "breaker_rating_a": 10.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-57",
       "device_type": "circuit",
       "entities": {
@@ -1462,6 +1744,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "DINING_ROOM"
+      ],
       "monitoring_rating_a": 10.0,
       "monitoring_rating_user_set": false,
       "name": "Dining room / Lights",
@@ -1469,6 +1754,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1478,11 +1764,14 @@
       "tabs": [
         48
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-6": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": true,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-6",
       "device_type": "circuit",
       "entities": {
@@ -1498,6 +1787,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Microwave",
@@ -1505,6 +1795,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "OPEN",
@@ -1514,12 +1805,17 @@
       "tabs": [
         11
       ],
+      "tags": [
+        "MICROWAVE"
+      ],
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-60": {
       "always_on": false,
       "breaker_rating_a": 60.0,
-      "device_id": null,
+      "connection_point": "BRANCH",
+      "dedicated": true,
+      "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-60",
       "device_type": "evse",
       "entities": {
         "breaker_rating": "sensor.span_panel_ev_charger_span_drive_breaker_rating",
@@ -1527,11 +1823,14 @@
         "current": "sensor.span_panel_ev_charger_span_drive_current",
         "net_energy": "sensor.span_panel_ev_charger_span_drive_net_energy",
         "power": "sensor.span_panel_ev_charger_span_drive_power",
-        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy"
+        "produced_energy": "sensor.span_panel_ev_charger_span_drive_produced_energy",
+        "select": "select.span_panel_span_drive_circuit_priority",
+        "switch": "switch.span_panel_span_drive_breaker"
       },
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 60.0,
       "monitoring_rating_user_set": false,
       "name": "SPAN Drive",
@@ -1539,6 +1838,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 2,
       "priority": "OFF_GRID",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1549,11 +1849,16 @@
         19,
         21
       ],
+      "tags": [
+        "EVSE"
+      ],
       "voltage": 240.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-7": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-7",
       "device_type": "circuit",
       "entities": {
@@ -1569,6 +1874,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Primary Bath Outlets",
@@ -1576,6 +1884,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1585,11 +1894,14 @@
       "tabs": [
         13
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-8": {
       "always_on": false,
       "breaker_rating_a": 20.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-8",
       "device_type": "circuit",
       "entities": {
@@ -1605,6 +1917,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 20.0,
       "monitoring_rating_user_set": false,
       "name": "Kitchen / Outlets",
@@ -1612,6 +1927,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1621,11 +1937,14 @@
       "tabs": [
         15
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "xg-6159-74dlx-d3c25547dc2d6690-1-16-9": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": "BRANCH",
+      "dedicated": null,
       "device_id": "xg-6159-74dlx_circuit_xg-6159-74dlx-d3c25547dc2d6690-1-16-9",
       "device_type": "circuit",
       "entities": {
@@ -1641,6 +1960,7 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": null,
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "Family Room",
@@ -1648,6 +1968,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -1657,6 +1978,7 @@
       "tabs": [
         17
       ],
+      "tags": null,
       "voltage": 120.0
     }
   },

@@ -18,11 +18,15 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from span_panel_api import SpanEvseSnapshot, SpanPanelSnapshot, SpanPVSnapshot
+from span_panel_api import SpanBatterySnapshot, SpanEvseSnapshot, SpanPanelSnapshot, SpanPVSnapshot
 
 from .adoption import create_adopted_binary_sensors
+from .bess_binding import OwnBatteryCard, battery_card_reads_a_battery, own_battery_cards
 from .const import (
-    CONF_DEVICE_NAME,
+    BESS_CONNECTED_KEY,
+    EVSE_CHARGING_KEY,
+    EVSE_EV_CONNECTED_KEY,
+    EVSE_PANEL_LINK_KEY,
     PANEL_STATUS,
     PV_PANEL_LINK_KEY,
     SYSTEM_DOOR_STATE,
@@ -37,26 +41,31 @@ from .entity import SpanPanelEntity
 from .extension import create_extension_binary_sensors
 from .field_paths import DerivedReason, FieldPathDeclarationMixin
 from .helpers import (
+    build_bess_unit_unique_id_for_entry,
     build_binary_sensor_unique_id_for_entry,
     build_evse_unique_id_for_entry,
     build_pv_inverter_unique_id_for_entry,
-    has_bess,
     has_mid,
     has_pcs,
     resolve_evse_display_suffix,
     resolve_pv_display_suffixes,
 )
+from .naming import panel_device_name
+from .pv_binding import solar_card_reads_a_source
 from .runtime import SpanPanelConfigEntry
 from .util import (
     EMPTY_EVSE,
     EMPTY_PV,
     bess_device_info,
+    charger_for,
     evse_device_info,
     pv_device_info,
     pv_inverter_device_info,
+    resolve_sub_device_info,
 )
 
 if TYPE_CHECKING:
+    from .bess_binding import BessBinding
     from .pv_binding import PvBinding
 
 # pylint: disable=invalid-overridden-method
@@ -79,6 +88,16 @@ class SpanPanelBinarySensorEntityDescription(
     BinarySensorEntityDescription, SpanPanelRequiredKeysMixin
 ):
     """Describes an SpanPanelCircuits sensor entity."""
+
+    present_fn: Callable[[SpanPanelSnapshot], bool] | None = None
+    """The gate an optional node's entity was created by, asked again of every snapshot.
+
+    Set where the entity exists only because the panel declares a node it may
+    stop declaring mid-session. A snapshot the gate refuses makes the entity
+    unavailable, as it makes the node's sensors (`SpanSensorBase.available`),
+    so the node's entities go together. `None` for an entity whose source is
+    always there.
+    """
 
 
 # Door state has been observed to return UNKNOWN if the door
@@ -171,7 +190,7 @@ GRID_ISLANDABLE_SENSOR = SpanPanelBinarySensorEntityDescription(
 )
 
 BESS_CONNECTED_SENSOR = SpanPanelBinarySensorEntityDescription(
-    key="bess_connected",
+    key=BESS_CONNECTED_KEY,
     # Named although the reason is `NO_SOURCE_FIELD`: the library takes the
     # field from the panel-side owner's connection record and maps no row for
     # it. See `DerivedReason.NO_SOURCE_FIELD` for what naming it obliges.
@@ -182,6 +201,12 @@ BESS_CONNECTED_SENSOR = SpanPanelBinarySensorEntityDescription(
     entity_category=EntityCategory.DIAGNOSTIC,
     value_fn=lambda s: s.battery.connected,
 )
+"""Can the enclosure talk to the battery?
+
+`value_fn` reads `snapshot.battery`. The battery card's entity,
+`SpanBessConnectedBinarySensor`, keeps this description's key, translation and
+source field and reads the battery `bess_binding` binds the card to instead.
+"""
 
 PV_PANEL_LINK_SENSOR = SpanPanelBinarySensorEntityDescription(
     key=PV_PANEL_LINK_KEY,
@@ -218,6 +243,7 @@ PCS_ACTIVE_SENSOR = SpanPanelBinarySensorEntityDescription(
     device_class=BinarySensorDeviceClass.RUNNING,
     entity_category=EntityCategory.DIAGNOSTIC,
     value_fn=lambda s: None if s.pcs is None else s.pcs.active,
+    present_fn=has_pcs,
 )
 """Is the Power Control System limiting import right now?
 
@@ -232,9 +258,11 @@ Diagnostic, and enabled by default. It reports the panel constraining the user's
 supply, which is worth seeing, but it belongs beside the other panel-state
 sensors rather than among the power readings.
 
-`None` when the panel runs no PCS, which is what firmware without the node
-reports — but the entity is not created there at all, so the branch is reached
-only if the node disappears mid-session, where unknown is the right answer.
+The entity is created only where `has_pcs` holds, and `present_fn` asks it
+again of every snapshot: a node that disappears mid-session makes this entity
+unavailable together with the PCS sensors, because there is no system left for
+it to report on. `value_fn`'s `None` for a snapshot without the node is
+therefore never shown; it is there because `pcs` is optional on the snapshot.
 
 A plain `field_path` declaration: the adapter maps `pcs/active`, so the
 producible gate covers it, and the entity gets its Repair mention and its
@@ -272,10 +300,7 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         self.entity_description = description
         self._attr_device_class = description.device_class
         self._value_fn = description.value_fn
-
-        self._device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
+        self._present_fn = description.present_fn
 
         if device_info_override is not None:
             self._attr_device_info = device_info_override
@@ -308,6 +333,9 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         stale `on` -- see `_handle_coordinator_update`. Every other binary
         sensor here reads a snapshot field, and holding one from before the
         transport died is exactly what the transport probe is for.
+
+        An entity whose description carries `present_fn` is unavailable on a
+        snapshot that no longer has the node it was created for.
         """
         if self._reads_an_unresolved_field:
             return False
@@ -317,6 +345,9 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
             return True
 
         if not self._transport_available:
+            return False
+
+        if self._present_fn is not None and not self._present_fn(self.coordinator.data):
             return False
 
         # Hardware status sensors should remain available when offline to show Unknown
@@ -381,9 +412,7 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         description_key: str,
     ) -> str:
         """Construct unique ID for binary sensor entities."""
-        return build_binary_sensor_unique_id_for_entry(
-            data_coordinator, snapshot, description_key, self._device_name
-        )
+        return build_binary_sensor_unique_id_for_entry(data_coordinator, snapshot, description_key)
 
 
 class SpanPanelWifiLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
@@ -487,14 +516,14 @@ EVSE_BINARY_SENSORS: tuple[
     SpanEvseBinarySensorEntityDescription,
 ] = (
     SpanEvseBinarySensorEntityDescription(
-        key="evse_charging",
+        key=EVSE_CHARGING_KEY,
         field_path="evse.status",
         translation_key="evse_charging",
         device_class=BinarySensorDeviceClass.BATTERY_CHARGING,
         value_fn=lambda e: (e.status or "") == "CHARGING",
     ),
     SpanEvseBinarySensorEntityDescription(
-        key="evse_ev_connected",
+        key=EVSE_EV_CONNECTED_KEY,
         field_path="evse.status",
         translation_key="evse_ev_connected",
         device_class=BinarySensorDeviceClass.PLUG,
@@ -503,7 +532,7 @@ EVSE_BINARY_SENSORS: tuple[
 )
 
 EVSE_PANEL_LINK_SENSOR = SpanEvseBinarySensorEntityDescription(
-    key="evse_panel_link",
+    key=EVSE_PANEL_LINK_KEY,
     field_path="evse.connected",
     translation_key="evse_panel_link",
     device_class=BinarySensorDeviceClass.CONNECTIVITY,
@@ -551,30 +580,29 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
         self._value_fn = description.value_fn
 
         # Build EVSE sub-device info
-        panel_name = (
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            )
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(data_coordinator.config_entry)
         panel_identifier = snapshot.serial_number
 
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
+        # Finds the charger again under its other key, should its serial arrive
+        # or vanish in this session (`charger_for`).
+        self._evse_device_id = evse.device_id
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         display_suffix = resolve_evse_display_suffix(evse, snapshot, use_circuit_numbers)
-        self._attr_device_info = evse_device_info(
-            panel_identifier,
-            evse,
-            panel_name,
-            display_suffix,
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            evse_device_info(
+                panel_identifier,
+                evse,
+                panel_name,
+                display_suffix,
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
 
-        device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
         self._attr_unique_id = build_evse_unique_id_for_entry(
-            data_coordinator, snapshot, evse_id, description.key, device_name
+            data_coordinator, snapshot, evse_id, description.key
         )
 
     def _handle_coordinator_update(self) -> None:
@@ -584,7 +612,7 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
             super()._handle_coordinator_update()
             return
 
-        evse = self.coordinator.data.evse.get(self._evse_id, EMPTY_EVSE)
+        evse = charger_for(self.coordinator.data, self._evse_id, self._evse_device_id)
         self._attr_is_on = self._value_fn(evse)
         super()._handle_coordinator_update()
 
@@ -647,21 +675,22 @@ class SpanPVInverterBinarySensor(SpanPanelEntity, BinarySensorEntity):
         self._attr_device_class = description.device_class
         self._value_fn = description.value_fn
 
-        device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
         inverter = snapshot.pv_inverters.get(inverter_key, EMPTY_PV)
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
-        self._attr_device_info = pv_inverter_device_info(
-            snapshot.serial_number,
-            inverter_key,
-            inverter,
-            device_name or "Span Panel",
-            resolve_pv_display_suffixes(snapshot, use_circuit_numbers).get(inverter_key),
-            panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass,
+            data_coordinator.config_entry.entry_id,
+            pv_inverter_device_info(
+                snapshot.serial_number,
+                inverter_key,
+                inverter,
+                panel_device_name(data_coordinator.config_entry),
+                resolve_pv_display_suffixes(snapshot, use_circuit_numbers).get(inverter_key),
+                panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
+            ),
         )
         self._attr_unique_id = build_pv_inverter_unique_id_for_entry(
-            data_coordinator, snapshot, inverter_key, description.key, device_name
+            data_coordinator, snapshot, inverter_key, description.key
         )
 
     def _handle_coordinator_update(self) -> None:
@@ -674,6 +703,94 @@ class SpanPVInverterBinarySensor(SpanPanelEntity, BinarySensorEntity):
         inverter = self.coordinator.data.pv_inverters.get(self._inverter_key, EMPTY_PV)
         self._attr_is_on = self._value_fn(inverter)
         super()._handle_coordinator_update()
+
+
+# ---------------------------------------------------------------------------
+# Battery binary sensors, for each battery the battery card does not read
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SpanBessBinarySensorRequiredKeysMixin(FieldPathDeclarationMixin):
+    """Required keys mixin for one battery's binary sensors."""
+
+    value_fn: Callable[[SpanBatterySnapshot], bool | None]
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpanBessBinarySensorEntityDescription(
+    BinarySensorEntityDescription, SpanBessBinarySensorRequiredKeysMixin
+):
+    """Describes one battery's binary sensor entity."""
+
+
+BESS_UNIT_CONNECTED_SENSOR = SpanBessBinarySensorEntityDescription(
+    key=BESS_CONNECTED_KEY,
+    field_path="battery.connected",
+    derived=DerivedReason.NO_SOURCE_FIELD,
+    translation_key=BESS_CONNECTED_SENSOR.translation_key,
+    device_class=BinarySensorDeviceClass.CONNECTIVITY,
+    entity_category=EntityCategory.DIAGNOSTIC,
+    value_fn=lambda battery: battery.connected,
+)
+"""`BESS_CONNECTED_SENSOR` on the card of a battery the battery card does not read.
+
+The same key, translation, source field and reason, read from that battery
+rather than from `snapshot.battery`. Created on every own card, as the battery
+card's is on every install with a battery: a link no connection reports reads
+unknown, never off.
+"""
+
+
+class SpanBessUnitBinarySensor(SpanPanelEntity, BinarySensorEntity):
+    """One battery's binary sensor on its own card, shaped like `SpanPVInverterBinarySensor`."""
+
+    def __init__(
+        self,
+        data_coordinator: SpanPanelCoordinator,
+        description: SpanBessBinarySensorEntityDescription,
+        card: OwnBatteryCard,
+    ) -> None:
+        """Initialize the binary sensor on battery `card.key`'s card."""
+        super().__init__(data_coordinator, context=description)
+        snapshot: SpanPanelSnapshot = data_coordinator.data
+        self._card = card
+        self.entity_description = description
+        self._attr_device_class = description.device_class
+        self._value_fn = description.value_fn
+        self._attr_device_info = resolve_sub_device_info(
+            data_coordinator.hass, data_coordinator.config_entry.entry_id, card.sub_device_info
+        )
+        self._attr_unique_id = build_bess_unit_unique_id_for_entry(
+            data_coordinator, snapshot, card.key, description.key
+        )
+
+    def _handle_coordinator_update(self) -> None:
+        """Handle updated data from the coordinator."""
+        if self.coordinator.panel_offline:
+            self._attr_is_on = None
+            super()._handle_coordinator_update()
+            return
+
+        self._attr_is_on = self._value_fn(self._card.read(self.coordinator.data))
+        super()._handle_coordinator_update()
+
+
+def _create_battery_unit_link_sensors(
+    config_entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> list[SpanBessUnitBinarySensor]:
+    """Create the link sensor on the card of every battery the battery card does not read."""
+    coordinator = config_entry.runtime_data.coordinator
+    return [
+        SpanBessUnitBinarySensor(coordinator, BESS_UNIT_CONNECTED_SENSOR, card)
+        for card in own_battery_cards(
+            config_entry.runtime_data.bess_binding,
+            snapshot,
+            panel_device_name(config_entry),
+            use_circuit_numbers=config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
+            panel_device_id=config_entry.runtime_data.panel_device_id,
+        )
+    ]
 
 
 class SpanPVSolarLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
@@ -689,6 +806,22 @@ class SpanPVSolarLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEnt
     ) -> None:
         """Initialize the Solar card's link sensor."""
         super().__init__(coordinator, PV_PANEL_LINK_SENSOR, device_info_override=device_info)
+        self._value_fn = lambda snapshot: identity.source(snapshot).connected
+
+
+class SpanBessConnectedBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
+    """`BESS_CONNECTED_SENSOR` on the battery card, reading what `bess_binding` binds the card to.
+
+    Unique id, device and description are the panel sensor's, unchanged; only
+    the reading follows the binding, so the entity keeps describing the battery
+    it always did when another is published beside it.
+    """
+
+    def __init__(
+        self, coordinator: SpanPanelCoordinator, identity: BessBinding, device_info: DeviceInfo
+    ) -> None:
+        """Initialize the battery card's link sensor."""
+        super().__init__(coordinator, BESS_CONNECTED_SENSOR, device_info_override=device_info)
         self._value_fn = lambda snapshot: identity.source(snapshot).connected
 
 
@@ -713,20 +846,21 @@ def _create_pv_link_sensors(
         for key in snapshot.pv_inverters
         if key in identity.inverter_links
     ]
-    if identity.solar_link:
+    if identity.solar_link and solar_card_reads_a_source(identity, snapshot):
         source = identity.source(snapshot)
-        configured_name = coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, coordinator.config_entry.title
-        )
         entities.append(
             SpanPVSolarLinkBinarySensor(
                 coordinator,
                 identity,
-                pv_device_info(
-                    snapshot.serial_number,
-                    source,
-                    configured_name or "Span Panel",
-                    panel_device_id=config_entry.runtime_data.panel_device_id,
+                resolve_sub_device_info(
+                    coordinator.hass,
+                    config_entry.entry_id,
+                    pv_device_info(
+                        snapshot.serial_number,
+                        source,
+                        panel_device_name(config_entry),
+                        panel_device_id=config_entry.runtime_data.panel_device_id,
+                    ),
                 ),
             )
         )
@@ -748,6 +882,7 @@ async def async_setup_entry(
         SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]
         | SpanEvseBinarySensor
         | SpanPVInverterBinarySensor
+        | SpanBessUnitBinarySensor
     ] = [
         _panel_binary_sensor_class(description)(coordinator, description)
         for description in BINARY_SENSORS
@@ -769,28 +904,29 @@ async def async_setup_entry(
     # none.
     entities.append(SpanPanelBinarySensor(coordinator, GRID_ISLANDABLE_SENSOR))
 
-    # Add BESS connected sensor on the BESS sub-device when battery is commissioned
-    if has_bess(snapshot):
-        panel_name = (
-            coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-            or "Span Panel"
-        )
+    # Add the BESS connected sensor on the battery card while the battery the
+    # card reads is published (`bess_binding`), as the card's sensors are.
+    identity = config_entry.runtime_data.bess_binding
+    if battery_card_reads_a_battery(identity, snapshot):
+        panel_name = panel_device_name(coordinator.config_entry)
 
-        bess_info = bess_device_info(
-            snapshot.serial_number,
-            snapshot.battery,
-            panel_name,
-            panel_device_id=config_entry.runtime_data.panel_device_id,
+        bess_info = resolve_sub_device_info(
+            coordinator.hass,
+            config_entry.entry_id,
+            bess_device_info(
+                snapshot.serial_number,
+                identity.source(snapshot),
+                panel_name,
+                panel_device_id=config_entry.runtime_data.panel_device_id,
+            ),
         )
-        entities.append(
-            SpanPanelBinarySensor(
-                coordinator, BESS_CONNECTED_SENSOR, device_info_override=bess_info
-            )
-        )
+        entities.append(SpanBessConnectedBinarySensor(coordinator, identity, bess_info))
+    entities.extend(_create_battery_unit_link_sensors(config_entry, snapshot))
 
     # Add the PCS activity sensor where the panel runs a Power Control System.
-    # Gated on the node, not on a value: every property this capability publishes
-    # is legally zero or false, so a value gate would delete the entity of every
+    # Gated on the node, not on a value: every limit this capability publishes is
+    # legally `0.0`, every flag `false`, every enablement `UNCONFIGURED` and the
+    # binding constraint `NONE`, so a value gate would delete the entity of every
     # panel whose PCS is merely switched off — see `has_pcs`.
     if has_pcs(snapshot):
         entities.append(SpanPanelBinarySensor(coordinator, PCS_ACTIVE_SENSOR))
@@ -835,6 +971,7 @@ async def async_setup_entry(
                 config_entry_id=config_entry.entry_id,
                 overlay=config_entry.runtime_data.curation,
                 pv_binding=config_entry.runtime_data.pv_binding,
+                bess_binding=config_entry.runtime_data.bess_binding,
             ),
         ]
     )

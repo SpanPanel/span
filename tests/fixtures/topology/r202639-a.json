@@ -3,6 +3,8 @@
     "circuit-3": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-3940-9ooto_circuit_circuit-3",
       "device_type": "circuit",
       "entities": {
@@ -18,6 +20,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "BATHROOM"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "7 Bathroom / Outlets",
@@ -25,6 +30,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -34,11 +40,14 @@
       "tabs": [
         14
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "circuit-4": {
       "always_on": false,
       "breaker_rating_a": 15.0,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-3940-9ooto_circuit_circuit-4",
       "device_type": "circuit",
       "entities": {
@@ -54,6 +63,9 @@
       "is_generation": false,
       "is_never_backup": false,
       "is_user_controllable": true,
+      "locations": [
+        "KITCHEN"
+      ],
       "monitoring_rating_a": 15.0,
       "monitoring_rating_user_set": false,
       "name": "6 Kitchen / Outlets",
@@ -61,6 +73,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": 1,
       "priority": "NEVER",
       "priority_target": null,
       "relay_state": "CLOSED",
@@ -70,11 +83,14 @@
       "tabs": [
         16
       ],
+      "tags": null,
       "voltage": 120.0
     },
     "remote-ct-3": {
       "always_on": null,
       "breaker_rating_a": null,
+      "connection_point": null,
+      "dedicated": null,
       "device_id": "xg-3940-9ooto_circuit_remote-ct-3",
       "device_type": "circuit",
       "entities": {
@@ -87,6 +103,7 @@
       "is_generation": false,
       "is_never_backup": null,
       "is_user_controllable": false,
+      "locations": null,
       "monitoring_rating_a": null,
       "monitoring_rating_user_set": false,
       "name": "Remote CT 3",
@@ -94,6 +111,7 @@
       "package_ratings_a": null,
       "package_ratings_form": null,
       "package_ratings_state": null,
+      "poles": null,
       "priority": "UNKNOWN",
       "priority_target": null,
       "relay_state": "UNKNOWN",
@@ -101,6 +119,7 @@
       "shared_meter_group": null,
       "shared_relay_group": null,
       "tabs": [],
+      "tags": null,
       "voltage": null
     }
   },

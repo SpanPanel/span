@@ -13,11 +13,13 @@ Everything is synthetic — a throwaway CA, a self-signed panel leaf, and the na
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator
 import contextlib
 import ipaddress
 import json
+import logging
 from pathlib import Path
+import ssl
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -27,9 +29,10 @@ from homeassistant.const import CONF_ACCESS_TOKEN, CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+import httpx
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
-from span_panel_api import DetectionResult, V2AuthResponse, V2StatusInfo
+from span_panel_api import DetectionResult, V2AuthResponse, V2StatusInfo, detect_api_version
 
 from custom_components.span_panel.config_flow_validation import LeafVerdict, async_leaf_verdict
 from custom_components.span_panel.const import (
@@ -118,36 +121,58 @@ def _auth_response(mqtts_port: int) -> V2AuthResponse:
     )
 
 
+#: Where an entry in case C below last reached its panel. RFC 5737 TEST-NET-1,
+#: so nothing routes there: the panel has gone from it, and the status read a
+#: discovery makes of an entry's stored host fails here, as it would on a LAN.
+PANEL_ADDRESS = "192.0.2.10"
+
+#: The panel's own serial, read from a status document.
+_ANSWERED = DetectionResult(
+    api_version="v2",
+    status_info=V2StatusInfo(serial_number=PANEL_SERIAL, firmware_version="2.0.0-synthetic"),
+)
+
+#: A status read that reached nothing.
+_UNANSWERED = DetectionResult(api_version="v1", probe_failed=True)
+
+
+async def _status_read_stub(
+    host: str,
+    timeout: float = 5.0,
+    port: int | None = None,
+    httpx_client: httpx.AsyncClient | None = None,
+    ssl_context: ssl.SSLContext | None = None,
+) -> DetectionResult:
+    """Answer the status read with this panel's serial, except at `PANEL_ADDRESS`."""
+    return _UNANSWERED if host == PANEL_ADDRESS else _ANSWERED
+
+
 @contextlib.contextmanager
-def _plaintext_bootstrap_stubbed(panel: Panel) -> Iterator[None]:
+def _plaintext_bootstrap_stubbed(
+    panel: Panel,
+    status_read: Callable[..., Awaitable[DetectionResult]] = _status_read_stub,
+) -> Iterator[AsyncMock]:
     """Stub everything that is not TLS: the probe, the reachability check, the CA fetch.
 
     The CA fetch is plain HTTP and the probe answers over it, so neither is what
     these tests are about. Everything downstream of them — context building,
     hostname verification, the handshake — runs for real against the listener.
+    The probe answers anywhere but `PANEL_ADDRESS`, which the panel has left,
+    unless a test passes its own `status_read`. Yields the probe's stand-in.
     """
+    status = AsyncMock(side_effect=status_read)
     with (
         patch(
             "custom_components.span_panel.config_flow.validate_host",
             new=AsyncMock(return_value=True),
         ),
-        patch(
-            "custom_components.span_panel.config_flow.detect_api_version",
-            new=AsyncMock(
-                return_value=DetectionResult(
-                    api_version="v2",
-                    status_info=V2StatusInfo(
-                        serial_number=PANEL_SERIAL, firmware_version="2.0.0-synthetic"
-                    ),
-                )
-            ),
-        ),
+        patch("custom_components.span_panel.config_flow.detect_api_version", new=status),
         patch(
             "custom_components.span_panel.config_flow.async_fetch_panel_ca",
             new=AsyncMock(return_value=panel.ca_pem),
         ),
     ):
-        yield
+        yield status
 
 
 async def _reach_the_auth_menu(hass: HomeAssistant, host: str, panel: Panel) -> Any:
@@ -902,11 +927,6 @@ async def test_reconfigure_refuses_a_name_the_pinned_certificate_does_not_cover(
 
 # ---------- Case C: an already-configured entry follows a host only under its pin ----------
 
-#: Where the pinned entry already reaches its panel. RFC 5737 TEST-NET-1, so
-#: nothing routes there: the guard is about the *candidate* host, and the host
-#: the entry already holds is never dialled.
-PANEL_ADDRESS = "192.0.2.10"
-
 
 def _entry_reached_at_the_address(
     hass: HomeAssistant, ca_pem: str | None, tls_port: int
@@ -995,7 +1015,8 @@ async def test_zeroconf_moves_a_pinned_entry_to_a_host_the_pin_validates(
     The whole point of the host update: DHCP hands the panel a new lease, mDNS
     announces it, and the entry has to end up there. The pin is what tells the
     two cases apart, so the check has to pass here or the guard has simply
-    turned discovery off.
+    turned discovery off. The stored host no longer answers, which is what
+    lets a discovery move the entry at all.
     """
     entry = _entry_reached_at_the_address(hass, panel.ca_pem, panel.port)
 
@@ -1014,7 +1035,8 @@ async def test_zeroconf_still_moves_an_unpinned_entry(hass: HomeAssistant, panel
 
     There is no pin to protect and no check that could be made, so refusing the
     move would only stop an unpinned entry following its panel — a regression
-    against the behaviour that shipped, bought with no security at all.
+    against the behaviour that shipped, bought with no security at all. The
+    stored host no longer answers, so there is a move to make.
     """
     entry = _entry_reached_at_the_address(hass, None, panel.port)
 
@@ -1025,6 +1047,411 @@ async def test_zeroconf_still_moves_an_unpinned_entry(hass: HomeAssistant, panel
     assert result["reason"] == "already_configured"
     assert entry.data[CONF_HOST] == PANEL_LOOPBACK
 
+
+# ---------- Case C'': a panel announcing from a second address ----------
+
+#: The panel's other address, as a panel with Ethernet and Wi-Fi both up
+#: announces from. TEST-NET-1, so nothing routes there: only the stubbed status
+#: read an announcement makes ever reaches it.
+SECOND_ADDRESS = "192.0.2.20"
+
+
+async def _plaintext_stubbed_pinned_real(
+    host: str,
+    timeout: float = 5.0,
+    port: int | None = None,
+    httpx_client: httpx.AsyncClient | None = None,
+    ssl_context: ssl.SSLContext | None = None,
+) -> DetectionResult:
+    """Answer a plaintext status read with the serial; send a pinned one to the listener.
+
+    The read an announcement makes is plaintext, and stubbed as the suite
+    stubs it. The read of an entry's stored host under its pin is the real
+    library call, so it meets the listener's handshake and hostname check.
+    """
+    if ssl_context is not None:
+        return await detect_api_version(host, timeout, port, httpx_client, ssl_context)
+    return _ANSWERED
+
+
+def _listening(entry: MockConfigEntry) -> AsyncMock:
+    """Give `entry` the update listener a set-up entry has, and return it.
+
+    The listener is how a write to a set-up entry becomes a reload: Core calls
+    it on every data write, and the integration's asks for the reload. Its
+    being left uncalled is what "nothing reloads" means. Having one also makes
+    the flow leave the reload to it, as it does for a set-up entry.
+    """
+    listener = AsyncMock()
+    entry.add_update_listener(listener)
+    return listener
+
+
+def _flow_records_above_debug(caplog: pytest.LogCaptureFixture) -> list[str]:
+    """Return what the config flow logged above DEBUG, as rendered messages."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "custom_components.span_panel.config_flow"
+        and record.levelno > logging.DEBUG
+    ]
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_leaves_a_pinned_entry_whose_host_still_answers(
+    hass: HomeAssistant, panel: Panel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A second address's announcement does not move a pinned entry its stored host serves.
+
+    Issue #399 as it happened: the panel's other address announces the same
+    serial and, being the panel, would pass the pin check there. The pin check
+    is stubbed to trust it, so the entry staying put is this flow's doing and
+    nothing else's. The entry's host is the listener, which still answers under
+    the pin, so the abort carries nothing: the entry is not written, the pin
+    check is never asked, and nothing reloads. The stored host is read over the
+    pinned transport on the TLS port the entry stores, for real, so the
+    listener's handshake is what answers. Logged at DEBUG only, because a panel
+    on two addresses announces all day.
+    """
+    caplog.set_level(logging.DEBUG, logger="custom_components.span_panel.config_flow")
+    entry = _pinned_entry(hass, panel)
+    listener = _listening(entry)
+    data_before = dict(entry.data)
+    modified_before = entry.modified_at
+
+    with (
+        _plaintext_bootstrap_stubbed(panel, _plaintext_stubbed_pinned_real) as status,
+        patch(
+            "custom_components.span_panel.config_flow.async_leaf_verdict",
+            new=AsyncMock(return_value=LeafVerdict.TRUSTED),
+        ) as leaf_check,
+    ):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert dict(entry.data) == data_before
+    assert entry.modified_at == modified_before
+    listener.assert_not_awaited()
+    leaf_check.assert_not_awaited()
+    stored_host_read = status.await_args_list[-1]
+    assert stored_host_read.args[0] == PANEL_LOOPBACK
+    assert stored_host_read.kwargs["port"] == panel.port
+    assert stored_host_read.kwargs["ssl_context"] is not None
+    assert _flow_records_above_debug(caplog) == []
+    assert any(
+        "still answers for it" in record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.DEBUG
+    )
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_reads_a_pinned_stored_host_on_the_tls_port_it_stores(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """The stored host is read on the TLS port the entry connects on, not the announced one.
+
+    The announcement publishes `httpsPort`, the port the panel serves TLS on
+    at the address that announced. The entry's own connections use the port it
+    stores, which here answers nothing, so the entry as it stands no longer
+    reaches its panel even though the stored host would answer on the
+    announced port. The move then goes on, and its pin check is asked at the
+    announced address on the announced port; it is stubbed to trust it, since
+    nothing routes to that address.
+    """
+    stored_tls_port = closed_port()
+    entry = _entry_at_loopback_on_ports(hass, panel.ca_pem, stored_tls_port)
+
+    with (
+        _plaintext_bootstrap_stubbed(panel, _plaintext_stubbed_pinned_real) as status,
+        patch(
+            "custom_components.span_panel.config_flow.async_leaf_verdict",
+            new=AsyncMock(return_value=LeafVerdict.TRUSTED),
+        ) as leaf_check,
+    ):
+        result = await _announce_from(hass, SECOND_ADDRESS, {"httpsPort": str(panel.port)})
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == SECOND_ADDRESS
+    assert entry.data[CONF_HTTPS_PORT] == panel.port
+    stored_host_read = status.await_args_list[-1]
+    assert stored_host_read.args[0] == PANEL_LOOPBACK
+    assert stored_host_read.kwargs["port"] == stored_tls_port
+    assert stored_host_read.kwargs["ssl_context"] is not None
+    assert leaf_check.await_args is not None
+    assert leaf_check.await_args.args[:2] == (SECOND_ADDRESS, panel.port)
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_retries_an_entry_whose_host_still_answers_without_writing_it(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """An entry waiting to retry setup is reloaded where it is, not moved.
+
+    Core reloads an entry in setup retry on any discovery abort for its unique
+    id, whatever the abort carries, so the retry comes sooner. That is Core's,
+    and the flow does not suppress it. What the flow decides is the data: the
+    stored host still answers under the pin, so nothing is written, though the
+    pin check at the announcing address is stubbed to trust it.
+    """
+    entry = _pinned_entry(hass, panel)
+    entry.mock_state(hass, config_entries.ConfigEntryState.SETUP_RETRY)
+    data_before = dict(entry.data)
+    modified_before = entry.modified_at
+
+    with (
+        _plaintext_bootstrap_stubbed(panel, _plaintext_stubbed_pinned_real),
+        patch(
+            "custom_components.span_panel.config_flow.async_leaf_verdict",
+            new=AsyncMock(return_value=LeafVerdict.TRUSTED),
+        ) as leaf_check,
+        patch.object(hass.config_entries, "async_schedule_reload") as schedule_reload,
+    ):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert dict(entry.data) == data_before
+    assert entry.modified_at == modified_before
+    leaf_check.assert_not_awaited()
+    schedule_reload.assert_called_once_with(entry.entry_id)
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_moves_a_pinned_entry_whose_host_cannot_prove_it_is_the_panel(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """A stored host whose certificate the anchor rejects does not hold the entry in place.
+
+    The listener at the stored host answers with the right serial, but under an
+    authority the entry is not pinned to, so the pinned read fails and the
+    stored host does not count as answering. The move then faces the pin check
+    at the announced address as it always has; here that check is stubbed to
+    trust it, since nothing routes to that address.
+    """
+    entry = _entry_at_loopback_on_ports(hass, unrelated_ca_pem(), panel.port)
+
+    with (
+        _plaintext_bootstrap_stubbed(panel, _plaintext_stubbed_pinned_real),
+        patch(
+            "custom_components.span_panel.config_flow.async_leaf_verdict",
+            new=AsyncMock(return_value=LeafVerdict.TRUSTED),
+        ) as leaf_check,
+    ):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == SECOND_ADDRESS
+    assert leaf_check.await_args is not None
+    assert leaf_check.await_args.args[:2] == (SECOND_ADDRESS, panel.port)
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_leaves_an_unpinned_entry_whose_host_still_answers(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """An unpinned entry is held in place the same way, read on the HTTP port it stores.
+
+    Its own connections reach the panel in plaintext on the stored HTTP port,
+    so that is where the stored host is read, whatever HTTP port the other
+    address announces.
+    """
+    entry = _entry_at_loopback_on_ports(hass, None, closed_port())
+    listener = _listening(entry)
+    data_before = dict(entry.data)
+
+    with _plaintext_bootstrap_stubbed(panel) as status:
+        result = await _announce_from(hass, SECOND_ADDRESS, {"httpPort": str(MOVED_HTTP_PORT)})
+    await hass.async_block_till_done()
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert dict(entry.data) == data_before
+    listener.assert_not_awaited()
+    stored_host_read = status.await_args_list[-1]
+    assert stored_host_read.args[0] == PANEL_LOOPBACK
+    assert stored_host_read.kwargs["port"] == STORED_HTTP_PORT
+    assert stored_host_read.kwargs["ssl_context"] is None
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_moves_an_entry_whose_host_now_answers_for_another_panel(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """A stored host answering with another serial is not this panel answering.
+
+    The address was handed to something else; this panel announces from its
+    new one, and the entry follows it there.
+    """
+    entry = _entry_at_loopback_on_ports(hass, None, closed_port())
+    another_panel = DetectionResult(
+        api_version="v2",
+        status_info=V2StatusInfo(
+            serial_number="sp3-synthetic-0009", firmware_version="2.0.0-synthetic"
+        ),
+    )
+
+    async def _another_panel_at_the_stored_host(
+        host: str, *args: object, **kwargs: object
+    ) -> DetectionResult:
+        return another_panel if host == PANEL_LOOPBACK else _ANSWERED
+
+    with _plaintext_bootstrap_stubbed(panel, _another_panel_at_the_stored_host):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    assert entry.data[CONF_HOST] == SECOND_ADDRESS
+
+
+
+def _flow_records_at(caplog: pytest.LogCaptureFixture, level: int) -> list[logging.LogRecord]:
+    """Return what the config flow logged at exactly `level`."""
+    return [
+        record
+        for record in caplog.records
+        if record.name == "custom_components.span_panel.config_flow" and record.levelno == level
+    ]
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_says_at_info_why_it_moves_an_entry(
+    hass: HomeAssistant, panel: Panel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A move off a stored host that stopped answering is logged once at INFO, naming both hosts.
+
+    It is the one line that tells a user why an entry they pointed at one
+    address now holds another. An announcement that leaves the entry where it
+    is says nothing above DEBUG
+    (`test_zeroconf_leaves_a_pinned_entry_whose_host_still_answers`).
+    """
+    caplog.set_level(logging.DEBUG, logger="custom_components.span_panel.config_flow")
+    entry = _entry_at_loopback_on_ports(hass, None, closed_port())
+
+    async def _silent_at_the_stored_host(
+        host: str, *args: object, **kwargs: object
+    ) -> DetectionResult:
+        if host == PANEL_LOOPBACK:
+            return DetectionResult(api_version="v1", probe_failed=True)
+        return _ANSWERED
+
+    with _plaintext_bootstrap_stubbed(panel, _silent_at_the_stored_host):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert entry.data[CONF_HOST] == SECOND_ADDRESS
+    moves = [record.getMessage() for record in _flow_records_at(caplog, logging.INFO)]
+    assert len(moves) == 1, moves
+    assert PANEL_LOOPBACK in moves[0] and SECOND_ADDRESS in moves[0]
+    assert "no longer answers" in moves[0]
+
+
+def _real_read_at(stored_host: str) -> Callable[..., Awaitable[DetectionResult]]:
+    """Return a status read that answers the announcement and asks `stored_host` for real."""
+
+    async def _read(
+        host: str,
+        timeout: float = 5.0,
+        port: int | None = None,
+        httpx_client: httpx.AsyncClient | None = None,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> DetectionResult:
+        if host == stored_host:
+            return await detect_api_version(host, timeout, port, httpx_client, ssl_context)
+        return _ANSWERED
+
+    return _read
+
+
+def _assert_the_read_failed_once_and_the_entry_moved(
+    entry: MockConfigEntry, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Assert the stored-host read failed, logged once with its traceback, and the entry moved."""
+    assert entry.data[CONF_HOST] == SECOND_ADDRESS
+    errors = _flow_records_at(caplog, logging.ERROR)
+    assert len(errors) == 1, [record.getMessage() for record in errors]
+    assert errors[0].exc_info is not None
+    assert "Could not ask the configured host" in errors[0].getMessage()
+    assert len(_flow_records_at(caplog, logging.INFO)) == 1
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_moves_an_entry_whose_stored_ipv6_host_cannot_be_addressed(
+    hass: HomeAssistant, panel: Panel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An unbracketed stored IPv6 host makes the read raise, and the entry still follows its panel.
+
+    Such a host comes only from a hand edit, since setup's own read refuses
+    it. The library raises before it connects, so nothing routes anywhere:
+    the error is what is under test, and it ends the read rather than the
+    discovery.
+    """
+    caplog.set_level(logging.INFO, logger="custom_components.span_panel.config_flow")
+    unbracketed = "2001:db8::5"
+    entry = MockConfigEntry(
+        version=7,
+        minor_version=1,
+        domain=DOMAIN,
+        title="SPAN Panel",
+        data={
+            CONF_HOST: unbracketed,
+            CONF_ACCESS_TOKEN: "synthetic-token",
+            CONF_API_VERSION: "v2",
+            CONF_HTTP_PORT: STORED_HTTP_PORT,
+        },
+        source=config_entries.SOURCE_USER,
+        options={},
+        unique_id=PANEL_SERIAL,
+    )
+    entry.add_to_hass(hass)
+
+    with _plaintext_bootstrap_stubbed(panel, _real_read_at(unbracketed)):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    _assert_the_read_failed_once_and_the_entry_moved(entry, caplog)
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_zeroconf_moves_a_pinned_entry_whose_stored_tls_port_is_80(
+    hass: HomeAssistant, panel: Panel, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A stored TLS port of 80 makes the pinned read raise, and the move goes on to the pin check.
+
+    The library refuses a TLS read on port 80 before it connects. The pin
+    check at the announcing address is stubbed to trust it, as nothing routes
+    there.
+    """
+    caplog.set_level(logging.INFO, logger="custom_components.span_panel.config_flow")
+    entry = _entry_at_loopback_on_ports(hass, panel.ca_pem, 80)
+
+    with (
+        _plaintext_bootstrap_stubbed(panel, _real_read_at(PANEL_LOOPBACK)),
+        patch(
+            "custom_components.span_panel.config_flow.async_leaf_verdict",
+            new=AsyncMock(return_value=LeafVerdict.TRUSTED),
+        ) as leaf_check,
+    ):
+        result = await _announce_from(hass, SECOND_ADDRESS)
+
+    assert result["type"] == FlowResultType.ABORT, result
+    assert result["reason"] == "already_configured"
+    leaf_check.assert_awaited_once()
+    _assert_the_read_failed_once_and_the_entry_moved(entry, caplog)
 
 # ---------- Case C': the same host, new ports ----------
 
@@ -1079,7 +1506,7 @@ def _entry_at_loopback_on_ports(
 @pytest.mark.usefixtures("socket_enabled")
 @pytest.mark.asyncio
 async def test_zeroconf_follows_a_pinned_panel_to_new_ports_on_the_same_host(
-    hass: HomeAssistant, panel: Panel
+    hass: HomeAssistant, panel: Panel, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A panel that moved both ports is still the panel, and its pin says so.
 
@@ -1087,7 +1514,9 @@ async def test_zeroconf_follows_a_pinned_panel_to_new_ports_on_the_same_host(
     validates, which nothing but the panel can do, so the entry takes both
     announced ports. Left on the old ones, it could reach nothing, and every
     later announcement would probe the panel again without changing anything.
+    The host does not move, so the INFO line a host move logs is not written.
     """
+    caplog.set_level(logging.INFO, logger="custom_components.span_panel.config_flow")
     entry = _entry_at_loopback_on_ports(hass, panel.ca_pem, closed_port())
 
     with _plaintext_bootstrap_stubbed(panel):
@@ -1102,6 +1531,7 @@ async def test_zeroconf_follows_a_pinned_panel_to_new_ports_on_the_same_host(
     assert entry.data[CONF_HOST] == PANEL_LOOPBACK
     assert entry.data[CONF_HTTP_PORT] == MOVED_HTTP_PORT
     assert entry.data[CONF_HTTPS_PORT] == panel.port
+    assert _flow_records_at(caplog, logging.INFO) == []
 
 
 @pytest.mark.usefixtures("socket_enabled")
@@ -1368,7 +1798,13 @@ async def test_re_adding_a_pinned_panel_by_an_unserved_name_leaves_its_host_alon
 async def test_re_adding_a_pinned_panel_by_a_name_it_serves_moves_the_entry(
     hass: HomeAssistant, panel: Panel
 ) -> None:
-    """The same path must still let a user correct the host to a name that works."""
+    """The same path must still let a user correct the host to a name that works.
+
+    The stored host still answers -- the entry's address is the listener -- and
+    the entry moves anyway. A user typing a new host is an explicit move, so
+    the by-hand re-add never asks whether the stored host still answers; only
+    a discovery does.
+    """
     panel.present(
         [
             x509.DNSName(PANEL_SHORTNAME),
@@ -1377,13 +1813,15 @@ async def test_re_adding_a_pinned_panel_by_a_name_it_serves_moves_the_entry(
     )
     entry = _pinned_entry(hass, panel)
 
-    with _plaintext_bootstrap_stubbed(panel):
+    with _plaintext_bootstrap_stubbed(panel) as status:
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         result = await hass.config_entries.flow.async_configure(
             result["flow_id"], {CONF_HOST: PANEL_SHORTNAME, CONF_HTTP_PORT: 8080}
         )
+
+    assert [read.args[0] for read in status.await_args_list] == [PANEL_SHORTNAME]
 
     assert result["type"] == FlowResultType.ABORT, result
     assert result["reason"] == "already_configured"

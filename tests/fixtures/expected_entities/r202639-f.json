@@ -54,6 +54,10 @@
       "name": "Circuit 17",
       "parent_device": "MASKED-PANEL"
     },
+    "MASKED-PANEL_circuit_masked-circuit-18": {
+      "name": "Circuit 18",
+      "parent_device": "MASKED-PANEL"
+    },
     "MASKED-PANEL_circuit_masked-circuit-19": {
       "name": "Circuit 19",
       "parent_device": "MASKED-PANEL"
@@ -601,6 +605,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_MASKED-PANEL_relay_masked-circuit-18": {
+      "device": "MASKED-PANEL_circuit_masked-circuit-18",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_circuit_18_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_MASKED-PANEL_relay_masked-circuit-19": {
       "device": "MASKED-PANEL_circuit_masked-circuit-19",
       "device_class": null,
@@ -909,6 +927,20 @@
       "translation_key": "circuit_priority",
       "unit_of_measurement": null
     },
+    "span_MASKED-PANEL_select_masked-circuit-18": {
+      "device": "MASKED-PANEL_circuit_masked-circuit-18",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_circuit_18_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
     "span_MASKED-PANEL_select_masked-circuit-19": {
       "device": "MASKED-PANEL_circuit_masked-circuit-19",
       "device_class": null,
@@ -1117,6 +1149,20 @@
       "state": "-93.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_masked-panel_battery_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "-93.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_masked-panel_busbar_current": {
@@ -3483,6 +3529,20 @@
       "state": "3247.0",
       "state_class": "measurement",
       "translation_key": "pv_power",
+      "unit_of_measurement": "W"
+    },
+    "span_masked-panel_pv_power_flow": {
+      "device": "MASKED-PANEL",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_pv_power_flow",
+      "hidden_by": null,
+      "original_name": "PV Power Flow",
+      "platform": "sensor",
+      "state": "3247.0",
+      "state_class": "measurement",
+      "translation_key": "pv_power_flow",
       "unit_of_measurement": "W"
     },
     "span_masked-panel_pv_product": {

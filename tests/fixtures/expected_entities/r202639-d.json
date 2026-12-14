@@ -34,6 +34,10 @@
       "name": "Electric oven",
       "parent_device": "xg-1334-066e8"
     },
+    "xg-1334-066e8_circuit_circuit-5": {
+      "name": "FLEX⁺",
+      "parent_device": "xg-1334-066e8"
+    },
     "xg-1334-066e8_circuit_circuit-8": {
       "name": "Lucid charger",
       "parent_device": "xg-1334-066e8"
@@ -74,6 +78,20 @@
       "state": "0.0",
       "state_class": "measurement",
       "translation_key": "battery_power",
+      "unit_of_measurement": "W"
+    },
+    "span_xg-1334-066e8_battery_power_flow": {
+      "device": "xg-1334-066e8",
+      "device_class": "power",
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "sensor.span_panel_battery_power_flow",
+      "hidden_by": null,
+      "original_name": "Battery Power Flow",
+      "platform": "sensor",
+      "state": "0.0",
+      "state_class": "measurement",
+      "translation_key": "battery_power_flow",
       "unit_of_measurement": "W"
     },
     "span_xg-1334-066e8_bess_communication_state": {
@@ -1378,6 +1396,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_xg-1334-066e8_relay_circuit-5": {
+      "device": "xg-1334-066e8_circuit_circuit-5",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_flex_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_xg-1334-066e8_relay_circuit-9": {
       "device": "xg-1334-066e8_circuit_circuit-9",
       "device_class": null,
@@ -1444,6 +1476,20 @@
       "original_name": "Circuit Priority",
       "platform": "select",
       "state": "never",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
+    "span_xg-1334-066e8_select_circuit-5": {
+      "device": "xg-1334-066e8_circuit_circuit-5",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_flex_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
       "state_class": null,
       "translation_key": "circuit_priority",
       "unit_of_measurement": null

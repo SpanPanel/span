@@ -121,7 +121,8 @@ def test_identifier_is_not_a_sub_device(circuit_id: str) -> None:
     by identifier can mistake a circuit's device for hardware of its own.
     """
     assert (
-        classify_sub_device_identifier(build_circuit_device_identifier(SERIAL, circuit_id)) is None
+        classify_sub_device_identifier(build_circuit_device_identifier(SERIAL, circuit_id), SERIAL)
+        is None
     )
 
 

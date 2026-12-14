@@ -32,7 +32,7 @@ from custom_components.span_panel.sensor_panel import SpanPanelEnergySensor
 from custom_components.span_panel.switch import SpanPanelCircuitsSwitch
 from custom_components.span_panel.util import circuit_device_info
 
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 
 type WebSocketHandler = Callable[[HomeAssistant, MagicMock, dict[str, Any]], Awaitable[None]]
 """A websocket command's own coroutine, as a test awaits it with a mock connection."""
@@ -110,6 +110,13 @@ def shown_values(schema: vol.Schema) -> dict[str, object]:
     hidden = get_hidden_fields(conditions, suggested)
     return {name: value for name, value in suggested.items() if name not in hidden}
 
+
+UNSET: Final = DeviceInfo().serial_number
+"""What a `DeviceInfo` field holds where nothing set it, which Core leaves alone on a device it has.
+
+Read off Core rather than imported by name: Core 2026.12 renamed the sentinel
+and deprecated the old names.
+"""
 
 PANEL_SETTINGS_STORAGE_KEY: Final = "span_panel_settings"
 """Where the options flow stores the domain-level sidebar panel settings."""
@@ -303,6 +310,7 @@ def coordinator_stand_in(
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return coordinator, entry
@@ -346,7 +354,7 @@ async def added_circuit_switch(
     coordinator, entry = coordinator_stand_in(hass, snapshot)
     coordinator.client = AsyncMock()
     coordinator.async_request_refresh = AsyncMock()
-    switch = SpanPanelCircuitsSwitch(coordinator, snapshot, circuit.circuit_id, PANEL_NAME)
+    switch = SpanPanelCircuitsSwitch(coordinator, snapshot, circuit.circuit_id)
     await add_through_platform(hass, entry, "switch", switch)
     return coordinator, switch
 

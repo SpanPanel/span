@@ -49,18 +49,34 @@ _NAME_UNSET: object = object()
 BREAKER_LABEL: Final = "Breaker"
 """A breaker switch's name: its label alone, since its circuit's device says which breaker."""
 
+# Keys from a Breaker switch's extra_state_attributes that we omit from the
+# recorder (SpanPanelCircuitsSwitch). The circuit's `tabs` and `voltage` change only
+# when the circuit is recommissioned or the panel rewired, while `relay_state_target`
+# beside them changes whenever the relay is commanded, and each such change would
+# otherwise copy them into a new attribute row. They stay on the live entity for the
+# UI and automations, as they do on the circuit's power sensor.
+_BREAKER_SWITCH_UNRECORDED_ATTRIBUTES: frozenset[str] = frozenset({"tabs", "voltage"})
+
 
 class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
     """Represent a switch entity."""
 
+    # Core takes the nearest class's `_unrecorded_attributes` rather than merging
+    # the hierarchy's, so the parent's set is carried in explicitly.
+    _unrecorded_attributes = (
+        SpanPanelEntity._unrecorded_attributes | _BREAKER_SWITCH_UNRECORDED_ATTRIBUTES
+    )
+
     # Read in entity code rather than through a description: this platform
     # has no entity description at all. `relay_state` is the switch's own
     # state (`_update_is_on`); `name` and `tabs` name its circuit's device and
-    # build its id base (`__init__`).
+    # build its id base (`__init__`); `poles` is what the `voltage` attribute
+    # is inferred from where the circuit declares no nominal voltage.
     _residual_field_paths: ClassVar[tuple[str, ...]] = (
         "circuit.relay_state",
         "circuit.name",
         "circuit.tabs",
+        "circuit.poles",
     )
 
     def __init__(
@@ -68,7 +84,6 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
         coordinator: SpanPanelCoordinator,
         snapshot: SpanPanelSnapshot,
         circuit_id: str,
-        device_name: str,
     ) -> None:
         """Initialize the values.
 
@@ -85,7 +100,6 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
             raise ValueError(f"Circuit {circuit_id} not found")
 
         self._circuit_id: str = circuit_id
-        self._device_name = device_name
         self._attr_unique_id = self._construct_switch_unique_id(coordinator, snapshot, circuit_id)
 
         # On the circuit's own device, which carries the circuit's name. A
@@ -335,9 +349,7 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
         circuit_id: str,
     ) -> str:
         """Construct unique ID for switch entities."""
-        return build_switch_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, self._device_name
-        )
+        return build_switch_unique_id_for_entry(coordinator, snapshot, circuit_id)
 
 
 class SpanPanelControlLockSwitch(SpanPanelEntity, SwitchEntity, RestoreEntity):
@@ -578,9 +590,6 @@ async def async_setup_entry(
     if policy.mode is ControlMode.DISABLED:
         return
 
-    # Get device name from config entry data
-    _device_name = config_entry.data.get("device_name", config_entry.title)
-
     entities: list[SpanPanelCircuitsSwitch | AdoptedSwitch | SpanPanelControlLockSwitch] = []
 
     if policy.lock_enabled:
@@ -598,15 +607,13 @@ async def async_setup_entry(
         "switch",
         snapshot.circuits,
         circuit_has_a_breaker_switch,
-        lambda circuit_id: build_switch_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, _device_name
-        ),
+        lambda circuit_id: build_switch_unique_id_for_entry(coordinator, snapshot, circuit_id),
     )
 
     for circuit_id, circuit_data in snapshot.circuits.items():
         if not circuit_has_a_breaker_switch(circuit_data):
             continue
-        entities.append(SpanPanelCircuitsSwitch(coordinator, snapshot, circuit_id, _device_name))
+        entities.append(SpanPanelCircuitsSwitch(coordinator, snapshot, circuit_id))
 
     # Settable properties on devices this integration models nothing for.
     # Disabled and diagnostic like every adopted entity: the panel authorises the

@@ -44,7 +44,7 @@ class AlertEvent:
 
     `monitoring_rating_a` is the rating the point was judged against: for a circuit
     both breakers of a package the user copied from the SPAN app where it applies,
-    else its panel rating; for a mains leg the service rating. It is not the breaker
+    else its panel rating; for a mains leg the mains rating. It is not the breaker
     rating, which the caller adds.
     """
 

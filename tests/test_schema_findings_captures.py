@@ -49,29 +49,39 @@ class _Recorded:
     unread: frozenset[str] = frozenset()
 
 
-_EVERY_FIELD_RESOLVED: Final = _Recorded(unread=frozenset({"circuit.is_240v"}))
-"""Every current capture: nothing unresolved, no unit disagreement, one field produced and unread."""
+_EVERY_REPLAY: Final = _Recorded(unread=frozenset({"circuit.is_240v"}))
+"""Every replay: nothing unresolved, no unit disagreement, one field produced and unread.
+
+`circuit.is_240v` predates library 3.10.0, and nothing renders it. Every field
+3.10.0 added is read: `circuit.poles` by the `voltage` and `poles` attributes,
+the circuit's `info/dedicated`, `info/locations`, `info/tags` and r202645's
+`connection/connection-point` as attributes of its power sensor, the upstream
+lugs' `connection/service-rating` and `connection/fed-by-device-type` as the
+Current Power sensor's `service_rating` and `fed_by_device_type`, the downstream lugs' `connection/feeds-role` as the Feed
+Through Power sensor's `feeds_role`, and the enclosure's
+`info/data-model-version` as the software version sensor's `data_model_version`.
+"""
 
 _RECORDED: Final[Mapping[str, _Recorded]] = {
-    "main32_r202633": _EVERY_FIELD_RESOLVED,
-    "main32_r202639": _EVERY_FIELD_RESOLVED,
-    "r202639-a": _EVERY_FIELD_RESOLVED,
-    "r202639-b": _EVERY_FIELD_RESOLVED,
-    "r202639-c": _EVERY_FIELD_RESOLVED,
-    "r202639-d": _EVERY_FIELD_RESOLVED,
-    "r202639-e": _EVERY_FIELD_RESOLVED,
-    "r202639-f": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-no-battery": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-battery-unvalued": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-unpublished-readings": _EVERY_FIELD_RESOLVED,
-    "main32_r202639-upstream-pv": _EVERY_FIELD_RESOLVED,
-    "r202645-a": _EVERY_FIELD_RESOLVED,
-    "r202645-c": _EVERY_FIELD_RESOLVED,
-    "r202645-e": _EVERY_FIELD_RESOLVED,
-    "r202645-g": _EVERY_FIELD_RESOLVED,
-    "main32_r202645": _EVERY_FIELD_RESOLVED,
-    "main32_r202645-cascade": _EVERY_FIELD_RESOLVED,
-    MIGRATED_STEM: _EVERY_FIELD_RESOLVED,
+    "main32_r202633": _EVERY_REPLAY,
+    "main32_r202639": _EVERY_REPLAY,
+    "r202639-a": _EVERY_REPLAY,
+    "r202639-b": _EVERY_REPLAY,
+    "r202639-c": _EVERY_REPLAY,
+    "r202639-d": _EVERY_REPLAY,
+    "r202639-e": _EVERY_REPLAY,
+    "r202639-f": _EVERY_REPLAY,
+    "main32_r202639-no-battery": _EVERY_REPLAY,
+    "main32_r202639-battery-unvalued": _EVERY_REPLAY,
+    "main32_r202639-unpublished-readings": _EVERY_REPLAY,
+    "main32_r202639-upstream-pv": _EVERY_REPLAY,
+    "r202645-a": _EVERY_REPLAY,
+    "r202645-c": _EVERY_REPLAY,
+    "r202645-e": _EVERY_REPLAY,
+    "r202645-g": _EVERY_REPLAY,
+    "main32_r202645": _EVERY_REPLAY,
+    "main32_r202645-cascade": _EVERY_REPLAY,
+    MIGRATED_STEM: _EVERY_REPLAY,
 }
 """What each replay's validation found, by the stem its expected-entity fixture is filed under."""
 

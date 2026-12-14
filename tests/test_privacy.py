@@ -30,7 +30,8 @@ from .captures_replay import (
     panel_device_id,
     snapshot,
 )
-from .test_expected_entities import R202639_CAPTURE, _install
+from .replayed_panel import install_replay
+from .test_expected_entities import R202639_CAPTURE
 
 SITE_VALUES: Final = {
     "address-lines": "1 Example Street",
@@ -151,7 +152,7 @@ async def test_no_site_value_reaches_an_entity_diagnostics_or_the_log(
     tree = _with_site()
     caplog.set_level(logging.DEBUG)
 
-    entry = await _install(hass, tree, "site")
+    entry = await install_replay(hass, tree, "site")
     payload = await async_get_config_entry_diagnostics(hass, entry)
     diagnostics = _without_the_tree(payload)
     tree_text = _tree_text(payload)
@@ -175,7 +176,7 @@ async def test_no_site_value_reaches_an_entity_diagnostics_or_the_log(
 async def test_a_new_install_creates_neither_site_reading(hass: HomeAssistant) -> None:
     tree = capture(R202639_CAPTURE).tree()
 
-    entry = await _install(hass, tree, "site-new")
+    entry = await install_replay(hass, tree, "site-new")
     registry = er.async_get(hass)
 
     for unique_id in _site_reading_unique_ids(tree):
@@ -200,7 +201,7 @@ async def test_existing_site_entities_survive_upgrade(hass: HomeAssistant) -> No
     for entity_id in seeded.values():
         registry.async_update_entity(entity_id, disabled_by=None)
 
-    await _install(hass, tree, "site-upgrade")
+    await install_replay(hass, tree, "site-upgrade")
 
     for (unique_id, entity_id), value in zip(
         seeded.items(), _site_reading_values(tree), strict=True
@@ -240,7 +241,7 @@ async def test_no_captured_site_value_reaches_an_entity_diagnostics_or_the_log(
     assert searchable, "every capture publishes at least its time zone"
     caplog.set_level(logging.DEBUG)
 
-    entry = await _install(hass, tree, captured.name)
+    entry = await install_replay(hass, tree, captured.name)
     payload = await async_get_config_entry_diagnostics(hass, entry)
     diagnostics = _without_the_tree(payload)
     tree_text = _tree_text(payload)

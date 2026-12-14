@@ -41,7 +41,7 @@ The CA cannot be fetched in `async_migrate_entry` — that runs during startup, 
 a network call there delays boot whenever the panel is unreachable and leaves a
 failed fetch with no recovery path. The flag defers it to the first successful
 setup, which retries on every subsequent one for free. Same shape as
-`solar_migration_pending`.
+`SOLAR_MIGRATION_PENDING`.
 
 **Only the migration sets this.** A newly configured entry always carries a pin,
 because the config flow fetches and confirms the CA before it authenticates and
@@ -62,6 +62,13 @@ that will not start protects nothing. Retrying converts a pre-existing, bounded
 exposure into a closed one at the first successful setup; refusing converts it
 into a guaranteed outage with the credential no safer."""
 
+SOLAR_MIGRATION_PENDING = "solar_migration_pending"
+"""Set in `entry.data` by the v3 -> v4 migration while release 1's solar entities are still to move.
+
+Only that migration sets it. Setup moves the entities and clears it, clears it
+where they cannot move, or leaves it latched for the next setup where nothing
+says which circuit they were; see `solar_migration`."""
+
 # Binary sensor / status field keys (used in entity definitions)
 SYSTEM_DOOR_STATE = "doorState"
 SYSTEM_DOOR_STATE_CLOSED = "CLOSED"
@@ -78,6 +85,26 @@ Here rather than only on the description in `binary_sensor`, because
 `pv_binding` builds the per-inverter link sensors' unique ids from it and must
 not import a platform module to learn its key.
 """
+BESS_CONNECTED_KEY = "bess_connected"
+"""The battery link sensor's key, on the battery card and on each battery's own card.
+
+Here for the reason `PV_PANEL_LINK_KEY` is: `bess_binding` builds the own
+cards' unique ids from it for the device-id migration.
+"""
+# The charger's card's entity keys below are here for the reason
+# `PV_PANEL_LINK_KEY` is: `charger_cards` builds every unique id a charger's
+# card carries from them, with the sensors' own keys, to re-key the card when
+# the charger's key moves, and must not import a platform module to learn them.
+EVSE_CHARGING_KEY: Final = "evse_charging"
+"""A charger's charging sensor's key."""
+EVSE_EV_CONNECTED_KEY: Final = "evse_ev_connected"
+"""A charger's vehicle-plugged-in sensor's key."""
+EVSE_PANEL_LINK_KEY: Final = "evse_panel_link"
+"""A charger's link sensor's key."""
+EVSE_LOCK_KEY: Final = "lock"
+"""A charger's connector lock's key."""
+EVSE_CHARGE_CURRENT_LIMIT_KEY: Final = "evse_charge_current_limit"
+"""A charger's charge-current limit's key."""
 
 USE_DEVICE_PREFIX = "use_device_prefix"
 USE_CIRCUIT_NUMBERS = "use_circuit_numbers"

@@ -71,7 +71,12 @@ from custom_components.span_panel.sensor_circuit import (
 from custom_components.span_panel.sensor_definitions import CIRCUIT_SENSORS
 from custom_components.span_panel.switch import SpanPanelCircuitsSwitch
 
-from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory, pv_binding_for
+from .factories import (
+    SpanCircuitSnapshotFactory,
+    SpanPanelSnapshotFactory,
+    bess_binding_for,
+    pv_binding_for,
+)
 from .helpers import watch_add_and_remove
 
 CIRCUIT_ID = "15"
@@ -195,6 +200,7 @@ class _Install[E: SpanPanelEntity]:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -257,7 +263,7 @@ class _SwitchInstall(_Install[SpanPanelCircuitsSwitch]):
         self, coordinator: MagicMock, snapshot: SpanPanelSnapshot
     ) -> SpanPanelCircuitsSwitch:
         """Build the breaker switch."""
-        return SpanPanelCircuitsSwitch(coordinator, coordinator.data, CIRCUIT_ID, "SPAN Panel")
+        return SpanPanelCircuitsSwitch(coordinator, coordinator.data, CIRCUIT_ID)
 
 
 class _SelectInstall(_Install[SpanPanelCircuitsSelect]):
@@ -271,7 +277,7 @@ class _SelectInstall(_Install[SpanPanelCircuitsSelect]):
     ) -> SpanPanelCircuitsSelect:
         """Build the circuit-priority select."""
         return SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, CIRCUIT_ID, "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, CIRCUIT_ID
         )
 
 
@@ -1064,7 +1070,7 @@ async def test_a_rename_across_the_suffix_word_is_offered_the_id_it_has(
 # --- A panel device name this integration generated ---------------------------
 #
 # The config flow names the device: the second panel on a system becomes "Span
-# Panel 2" without anyone typing it (`get_unique_device_name`). Composition
+# Panel 2" without anyone typing it (`naming.unused_panel_name`). Composition
 # spells the DEVICE part from that name, while every circuit id already on that
 # panel says `span_panel_` -- the literal the deleted preset builder fell back to
 # on every install. Recreate therefore offers `sensor.span_panel_2_...`: that is
@@ -3462,6 +3468,38 @@ async def test_a_panel_renamed_reaches_an_id_that_stops_at_the_measurement_witho
     assert (
         registry.async_regenerate_entity_id(_offer_as_stored(hass, entity_id))
         == "sensor.main_panel_power_power"
+    )
+
+
+async def test_a_panel_renamed_to_spaces_is_composed_as_core_composes_it(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """A panel the user renamed to spaces alone is offered what Core composes from that name.
+
+    Core composes the panel's part from `name_by_user or name`, which keeps a
+    name of spaces (`util.core_composed_device_name`). The name shown to a
+    person passes over it for the integration's (`util.device_display_name`),
+    so reading that one here would offer an ID worked out from a name Core
+    does not compose from.
+    """
+    entity_id = _seed_the_id_that_stops_at_power(hass, entry)
+    install = _SensorInstall(hass, entry)
+    await install.load("Power")
+    await _assert_recreate_offers_nothing(hass, install, "Power", entity_id)
+    registry = er.async_get(hass)
+    stop = async_keep_circuit_id_bases_current(hass, entry)
+
+    dr.async_get(hass).async_update_device(
+        entry.runtime_data.panel_device_id, name_by_user="   "
+    )
+
+    row = _offer_as_stored(hass, entity_id)
+    stop()
+    assert registry.async_regenerate_entity_id(row) == "sensor.power_power"
+    await install.load("Power")
+    assert (
+        registry.async_regenerate_entity_id(_offer_as_stored(hass, entity_id))
+        == "sensor.power_power"
     )
 
 

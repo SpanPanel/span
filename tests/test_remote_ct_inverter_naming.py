@@ -33,8 +33,7 @@ from custom_components.span_panel.helpers import (
 from custom_components.span_panel.util import pv_inverter_device_identifier
 
 from .captures_replay import RetainedTree, capture, panel_device_id, snapshot
-from .replayed_panel import Panel, replayed_panels
-from .test_expected_entities import FRESH_INSTALL_OPTIONS
+from .replayed_panel import FRESH_INSTALL_OPTIONS, Panel, replayed_panels
 
 TREE: Final = "r202645-a"
 DONOR: Final = "main32_r202639-upstream-pv"
@@ -150,10 +149,11 @@ def card_and_rows(panel: Panel, inverter_key: str) -> tuple[dr.DeviceEntry, list
 CARD_ENTITY_IDS: Final = (
     "binary_sensor.span_panel_solar_inverter_{}_pv_panel_link",
     "sensor.span_panel_solar_inverter_{}_pv_nameplate_capacity",
+    "sensor.span_panel_solar_inverter_{}_pv_power",
     "sensor.span_panel_solar_inverter_{}_pv_product",
     "sensor.span_panel_solar_inverter_{}_pv_vendor",
 )
-"""The card's four entity ids, by the card name's slug."""
+"""The card's five entity ids, by the card name's slug: PV Power too, as a circuit feeds the inverter."""
 
 
 @pytest.mark.parametrize("numbers", [False, True], ids=["circuit-names", "circuit-numbers"])

@@ -34,6 +34,7 @@ from .factories import (
     SpanCircuitSnapshotFactory,
     SpanEvseSnapshotFactory,
     SpanPanelSnapshotFactory,
+    bess_binding_for,
     pv_binding_for,
 )
 from .helpers import (
@@ -135,6 +136,7 @@ async def _panel_holding(
         panel_device_id=panel_device_id,
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return panel_device_id
@@ -263,25 +265,25 @@ class TestClassifySubDevice:
         """Classify battery sub-devices from their identifiers."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_bess")}
-        assert _classify_sub_device(device) == "bess"
+        assert _classify_sub_device(device, "sp3-242424-001") == "bess"
 
     def test_evse(self):
         """Classify EVSE sub-devices from their identifiers."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_evse_0")}
-        assert _classify_sub_device(device) == "evse"
+        assert _classify_sub_device(device, "sp3-242424-001") == "evse"
 
     def test_pv(self):
         """Classify the solar inverter sub-device from its identifier."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001_pv")}
-        assert _classify_sub_device(device) == "pv"
+        assert _classify_sub_device(device, "sp3-242424-001") == "pv"
 
     def test_unknown(self):
         """Treat the panel device itself as an unknown sub-device type."""
         device = MagicMock()
         device.identifiers = {(DOMAIN, "sp3-242424-001")}
-        assert _classify_sub_device(device) == "unknown"
+        assert _classify_sub_device(device, "sp3-242424-001") == "unknown"
 
 
 class TestBuildCircuitEntityMap:
@@ -485,6 +487,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -574,6 +577,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -642,6 +646,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -695,8 +700,8 @@ class TestHandlePanelTopology:
 
     @pytest.mark.parametrize(
         ("name_by_user", "expected"),
-        [(None, PANEL_NAME), ("Garage Panel", "Garage Panel")],
-        ids=["not_renamed", "renamed"],
+        [(None, PANEL_NAME), ("Garage Panel", "Garage Panel"), ("   ", PANEL_NAME)],
+        ids=["not_renamed", "renamed", "renamed_to_spaces"],
     )
     async def test_topology_names_the_panel_as_home_assistant_does(
         self, hass: HomeAssistant, name_by_user: str | None, expected: str
@@ -706,7 +711,8 @@ class TestHandlePanelTopology:
         A rename in Home Assistant is stored in `name_by_user` and leaves `name`
         as the integration registered it. The card titles itself from
         `device_name`, so reading `name` alone kept the default title after a
-        rename, and two panels the user had told apart showed the same one.
+        rename, and two panels the user had told apart showed the same one. A
+        name of spaces alone names nothing, so the integration's is used.
         """
         snapshot = SpanPanelSnapshotFactory.create(serial_number="sp3-242424-001")
         panel_device_id = await _panel_holding(hass, snapshot, {})
@@ -718,8 +724,12 @@ class TestHandlePanelTopology:
 
     @pytest.mark.parametrize(
         ("name_by_user", "expected"),
-        [(None, "SPAN Panel Battery"), ("Backup Battery", "Backup Battery")],
-        ids=["not_renamed", "renamed"],
+        [
+            (None, "SPAN Panel Battery"),
+            ("Backup Battery", "Backup Battery"),
+            ("   ", "SPAN Panel Battery"),
+        ],
+        ids=["not_renamed", "renamed", "renamed_to_spaces"],
     )
     async def test_topology_names_each_sub_device_as_home_assistant_does(
         self, hass: HomeAssistant, name_by_user: str | None, expected: str
@@ -727,7 +737,8 @@ class TestHandlePanelTopology:
         """A sub-device's record carries the name the user gave its device, else the integration's.
 
         The card names each sub-device's tile from its record, so a rename in
-        Home Assistant reaches the tile the way it reaches the device list.
+        Home Assistant reaches the tile the way it reaches the device list. A
+        name of spaces alone names nothing, so the integration's is used.
         """
         serial = "sp3-242424-001"
         snapshot = SpanPanelSnapshotFactory.create(
@@ -775,6 +786,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -852,6 +864,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -906,6 +919,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -925,6 +939,11 @@ class TestHandlePanelTopology:
             "shared_meter_group",
             "shared_relay_group",
             "voltage",
+            "tags",
+            "locations",
+            "dedicated",
+            "poles",
+            "connection_point",
             "device_type",
             "relay_state",
             "relay_state_target",
@@ -1005,6 +1024,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
         connection = _make_mock_connection()
@@ -1131,6 +1151,7 @@ class TestHandlePanelTopology:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1169,6 +1190,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1211,6 +1233,7 @@ class TestHandlePanelTopology:
             panel_device_id=panel_device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(snapshot),
+            bess_binding=bess_binding_for(snapshot),
             setup_snapshot=snapshot,
         )
 
@@ -1250,9 +1273,11 @@ class TestOfferedControls:
             ({"is_user_controllable": True}, True, True),
             ({"is_user_controllable": True, "is_never_backup": True}, True, False),
             ({"is_user_controllable": False, "is_never_backup": True, "priority": "NEVER"}, False, False),
-            ({"is_user_controllable": True, "device_type": "pv"}, False, False),
+            ({"is_user_controllable": True, "device_type": "pv"}, True, True),
+            ({"is_user_controllable": True, "device_type": "evse"}, True, True),
+            ({"is_user_controllable": False, "device_type": "evse"}, False, False),
         ],
-        ids=["controllable", "never-backup", "locked", "pv"],
+        ids=["controllable", "never-backup", "locked", "pv", "evse", "locked-evse"],
     )
     def test_offered_roles(self, mode: ControlMode, circuit_kwargs: dict[str, object], switch: bool, select: bool) -> None:
         circuit = SpanCircuitSnapshotFactory.create(**circuit_kwargs)
@@ -1287,6 +1312,7 @@ class TestOfferedControls:
             panel_device_id=device_id,
             curation=CurationOverlay.empty(),
             pv_binding=pv_binding_for(setup_snapshot),
+            bess_binding=bess_binding_for(setup_snapshot),
             setup_snapshot=setup_snapshot,
             control_policy=replace(ControlPolicy.default(), mode=mode),
         )

@@ -38,6 +38,8 @@ PER_ENTRY_STORES: Final[Mapping[str, Mapping[str, object]]] = {
     f"{DOMAIN}.curation": {"records": {}},
     f"{DOMAIN}.notices": {"standing": {}, "announced": {}},
     f"{DOMAIN}.pv_binding": {"circuit_id": None},
+    f"{DOMAIN}.bess_binding": {"battery_key": None, "device_id": None},
+    f"{DOMAIN}.charger_cards": {"cards": {}},
 }
 """Every store the integration keeps per entry, by the prefix its key carries, with data its loader reads."""
 

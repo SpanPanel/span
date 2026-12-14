@@ -55,8 +55,8 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
     "current_power": "sensor.span_panel_current_power",
     "site_power": "sensor.span_panel_site_power",
     "grid_power": "sensor.span_panel_grid_power",
-    "pv_power": "sensor.span_panel_solar_pv_power",
-    "battery_power": "sensor.span_panel_battery_battery_power",
+    "pv_power": "sensor.span_panel_pv_power_flow",
+    "battery_power": "sensor.span_panel_battery_power_flow",
     "battery_level": "sensor.span_panel_battery_battery_level",
     "l1_voltage": "sensor.span_panel_l1_voltage",
     "l2_voltage": "sensor.span_panel_l2_voltage",
@@ -141,11 +141,15 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
       "serial_number": "SN-BESS-001",
       "sw_version": "1.2.3",
       "entities": {
-        "sensor.span_panel_battery_level": {
+        "sensor.span_panel_battery_battery_power": {
           "domain": "sensor",
-          "original_name": "Battery Level",
+          "original_name": "Battery Power",
           "unique_id": "..."
         }
+      },
+      "battery": {
+        "power_entity_id": "sensor.span_panel_battery_meter_power",
+        "site_power_entity_id": "sensor.span_panel_battery_power_flow"
       }
     },
     "device_id_evse": {
@@ -182,8 +186,8 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         "vendor": "Enphase",
         "model": "IQ8PLUS-72-2-US",
         "feed_circuit_id": "c1d2e3f4a5b6",
-        "power_entity_id": "sensor.span_panel_solar_inverter_power",
-        "site_power_entity_id": "sensor.span_panel_solar_pv_power"
+        "power_entity_id": "sensor.span_panel_solar_pv_power",
+        "site_power_entity_id": "sensor.span_panel_pv_power_flow"
       }
     },
     "device_id_solar_inverter": {
@@ -194,6 +198,11 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
       "serial_number": null,
       "sw_version": null,
       "entities": {
+        "sensor.span_panel_solar_inverter_garage_solar_pv_power": {
+          "domain": "sensor",
+          "original_name": "PV Power",
+          "unique_id": "..."
+        },
         "sensor.span_panel_solar_inverter_garage_solar_pv_vendor": {
           "domain": "sensor",
           "original_name": "PV Vendor",
@@ -205,7 +214,7 @@ Home Assistant's device list, which no longer holds a pre-2026.8 ID.
         "vendor": "SolarEdge",
         "model": "SE7600H-US",
         "feed_circuit_id": "b6a5f4e3d2c1",
-        "power_entity_id": "sensor.span_panel_garage_solar_power",
+        "power_entity_id": "sensor.span_panel_solar_inverter_garage_solar_pv_power",
         "site_power_entity_id": null
       }
     }
@@ -247,8 +256,8 @@ the range that no circuit's `tabs` include is an empty space.
 | `site_power`            | sensor        | Site Power            |
 | `grid_power`            | sensor        | Grid Power            |
 | `feedthrough_power`     | sensor        | Feed Through Power    |
-| `pv_power`              | sensor        | PV Power              |
-| `battery_power`         | sensor        | Battery Power         |
+| `pv_power`              | sensor        | PV Power Flow         |
+| `battery_power`         | sensor        | Battery Power Flow    |
 | `battery_level`         | sensor        | Battery Level         |
 | `dsm_state`             | sensor        | DSM Grid State        |
 | `main_breaker_rating`   | sensor        | Main Breaker Rating   |
@@ -293,31 +302,39 @@ reloads the entry, and the topology then answers by the new setting.
 
 #### Circuit Object
 
-| Field                        | Type        | Description                                                                                                                                                                                  |
-| ---------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `device_id`                  | string/null | HA device registry ID of the circuit's own device, a child device of the panel's; null where the circuit has none                                                                            |
-| `tabs`                       | int[]       | Sorted breaker slot positions (1-indexed)                                                                                                                                                    |
-| `name`                       | string/null | Circuit name from the panel (null if unnamed)                                                                                                                                                |
-| `outside_panel`              | bool        | Whether the circuit is a meter outside the panel, such as a remote current transformer                                                                                                       |
-| `is_generation`              | bool        | Whether the circuit's power and energy read as generation, such as solar                                                                                                                     |
-| `shared_meter_group`         | string/null | The key of the group of circuits that share this circuit's meter, or null                                                                                                                    |
-| `shared_relay_group`         | string/null | The key of the group of circuits that share this circuit's relay, or null                                                                                                                    |
-| `voltage`                    | int/null    | 120 (single tab), 240 (double tab), or null where the pole count does not say                                                                                                                |
-| `device_type`                | string      | `circuit`, `pv`, or `evse`                                                                                                                                                                   |
-| `relay_state`                | string      | `CLOSED`, `OPEN`, or `UNKNOWN`                                                                                                                                                               |
-| `relay_state_target`         | string/null | The relay state last commanded and not yet reached, or null                                                                                                                                  |
-| `always_on`                  | bool        | Whether the panel keeps this circuit on and offers no relay control                                                                                                                          |
-| `priority`                   | string      | Shed priority as the panel publishes it: `NEVER`, `SOC_THRESHOLD`, `OFF_GRID` or `UNKNOWN`                                                                                                   |
-| `priority_target`            | string/null | The priority last commanded and not yet reached, or null                                                                                                                                     |
-| `is_never_backup`            | bool        | Whether the panel pins the priority, so it cannot be set                                                                                                                                     |
-| `is_user_controllable`       | bool        | Whether the circuit relay can be toggled                                                                                                                                                     |
-| `breaker_rating_a`           | float/null  | The breaker's rating as the panel publishes it (null if not reported); copied package ratings never change it                                                                                |
-| `monitoring_rating_a`        | float/null  | What current monitoring judges this circuit against: both breakers of the package the user copied from the SPAN app where it applies, else the panel's rating (null where nothing is judged) |
-| `monitoring_rating_user_set` | bool        | Whether the copied package applies, so `monitoring_rating_a` differs from `breaker_rating_a`                                                                                                 |
-| `package_ratings_a`          | int[]/null  | The package's breaker ratings the user copied from the SPAN app, in its order, the first the panel's; kept in every `package_ratings_state`, null where there is none                        |
-| `package_ratings_form`       | string/null | The form a copy of the circuit's package takes: `one_space` or `two_spaces`, for a circuit in one space or across two; null where none can be entered (see below)                            |
-| `package_ratings_state`      | string/null | What the stored copy is: `applies`, `pending` or `averaged_legs` (see below); null where there is none                                                                                       |
-| `entities`                   | object      | Role-keyed map of entity IDs (see below)                                                                                                                                                     |
+| Field                        | Type          | Description                                                                                                                                                                                  |
+| ---------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `device_id`                  | string/null   | HA device registry ID of the circuit's own device, a child device of the panel's; null where the circuit has none                                                                            |
+| `tabs`                       | int[]         | Sorted breaker slot positions (1-indexed)                                                                                                                                                    |
+| `name`                       | string/null   | Circuit name from the panel (null if unnamed)                                                                                                                                                |
+| `outside_panel`              | bool          | Whether the circuit is a meter outside the panel, such as a remote current transformer                                                                                                       |
+| `is_generation`              | bool          | Whether the circuit's power and energy read as generation, such as solar                                                                                                                     |
+| `shared_meter_group`         | string/null   | The key of the group of circuits that share this circuit's meter, or null                                                                                                                    |
+| `shared_relay_group`         | string/null   | The key of the group of circuits that share this circuit's relay, or null                                                                                                                    |
+| `voltage`                    | number/null   | The nominal voltage the circuit declares, otherwise 120 for a one-pole circuit or 240 for a two-pole one; null where neither is known                                                        |
+| `tags`                       | string[]/null | The kinds of load the circuit serves, such as `HEAT_STRIP` or `OVEN`, in the order the panel lists them; null where the circuit publishes none                                               |
+| `locations`                  | string[]/null | Where in the home the circuit's loads are, such as `BEDROOM` or `KITCHEN`, in the order the panel lists them; null where the circuit publishes none                                          |
+| `dedicated`                  | bool/null     | Whether the circuit serves a single load; null where the circuit does not say                                                                                                                |
+| `poles`                      | int/null      | The number of poles of the circuit's breaker; null where the circuit publishes none, as for a meter outside the panel                                                                        |
+| `connection_point`           | string/null   | `BRANCH` for a circuit in one of the panel's breaker spaces, `MONITORED` for one the panel only measures; null where the circuit does not say                                                |
+| `device_type`                | string        | `circuit`, `pv`, or `evse`                                                                                                                                                                   |
+| `relay_state`                | string        | `CLOSED`, `OPEN`, or `UNKNOWN`                                                                                                                                                               |
+| `relay_state_target`         | string/null   | The relay state last commanded and not yet reached, or null                                                                                                                                  |
+| `always_on`                  | bool          | Whether the panel keeps this circuit on and offers no relay control                                                                                                                          |
+| `priority`                   | string        | Shed priority as the panel publishes it: `NEVER`, `SOC_THRESHOLD`, `OFF_GRID` or `UNKNOWN`                                                                                                   |
+| `priority_target`            | string/null   | The priority last commanded and not yet reached, or null                                                                                                                                     |
+| `is_never_backup`            | bool          | Whether the panel pins the priority, so it cannot be set                                                                                                                                     |
+| `is_user_controllable`       | bool          | Whether the circuit relay can be toggled                                                                                                                                                     |
+| `breaker_rating_a`           | float/null    | The breaker's rating as the panel publishes it (null if not reported); copied package ratings never change it                                                                                |
+| `monitoring_rating_a`        | float/null    | What current monitoring judges this circuit against: both breakers of the package the user copied from the SPAN app where it applies, else the panel's rating (null where nothing is judged) |
+| `monitoring_rating_user_set` | bool          | Whether the copied package applies, so `monitoring_rating_a` differs from `breaker_rating_a`                                                                                                 |
+| `package_ratings_a`          | int[]/null    | The package's breaker ratings the user copied from the SPAN app, in its order, the first the panel's; kept in every `package_ratings_state`, null where there is none                        |
+| `package_ratings_form`       | string/null   | The form a copy of the circuit's package takes: `one_space` or `two_spaces`, for a circuit in one space or across two; null where none can be entered (see below)                            |
+| `package_ratings_state`      | string/null   | What the stored copy is: `applies`, `pending` or `averaged_legs` (see below); null where there is none                                                                                       |
+| `entities`                   | object        | Role-keyed map of entity IDs (see below)                                                                                                                                                     |
+
+`tags`, `locations`, `dedicated`, `poles` and `connection_point` carry what the circuit publishes about itself, under the names of the circuit power sensor's
+attributes. Each is null here where the circuit has not published it, and the attribute is then absent rather than an empty list or false.
 
 `package_ratings_form` is null where the panel describes its multi-load breakers, where the circuit is a meter outside the panel or publishes no rating, and
 where it lists no space or more than two. A consumer draws a field for a copy exactly where it is not null. `package_ratings_state` is `applies` while the copy
@@ -392,32 +409,57 @@ panel** is not **Nobody**. An unavailable state on a present `switch` or `select
 
 #### Sub-Device Object
 
-| Field           | Type        | Description                                                                                                                                                                     |
-| --------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`          | string      | HA device display name                                                                                                                                                          |
-| `type`          | string      | `bess`, `mid`, `evse`, `pv`, or `unknown`                                                                                                                                       |
-| `manufacturer`  | string/null | Device manufacturer                                                                                                                                                             |
-| `model`         | string/null | Device model                                                                                                                                                                    |
-| `serial_number` | string/null | Device serial number                                                                                                                                                            |
-| `sw_version`    | string/null | Device firmware/software version                                                                                                                                                |
-| `entities`      | object      | Entity ID keyed map with domain, name                                                                                                                                           |
-| `solar`         | object      | PV devices only, and optional: absent on an inverter's device the panel did not report at setup, and on a Solar device when PV was not commissioned at setup. See Solar Object. |
+| Field           | Type        | Description                                                                                                                                                                                          |
+| --------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`          | string      | HA device display name                                                                                                                                                                               |
+| `type`          | string      | `bess`, `mid`, `evse`, `pv`, or `unknown`. Every battery's device is `bess`: the panel's Battery device and the device of each additional battery                                                    |
+| `manufacturer`  | string/null | Device manufacturer                                                                                                                                                                                  |
+| `model`         | string/null | Device model                                                                                                                                                                                         |
+| `serial_number` | string/null | Device serial number                                                                                                                                                                                 |
+| `sw_version`    | string/null | Device firmware/software version                                                                                                                                                                     |
+| `entities`      | object      | Entity ID keyed map with domain, name                                                                                                                                                                |
+| `solar`         | object      | PV devices only, and optional: absent on an inverter's device the panel did not report at setup, and on a bound Solar device whose solar source the panel did not report at setup. See Solar Object. |
+| `battery`       | object      | The Battery device only, and optional: absent when the battery it reads was not reported at setup. See Battery Object.                                                                               |
 
 #### Solar Object
 
-| Field                  | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`                 | string      | `site` for the Solar device, `inverter` for an additional inverter's own device                                                                                                                                                                                                                                                                                                                                                                                           |
-| `vendor`               | string/null | Vendor of what this device describes. On `site`, what the Solar device's PV entities read: the bound inverter, or the inverters together, where `null` means they differ. On `inverter`, that inverter's. `null` where nothing is published.                                                                                                                                                                                                                              |
-| `model`                | string/null | Model of what this device describes, as `vendor` is.                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `feed_circuit_id`      | string/null | The circuit that feeds the inverter this device describes. On `inverter`, null when no circuit feeds it. On `site`, null when no single circuit-fed inverter is drawn on this device: the inverters are read together, its lone inverter is fed by no circuit (an upstream inverter), none is published or bound, the bound inverter's circuit is gone, or the inverter has its own device. While a bound inverter's record has not yet arrived, it is the bound circuit. |
-| `power_entity_id`      | string/null | That inverter's own power reading: the `power` entity of `feed_circuit_id`. Null when `feed_circuit_id` is, and for a moment while that circuit leaves the panel.                                                                                                                                                                                                                                                                                                         |
-| `site_power_entity_id` | string/null | `site` only: PV Power, the site's total; null on `inverter`                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Field                  | Type        | Description                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                 | string      | `site` for the Solar device, `inverter` for an additional inverter's own device                                                                                                                                                                                                                                                                                                                                                                 |
+| `vendor`               | string/null | Vendor of what this device describes. On `site`, what the Solar device's PV entities read: the bound inverter, or the inverters together, where `null` means they differ. On `inverter`, that inverter's. `null` where nothing is published.                                                                                                                                                                                                    |
+| `model`                | string/null | Model of what this device describes, as `vendor` is.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `feed_circuit_id`      | string/null | The circuit that feeds the inverter this device describes. On `inverter`, null when no circuit feeds it. On `site`, null when no single circuit-fed inverter is drawn on this device: the inverters are read together, its lone inverter is fed by no circuit (an upstream inverter), or the inverter has its own device. Where the Solar device reads a circuit whose role is solar, with no inverter published behind it, it is that circuit. |
+| `power_entity_id`      | string/null | That inverter's own power reading, on this device: its PV Power, which reads `feed_circuit_id`. Where that row is not registered or is disabled, the `power` entity of `feed_circuit_id` instead, which is null for a moment while that circuit leaves the panel. Null when `feed_circuit_id` is.                                                                                                                                               |
+| `site_power_entity_id` | string/null | `site` only: PV Power Flow, the site's total, on the panel's device; null on `inverter`                                                                                                                                                                                                                                                                                                                                                         |
 
 `power_entity_id` is an entity id rather than a circuit id, so a consumer that merges several panels' circuits, as the card's favorites view does, can still
 resolve it. `vendor` and `model` are what the panel publishes, `null` where it publishes nothing, whereas the device's `manufacturer` and `model` carry Home
 Assistant's display placeholders. Which devices carry a block, and each block's circuit, are as of the integration's last setup, which the panel reporting a new
 inverter repeats; `vendor` and `model` are read live, as the PV Vendor and PV Product sensors are.
+
+#### Battery Object
+
+| Field                  | Type        | Description                                                                                                                                                                                                                                |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `power_entity_id`      | string/null | The battery's own power reading, which the tile heads with: the first registered and enabled of Meter Power, where the battery reports its own meter, and Battery Power, where it reads the circuit that feeds the battery; otherwise null |
+| `site_power_entity_id` | string/null | Battery Power Flow, the site's battery flow, on the panel's device; null where it is not registered                                                                                                                                        |
+
+`power_entity_id` is null where the Battery device's only power reading is the site's battery flow: Battery Power then reads the same flow as Battery Power
+Flow, so the device has no reading of the battery alone. As with the `solar` block, the choice is as of the integration's last setup.
+
+Neither block names a disabled entity, which has no state for a tile to show. The `battery` block moves on to its next candidate, so a disabled Meter Power
+gives way to an enabled Battery Power that reads the battery's circuit, and is null where none is left. The `solar` block falls back to the feeding circuit's
+own Power.
+
+Battery Power Flow and PV Power Flow, the site's totals, are on the panel's device, so neither is in the `entities` of the Battery or Solar device, which carry
+Battery Power and PV Power. The `battery` block names Battery Power Flow for the Battery device's tile, as the `solar` block's `site_power_entity_id` names PV
+Power Flow for the Solar device's. Whether the Battery device carries the block is as of the integration's last setup.
+
+Battery Power and PV Power read the circuit that feeds the battery or inverter their device describes, where one does, and the site's flow otherwise. On a Solar
+device a circuit feeds, `power_entity_id` names that PV Power. An additional inverter's device carries PV Power where a circuit feeds it, and an additional
+battery's device carries Battery Power where a circuit feeds it and it reports no meter of its own. Once built, that Battery Power is kept while the circuit
+feeds the battery, beside the Meter Power the battery's device gains if its meter starts reporting later. Neither is in a `battery` block, which only the
+Battery device carries.
 
 ### Errors
 

@@ -4,8 +4,6 @@
       "already_configured": "Ce SPAN Panel est déjà configuré.",
       "cannot_connect": "Échec de la connexion au Span Panel",
       "host_not_set": "Aucune adresse de panneau n'a été définie ; recommencez la configuration.",
-      "no_host": "Aucune adresse d'hôte n'a été fournie par le module complémentaire.",
-      "no_serial": "Impossible de déterminer le numéro de série du panneau.",
       "not_ipv4_address": "Le panneau a été découvert à une adresse qui n'est pas IPv4, et la découverte ne prend en charge que les adresses IPv4. Ajoutez le panneau manuellement avec son adresse IPv4 ou son nom d'hôte.",
       "not_span_panel": "Aucun panneau SPAN doté du micrologiciel v2 n'a répondu à cette adresse. Vérifiez que le panneau est sous tension et joignable.",
       "panel_firmware_flat": "Ce panneau utilise le micrologiciel spanos2, qui publie l'ancien schéma eBus plat. Mettez à jour le micrologiciel du panneau, puis réessayez.",
@@ -220,6 +218,9 @@
       "battery_power": {
         "name": "Puissance de la Batterie"
       },
+      "battery_power_flow": {
+        "name": "Flux de Puissance de la Batterie"
+      },
       "bess_firmware_version": {
         "name": "Version du Micrologiciel"
       },
@@ -389,6 +390,9 @@
       "pv_power": {
         "name": "Puissance PV"
       },
+      "pv_power_flow": {
+        "name": "Flux de Puissance PV"
+      },
       "pv_product": {
         "name": "Produit PV"
       },
@@ -461,10 +465,10 @@
       "message": "Le panneau ne publie pas de calibre de disjoncteur pour ce circuit ; des calibres ne peuvent donc pas être copiés depuis l'application SPAN pour celui-ci."
     },
     "package_ratings_no_service_rating": {
-      "message": "Le panneau ne publie pas de calibre de service ; les calibres copiés depuis l'application SPAN ne peuvent donc pas être vérifiés par rapport à celui-ci."
+      "message": "Le panneau ne publie pas de calibre de l'alimentation principale (son disjoncteur principal ou, à défaut, la protection amont) ; les calibres copiés depuis l'application SPAN ne peuvent donc pas être vérifiés par rapport à celui-ci."
     },
     "package_ratings_not_arrived": {
-      "message": "Le panneau n'a pas indiqué le calibre de ce circuit, son emplacement de disjoncteur ou son calibre de service, par rapport auxquels les calibres copiés sont vérifiés ; ils ne peuvent donc pas être vérifiés."
+      "message": "Le panneau n'a pas indiqué le calibre de ce circuit, son emplacement de disjoncteur ou son calibre de l'alimentation principale (son disjoncteur principal ou, à défaut, la protection amont), par rapport auxquels les calibres copiés sont vérifiés ; ils ne peuvent donc pas être vérifiés."
     },
     "package_ratings_panel_describes_breakers": {
       "message": "Ce panneau publie chaque circuit d'un disjoncteur multicharge avec son propre calibre, et la surveillance du courant juge les circuits qui partagent un compteur par rapport à ces calibres ; il n'y a donc aucun calibre à copier depuis l'application SPAN."
@@ -479,7 +483,7 @@
       "message": "Le premier calibre doit être les {panel_rating} A que le panneau publie pour ce circuit. Saisissez les calibres dans l'ordre où l'application SPAN les affiche."
     },
     "package_ratings_above_service_rating": {
-      "message": "Les calibres copiés depuis l'application SPAN dépassent ensemble le calibre de service du panneau, soit {service_rating} A."
+      "message": "Les calibres copiés depuis l'application SPAN dépassent ensemble le calibre de l'alimentation principale du panneau, soit {service_rating} A (son disjoncteur principal ou, à défaut, la protection amont)."
     },
     "package_ratings_circuit_unknown": {
       "message": "Ce panneau n'a aucun circuit avec cet identifiant."
@@ -724,7 +728,7 @@
     },
     "set_circuit_package_ratings": {
       "name": "Définir les calibres du bloc du circuit",
-      "description": "Copier depuis l'application SPAN les calibres d'un disjoncteur tandem, dans l'ordre où elle les affiche (20-30A donne [20, 30]), afin que la surveillance du courant juge l'emplacement du circuit par rapport aux deux disjoncteurs ensemble. Le premier doit être le calibre que le panneau publie pour le circuit, et le seul calibre du panneau les efface. Le capteur Calibre du disjoncteur continue d'afficher le calibre du panneau. Proposé uniquement pour un circuit occupant un ou deux emplacements de disjoncteur, les deux disjoncteurs ensemble ne dépassant pas le calibre de service du panneau, et pas sur un panneau qui publie chaque circuit d'un disjoncteur multicharge avec son propre calibre. Une copie pour un circuit occupant deux emplacements est conservée mais pas appliquée, car le panneau n'indique que la moyenne des deux phases de ce circuit, ce qui peut masquer une phase surchargée.",
+      "description": "Copier depuis l'application SPAN les calibres d'un disjoncteur tandem, dans l'ordre où elle les affiche (20-30A donne [20, 30]), afin que la surveillance du courant juge l'emplacement du circuit par rapport aux deux disjoncteurs ensemble. Le premier doit être le calibre que le panneau publie pour le circuit, et le seul calibre du panneau les efface. Le capteur Calibre du disjoncteur continue d'afficher le calibre du panneau. Proposé uniquement pour un circuit occupant un ou deux emplacements de disjoncteur, les deux disjoncteurs ensemble ne dépassant pas le calibre de l'alimentation principale du panneau (son disjoncteur principal ou, à défaut, la protection amont), et pas sur un panneau qui publie chaque circuit d'un disjoncteur multicharge avec son propre calibre. Une copie pour un circuit occupant deux emplacements est conservée mais pas appliquée, car le panneau n'indique que la moyenne des deux phases de ce circuit, ce qui peut masquer une phase surchargée.",
       "fields": {
         "circuit_id": {
           "name": "Circuit",

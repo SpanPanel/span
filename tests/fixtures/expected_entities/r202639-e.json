@@ -177,6 +177,10 @@
       "name": "Microwave",
       "parent_device": "xg-6159-74dlx"
     },
+    "xg-6159-74dlx_circuit_circuit-60": {
+      "name": "SPAN Drive",
+      "parent_device": "xg-6159-74dlx"
+    },
     "xg-6159-74dlx_circuit_circuit-7": {
       "name": "Primary Bath Outlets",
       "parent_device": "xg-6159-74dlx"
@@ -5142,6 +5146,20 @@
       "translation_key": null,
       "unit_of_measurement": null
     },
+    "span_xg-6159-74dlx_relay_circuit-60": {
+      "device": "xg-6159-74dlx_circuit_circuit-60",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": null,
+      "entity_id": "switch.span_panel_span_drive_breaker",
+      "hidden_by": null,
+      "original_name": "Breaker",
+      "platform": "switch",
+      "state": "on",
+      "state_class": null,
+      "translation_key": null,
+      "unit_of_measurement": null
+    },
     "span_xg-6159-74dlx_relay_circuit-7": {
       "device": "xg-6159-74dlx_circuit_circuit-7",
       "device_class": null,
@@ -5768,6 +5786,20 @@
       "original_name": "Circuit Priority",
       "platform": "select",
       "state": "never",
+      "state_class": null,
+      "translation_key": "circuit_priority",
+      "unit_of_measurement": null
+    },
+    "span_xg-6159-74dlx_select_circuit-60": {
+      "device": "xg-6159-74dlx_circuit_circuit-60",
+      "device_class": null,
+      "disabled_by": null,
+      "entity_category": "config",
+      "entity_id": "select.span_panel_span_drive_circuit_priority",
+      "hidden_by": null,
+      "original_name": "Circuit Priority",
+      "platform": "select",
+      "state": "off_grid",
       "state_class": null,
       "translation_key": "circuit_priority",
       "unit_of_measurement": null

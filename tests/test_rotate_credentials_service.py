@@ -48,7 +48,7 @@ from custom_components.span_panel.services import (
     rotation_in_progress,
 )
 
-from .factories import SpanPanelSnapshotFactory, pv_binding_for
+from .factories import SpanPanelSnapshotFactory, bess_binding_for, pv_binding_for
 from .helpers import register_panel_device
 
 OLD_BROKER_PASSWORD = "old-broker-password"
@@ -96,6 +96,7 @@ def _add_v2_entry(hass: HomeAssistant) -> MockConfigEntry:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     return entry
@@ -276,6 +277,7 @@ async def test_no_v2_entry_is_reported(hass: HomeAssistant) -> None:
         panel_device_id=register_panel_device(hass, entry, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     _async_register_credential_services(hass)
@@ -305,6 +307,7 @@ async def test_config_entry_id_selects_the_named_panel(hass: HomeAssistant) -> N
         panel_device_id=register_panel_device(hass, second, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     _async_register_credential_services(hass)
@@ -412,6 +415,7 @@ async def test_two_panels_and_no_id_refuses_rather_than_picking_one(
         panel_device_id=register_panel_device(hass, second, snapshot.serial_number),
         curation=CurationOverlay.empty(),
         pv_binding=pv_binding_for(snapshot),
+        bess_binding=bess_binding_for(snapshot),
         setup_snapshot=snapshot,
     )
     _async_register_credential_services(hass)

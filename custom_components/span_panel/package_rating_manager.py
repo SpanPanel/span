@@ -36,10 +36,10 @@ from .package_ratings import (
     StoredPackage,
     admit,
     is_change_reason,
+    mains_limit_a,
     panel_describes_breakers,
     reconcile as reconcile_packages,
     resolve as resolve_rating,
-    service_rating_a,
     service_rating_declaration,
 )
 
@@ -290,7 +290,7 @@ class PackageRatingManager:
         return resolve_rating(
             snapshot.circuits.get(circuit_id),
             self._packages.get(circuit_id),
-            service_rating_a(snapshot),
+            mains_limit_a(snapshot),
             self._service,
             describes_breakers=panel_describes_breakers(snapshot),
         )

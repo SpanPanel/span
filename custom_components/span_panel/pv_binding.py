@@ -1,8 +1,10 @@
 """Which inverter the Solar card's PV entities read: the one first seen, by its circuit.
 
-Every install has PV entities on the panel's `{serial}_pv` Solar card --
-`pv_vendor`, `pv_product`, `pv_nameplate_capacity`, `pv_panel_link` -- under
-panel-scoped unique ids, beside the panel's total `pv_power`. Before firmware
+An install with solar has PV entities on the panel's `{serial}_pv` Solar card
+-- `pv_power`, `pv_vendor`, `pv_product`, `pv_nameplate_capacity`,
+`pv_panel_link` -- under panel-scoped unique ids. PV Power reads the circuit
+that feeds the inverter the card describes where one does, and the panel's
+`power-flows/pv` otherwise (`solar_card_feed`). Before firmware
 r202639 a panel published one inverter, and only its feeding circuit carried a
 connection record (SPAN's r202639 CHANGELOG), so that inverter was already read
 by its circuit. The circuit is recorded once, at the first setup that sees an
@@ -22,6 +24,13 @@ makes it unanswerable.
 The record is needed because the moment it matters -- a second inverter
 appearing -- is the moment neither the wire nor the registry can say which
 inverter came first.
+
+**A bound card is its source's.** Bound, the card is built only while the
+source it is bound to is published; unbound or undecided, while the panel has
+solar at all (`has_pv`), its `power-flows/pv` reading included
+(`solar_card_reads_a_source`). The same test refuses its deletion
+(`sub_device_removal`), so a bound card whose source has gone can be deleted,
+and a card reading the panel's solar together is kept while there is any.
 
 **A circuit whose role is solar is a source too.** Where a panel says where its
 solar is without publishing an inverter device behind the circuit (eBus
@@ -46,8 +55,13 @@ from span_panel_api import SpanPVSnapshot
 
 from .const import DOMAIN, PV_PANEL_LINK_KEY
 from .entity_resolver import entity_id_in_entry
-from .id_builder import build_binary_sensor_unique_id, build_pv_inverter_unique_id
-from .sensor_definitions import PV_METADATA_SENSORS
+from .helpers import has_pv
+from .id_builder import (
+    build_binary_sensor_unique_id,
+    build_panel_unique_id,
+    build_pv_inverter_unique_id,
+)
+from .sensor_definitions import PV_INVERTER_POWER_SENSOR, PV_METADATA_SENSORS, PV_POWER_SENSOR
 from .solar_sources import SolarSource, solar_sources
 
 if TYPE_CHECKING:
@@ -62,6 +76,7 @@ _LOGGER = logging.getLogger(__name__)
 _STORE_VERSION: Final = 1
 
 _CARD_ENTITIES: Final[tuple[tuple[str, str], ...]] = (
+    ("sensor", PV_INVERTER_POWER_SENSOR.key),
     *(("sensor", description.key) for description in PV_METADATA_SENSORS),
     ("binary_sensor", PV_PANEL_LINK_KEY),
 )
@@ -388,6 +403,77 @@ async def async_rekey_circuit_ids(
         return 0
     await store.async_save(StoredPvBinding(circuit_id=current))
     return 1
+
+
+def solar_card_reads_a_source(binding: PvBinding, snapshot: SpanPanelSnapshot) -> bool:
+    """Whether the Solar card is built: what builds the card, and what refuses its deletion.
+
+    Bound, while the bound circuit's source is published. A bound circuit that
+    is published without its source, its record pending or the circuit no
+    longer feeding solar, is no unit: the two read alike.
+
+    Unbound, or with nothing decided, the card reads the panel's solar
+    together, so while the panel has any (`has_pv`): a source, or the
+    `power-flows/pv` reading alone, as where solar is DC-coupled into a
+    battery. PV Power on such a card is the panel's only reading of that
+    solar, so the card stays while the reading does.
+    """
+    if binding.mode == "inverter" and binding.bound_key is not None:
+        return binding.bound_key in solar_sources(snapshot)
+    return has_pv(snapshot)
+
+
+def solar_card_source(binding: PvBinding, snapshot: SpanPanelSnapshot) -> SolarSource | None:
+    """Return the one source the Solar card describes, `legacy_key`'s, or `None` where it describes none alone.
+
+    Bound, the bound circuit's source; unbound, a lone source no circuit feeds.
+    `None` where the card reads the panel's solar together (unbound with
+    several, or undecided), where the bound key also holds a card of its own (a
+    store restored from an older backup; `legacy_key` is then `None`), or where
+    the source is not in `snapshot`.
+    """
+    if binding.legacy_key is None:
+        return None
+    return solar_sources(snapshot).get(binding.legacy_key)
+
+
+def solar_card_feed(binding: PvBinding, snapshot: SpanPanelSnapshot) -> str | None:
+    """Return the circuit the Solar card's PV Power reads, or `None` for the panel's `power-flows/pv`.
+
+    The circuit that feeds the source the card describes (`solar_card_source`):
+    bound, that is the bound circuit; unbound, a lone source no circuit feeds,
+    so none. Not `bound_key`, as a bound key that also holds a card (a store
+    restored from an older backup) has its own card reading its circuit, and
+    reading it here too would show one reading twice. Where nothing the card
+    describes is fed by a circuit -- unbound, undecided, an upstream inverter
+    -- the card reads the site's solar. The Solar device's topology block
+    draws the same circuit (`solar_topology`), so the tile and the card agree.
+
+    Decided once per setup, from the setup's snapshot.
+    """
+    described = solar_card_source(binding, snapshot)
+    return None if described is None else described.feed_circuit_id
+
+
+def solar_card_power_unique_id(
+    serial: str, binding: PvBinding, snapshot: SpanPanelSnapshot
+) -> str | None:
+    """Return the unique id of the Solar card's PV Power where it reads its source's feeding circuit, else `None`.
+
+    The reading of the source the card describes, on the card. Where the card
+    reads `power-flows/pv` instead, its PV Power is the site's total, not that
+    source's, so there is none.
+    """
+    if solar_card_feed(binding, snapshot) is None:
+        return None
+    return build_panel_unique_id(serial, PV_POWER_SENSOR.key)
+
+
+def inverter_card_power_unique_id(serial: str, key: str, inverter: SpanPVSnapshot) -> str | None:
+    """Return the unique id of a further inverter's PV Power, built where a circuit feeds it, else `None`."""
+    if inverter.feed_circuit_id is None:
+        return None
+    return build_pv_inverter_unique_id(serial, key, PV_INVERTER_POWER_SENSOR.key)
 
 
 async def async_forget_pv_binding(hass: HomeAssistant, entry: ConfigEntry) -> None:

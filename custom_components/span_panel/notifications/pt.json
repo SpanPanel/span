@@ -19,8 +19,13 @@
     "spaces_changed": "**{circuit}**: os espaços de disjuntor deste circuito mudaram, por isso as capacidades {package} que copiou da aplicação SPAN foram removidas.",
     "rating_undeclared": "**{circuit}**: o painel já não reporta uma capacidade para este circuito, por isso as capacidades {package} que copiou da aplicação SPAN foram removidas.",
     "circuit_removed": "**{circuit}**: este circuito já não está no painel, por isso as capacidades {package} que copiou da aplicação SPAN foram removidas.",
-    "above_service_rating": "**{circuit}**: as capacidades {package} que copiou da aplicação SPAN somam mais do que a capacidade de serviço do painel, de {service} A, por isso foram removidas.",
-    "service_rating_undeclared": "**{circuit}**: o painel já não reporta uma capacidade de serviço, por isso as capacidades {package} que copiou da aplicação SPAN foram removidas.",
+    "above_service_rating": "**{circuit}**: as capacidades {package} que copiou da aplicação SPAN somam mais do que a capacidade da alimentação principal do painel, de {service} A (o seu disjuntor principal ou, na falta dele, a proteção a montante), por isso foram removidas.",
+    "service_rating_undeclared": "**{circuit}**: o painel já não reporta uma capacidade da alimentação principal (o seu disjuntor principal ou, na falta dele, a proteção a montante), por isso as capacidades {package} que copiou da aplicação SPAN foram removidas.",
     "panel_describes_breakers": "**{circuit}**: o painel passou a publicar cada circuito de um disjuntor de várias cargas com a sua própria capacidade, que a monitorização de corrente usa, por isso as capacidades {package} que copiou da aplicação SPAN foram removidas."
+  },
+  "solar_migration": {
+    "title": "Painel SPAN: as entidades solares de uma versão anterior ficaram como estavam",
+    "circuit_taken": "As entidades solares criadas por uma versão anterior desta integração não puderam ser transferidas para os sensores do seu circuito solar, porque esse circuito já tem sensores próprios, que registam as suas leituras. As entidades solares antigas ficam como estavam, com o seu histórico. Não é preciso fazer nada.",
+    "several_inverters": "As entidades solares criadas por uma versão anterior desta integração não foram transferidas para os sensores de um circuito, porque vários circuitos alimentam inversores solares e nada indica qual deles essas entidades mediam. As entidades solares antigas ficam como estavam, com o seu histórico, e os sensores próprios de cada circuito registam as suas leituras. Não é preciso fazer nada: a integração tenta novamente sempre que é iniciada."
   }
 }

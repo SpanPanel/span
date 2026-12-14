@@ -1123,25 +1123,26 @@ async def test_the_settability_reader_gates_on_what_the_platforms_gate_on(
     A second copy of either predicate would drift, and the drift would be
     silent: the platforms and the reload trigger disagreeing about what the
     panel allows. Both read `helpers`, and this pins the pair by driving a case
-    only the shared predicate answers -- a PV circuit with no physical breaker,
-    which is controllable and still gets neither entity.
+    where the two predicates answer differently -- a never-backup circuit,
+    whose relay is controllable and whose priority is not, so it gets a switch
+    and no select. A reader that took relay controllability for both answers
+    would record `(True, True)`.
     """
-    upstream_pv = SpanCircuitSnapshotFactory.create(
+    never_backup = SpanCircuitSnapshotFactory.create(
         circuit_id="9",
-        name="Solar",
-        device_type="pv",
-        relative_position="UPSTREAM",
+        name="Well Pump",
         is_user_controllable=True,
+        is_never_backup=True,
     )
     coordinator = _create_coordinator(hass)
 
     coordinator._check_settability_change(
-        SpanPanelSnapshotFactory.create(circuits={"9": upstream_pv})
+        SpanPanelSnapshotFactory.create(circuits={"9": never_backup})
     )
 
-    assert coordinator._known_settability == {"9": (False, False)}
-    assert circuit_has_a_breaker_switch(upstream_pv) is False
-    assert circuit_has_a_priority_select(upstream_pv) is False
+    assert coordinator._known_settability == {"9": (True, False)}
+    assert circuit_has_a_breaker_switch(never_backup) is True
+    assert circuit_has_a_priority_select(never_backup) is False
 
 
 async def test_the_polling_path_watches_settability_too(hass: HomeAssistant) -> None:

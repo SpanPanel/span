@@ -39,7 +39,8 @@ from .captures_replay import (
     snapshot,
     without_topics,
 )
-from .test_expected_entities import PANEL_NAME, R202639_CAPTURE, _install, _topology
+from .replayed_panel import PANEL_NAME, install_replay
+from .test_expected_entities import R202639_CAPTURE, _topology
 
 METER: Final = "meter-a"
 CIRCUIT_TYPE: Final = "energy.ebus.device.circuit"
@@ -148,7 +149,7 @@ def test_the_library_reads_the_added_device_as_a_meter_outside_the_panel() -> No
 
 
 async def test_a_space_less_meter_gets_meter_entities_only(hass: HomeAssistant) -> None:
-    entry = await _install(hass, _with_meter(), "space-less-meter")
+    entry = await install_replay(hass, _with_meter(), "space-less-meter")
     serial = str(entry.unique_id)
     registered = {
         entity.unique_id
@@ -165,7 +166,7 @@ async def test_a_space_less_meter_reads_its_wire_values_import_positive(
     hass: HomeAssistant,
 ) -> None:
     """Power and consumed are what it imports, produced what it exports; Net is their difference."""
-    entry = await _install(hass, _with_meter(), "space-less-meter")
+    entry = await install_replay(hass, _with_meter(), "space-less-meter")
 
     def state(key: str) -> float:
         return float(_meter_state(hass, entry, key))
@@ -183,7 +184,7 @@ async def test_an_unvalued_space_less_meter_reads_unknown(hass: HomeAssistant) -
     tree = _with_meter(valued=False)
     assert snapshot(tree).circuits[METER].measures_outside_panel is True
 
-    entry = await _install(hass, tree, "space-less-meter-unvalued")
+    entry = await install_replay(hass, tree, "space-less-meter-unvalued")
 
     for key in ("instantPowerW", "producedEnergyWh", "consumedEnergyWh", "netEnergyWh"):
         assert _meter_state(hass, entry, key) == STATE_UNKNOWN, key
@@ -201,7 +202,7 @@ async def test_a_space_less_meter_is_named_by_its_id_in_both_modes(hass: HomeAss
     assert _resolve_circuit_identifier(named, METER, {USE_CIRCUIT_NUMBERS: False}) == label
     assert circuit_device_name(named, METER) == label
 
-    entry = await _install(hass, _with_meter(), "space-less-meter")
+    entry = await install_replay(hass, _with_meter(), "space-less-meter")
     power = _meter_sensor(hass, entry, "instantPowerW")
     assert power.original_name == "Power"
     assert er.async_get_full_entity_name(hass, power) == f"{PANEL_NAME} {label} Power"
@@ -210,7 +211,7 @@ async def test_a_space_less_meter_is_named_by_its_id_in_both_modes(hass: HomeAss
 async def test_topology_marks_a_space_less_meter_outside_the_panel(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator
 ) -> None:
-    entry = await _install(hass, _with_meter(), "space-less-meter")
+    entry = await install_replay(hass, _with_meter(), "space-less-meter")
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     circuits = topology["circuits"]
@@ -228,7 +229,7 @@ async def test_topology_names_a_space_less_meter_like_its_entities(
 ) -> None:
     tree = _with_meter()
     replayed = snapshot(tree)
-    entry = await _install(hass, tree, "space-less-meter")
+    entry = await install_replay(hass, tree, "space-less-meter")
     topology = await _topology(hass, hass_ws_client, entry)
     assert isinstance(topology, dict)
     circuits = topology["circuits"]

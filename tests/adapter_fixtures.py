@@ -189,8 +189,11 @@ def tree_snapshot(tree: dict[str, dict[str, str]], panel_id: str) -> SpanPanelSn
     """Build a snapshot through the schema_1 mapper from any tree whose enclosure is `panel_id`.
 
     Every other device in the tree is handed over as a child, which is what a
-    complete capture's declared children are.
+    complete capture's declared children are. The structure fingerprint is
+    digested over the same devices, as the adapter digests the tree it hands
+    the mapper.
     """
+    from span_panel_api_schema_1.fingerprint import structure_fingerprint
     from span_panel_api_schema_1.snapshot import build_snapshot
 
     panel = _device(panel_id, tree[panel_id])
@@ -199,7 +202,9 @@ def tree_snapshot(tree: dict[str, dict[str, str]], panel_id: str) -> SpanPanelSn
         for device_id, topics in tree.items()
         if device_id != panel_id
     ]
-    return build_snapshot(panel, children)
+    return build_snapshot(
+        panel, children, structure_fingerprint=structure_fingerprint([panel, *children])
+    )
 
 
 def _curated(metadata: dict[str, FieldMetadata]) -> dict[str, FieldMetadata]:

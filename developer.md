@@ -603,6 +603,130 @@ raising rather than publishing, and each control reports that refusal as a trans
 in which the `$settable` re-toggle on the runtime re-commissioning path is skipped until the service restarts, which is why the library refuses when _either_
 the declaration or the `relay-controllable` value says no. A stale flag therefore costs a reload rather than a wrong control.
 
+## A sub-device's identity follows the snapshot, without a reload
+
+A sub-device card's manufacturer, model, serial number and versions reach the device registry when a platform adds its entities, from the `DeviceInfo` the
+builders in `util` make out of setup's snapshot. A value published after that snapshot used to stay off the card until a reload read it: a MID's `info/model`
+and `info/serial-number` can land a few messages after the library's readiness gate opens, and the card showed "Unknown" and "Microgrid Interconnect Device"
+until then. `sub_device_identity.async_follow_sub_device_identity` runs on every snapshot, from the coordinator's post-update tasks, and writes those rows with
+`async_update_device`.
+
+What it writes, and what setup writes, is decided in one place, `card_identity`, so a restart and the next snapshot never disagree about a card. For a card the
+entry already has:
+
+- **While the unit is the same, an unpublished value is unknown.** A row the snapshot carries as None or as an empty string leaves the stored value standing,
+  fallback or published: it is never cleared and never replaced by a fallback. A value the panel stops publishing is therefore not cleared at a reload either.
+- **A changed serial is another unit.** Where the card shows a serial, the panel publishes one, the registry stores one, and they differ, the card takes the new
+  unit's identity whole: what it publishes is written and what it does not is cleared, so a battery replaced under the same device id never keeps the old unit's
+  firmware or model. A serial published for a card that stores none is a late value, not a change of unit, and with no serial published the card is kept.
+  Serials are stripped of surrounding whitespace before they are compared or written, as `bess_binding` strips them to key a battery, so a serial republished
+  with a stray space is the same unit.
+- **Only the identity rows the card shows**, as the readers in `card_identity` state them (no serial on the Solar and inverter cards, a hardware revision on the
+  MID's alone). The builders in `util` and the follower both read a card through them, and `test_each_card_follows_exactly_the_values_its_builder_shows` checks
+  on a fully published capture that each builder hands its reader the right snapshot. Never the identifiers or `name_by_user`.
+
+The follower, besides, writes only to a device the entry already has, looked up within the entry by the identifier the card's builder registers; it never
+creates or removes a device, never writes a fallback, never writes a name, and calls the registry only for a row that would change.
+
+Setup gets the rule through the registry's own semantics. Core writes every set `DeviceInfo` field to a device it already has, and a `None` is a value it
+writes, clearing what the device stores; only a field left out leaves it alone. So each builder in `util` returns a `SubDeviceInfo` rather than a `DeviceInfo`,
+and `util.resolve_sub_device_info` makes it one against the device the entry stores for it, if any: a new card gets what the panel publishes and a fallback
+manufacturer and model where it publishes neither; a stored one gets `card_identity`'s rows, which leave out every row whose stored value stands. Every caller
+has to go through it, because a `SubDeviceInfo` is not a `DeviceInfo`. The fallbacks are written only when a card is created, and the first snapshot that
+carries the real values replaces them.
+
+A charger's device name is built from its model (`util.evse_display_name`), with "EV Charger" for a model not yet published. That name is the integration's
+default for the device, not the registry `name` of an entity or the user's `name_by_user`, and it is written only when the charger's card is created or when its
+model is published. A card that exists keeps the name it stores through a setup that reads no model, so a model replayed late does not rename the charger
+between reloads; nothing here sets an `entity_id`, and an entity id composed from the device name is fixed when the entity is created.
+
+**A charger keeps one card when its key moves.** The library keys a charger by its serial where it publishes one and by its device id otherwise, and the
+charger's card and every entity on it carry that key, so the key moves when a serial arrives after a setup read the charger without one, and moves back when a
+setup reads it before the serial is replayed. Each move used to build a second card, with entity ids ending in `_2`, beside the first. Now the card follows the
+charger as a battery's own card follows its battery:
+
+- **In the running session**, every charger entity and the identity follower read the charger by the key the card was built under, else by its device id
+  (`SpanEvseSnapshot.device_id`, `util.charger_for`), as `battery_for` finds a battery. The connector lock and the charge-current limit address the charger's
+  key as it is now, which the client resolves.
+- **At the next setup**, `charger_cards` finds each charger recorded by its device id and, where its key moved, `device_id_rekey.async_rekey_charger_cards`
+  re-keys the card in place before the platforms build it: the device identifier, every unique id in `charger_cards.charger_card_unique_ids`, the charger's
+  extension rows, and the curation, announced-entity and overflow-notice records. The registry ids, entity ids, history and settings stay. A target already
+  held, such as the second card an earlier release built, moves nothing and logs a warning naming it; setup goes on.
+- **An install upgrading** has no record yet. A card the entry holds under the device id of a charger now keyed by its serial was built while the serial was
+  late, and is recorded so and moved. The other way round cannot be recognised without a record: a card built under a serial and read once without it still gets
+  a second card at that first setup, after which the record covers it.
+
+A charger replaced under the same device id is followed as a battery is: its key moves to the new serial, the card is re-keyed with its entity ids and history,
+and the changed-serial rule above writes the new unit's identity onto it. A charger under a new device id is another charger, with a card of its own.
+
+**A battery replaced under a new device id is not followed, by choice.** The battery card reads the battery recorded at the first setup that saw one, by its key
+and device id (`bess_binding`), and `battery_for` finds it by either. A replacement the panel publishes under another device id and another serial matches
+neither, so the record is kept as a departed battery's. In the session the battery leaves, the battery card's readings read unknown. The battery card is built
+only while the battery it reads is published (`battery_card_reads_a_battery`), so from the next setup its entities read unavailable and the card can be deleted
+(below), Battery Power on it included; Battery Power Flow, the site's battery flow, is on the panel's device and keeps reading. The new unit is another battery
+to the binding, so it gets a card of its own, "Battery (suffix)", with its own entity ids, and the two are never linked. Whether a real BESS replacement keeps
+its device id has not been observed; where it does, the replacement is followed in place, and the changed-serial rule above gives the card the new unit's
+identity.
+
+## A unit's power reads the circuit that feeds it
+
+Battery Power and PV Power are on the cards they have always been on, and read the unit the card describes. Which circuit, if any, is decided once per setup,
+beside each binding, and the sensor builder and the topology ask the same function, so the card's reading and its tile never disagree:
+
+- **`pv_binding.solar_card_feed`** answers the Solar card: the circuit that feeds the source it describes (`legacy_key`). Unbound, undecided, or with the bound
+  circuit holding its own card from a restored backup, there is none, and PV Power reads `power-flows/pv` as PV Power Flow does.
+- **`bess_binding.battery_card_feed`** answers the battery card: the bound battery's `feed_circuit_id`. Unbound or undecided, or bound to a battery no circuit
+  feeds, Battery Power reads `power-flows/battery`.
+- **`bess_binding.own_card_feed`** answers a further battery's card: its `feed_circuit_id`, where the battery publishes no meter of its own
+  (`helpers.battery_has_own_meter`) or the registry already holds the row (`own_card_power_held`). A battery with a meter shows it as Meter Power, so a new
+  Battery Power is not built beside it. A battery whose meter is valued after the setup that built its Battery Power keeps that row while the circuit feeds it,
+  beside the Meter Power the next setup builds: a row a user has is not taken away, and is never left registered and unavailable. The meter is read at setup, so
+  the next setup is where Meter Power appears. A further inverter's card reads its `feed_circuit_id` wherever there is one.
+
+Each reads positive while its unit delivers to the house (`sensor_definitions._delivered`). The library gives `instant_power_w` in two frames. A breaker in the
+panel is into-the-device, so the reading is its negation: a producing inverter's generation circuit, and a discharging battery's breaker, read the same figure
+as the circuit's own Power and, for a battery, as Meter Power. A meter outside the panel (`measures_outside_panel`) is import-positive, positive while power
+flows into the panel, so the reading is the value as published. A feeding circuit that publishes no reading reads unknown, as its own Power does; one that
+leaves the panel reads unavailable until the reload its departure asks for. The readings are `sensor_feed.SpanFeedPowerSensor`s; the Solar and battery cards'
+keep the unique ids they had when they read the flows.
+
+The battery card can carry two rows that read the battery, Meter Power and Battery Power from its circuit, or one that reads the site. Which is the battery's
+own reading is decided beside the binding too (`bess_binding.battery_card_power_unique_ids`): Meter Power where the battery values its meter, else Battery Power
+where it reads a feeding circuit, else none. The topology's `battery` block names the first of those that is registered and enabled as `power_entity_id`, so a
+disabled Meter Power gives way to a fed Battery Power, and the card never picks between the rows by name or suffix. The `solar` block's `power_entity_id` names
+a fed unit's PV Power on its own device the same way (`pv_binding.solar_card_power_unique_id`, `pv_binding.inverter_card_power_unique_id`), and falls back to
+the feeding circuit's own Power where that row is not registered or is disabled. A block never names a disabled row, which has no state for the tile to show.
+
+An inverter card's PV Power id embeds its circuit's id and ends as that circuit's own Power does, so the topology's circuit map is told which ids are the
+inverter cards' (`inverter_card_unique_ids`) and never gives the circuit's `power` role to one.
+
+## Deleting a sub-device's card
+
+The owner deletes a card from its device page, which asks `async_remove_config_entry_device` first; `sub_device_removal` answers for every sub-device card, by
+one rule: a card is built while its unit is published, can be deleted once it is not, and is restored by Home Assistant when its unit returns. Battery Power and
+PV Power go with their cards; the site's flows stay on the panel's device as Battery Power Flow and PV Power Flow.
+
+- **A card whose unit the panel still publishes is refused**, as a live circuit's device is: the next setup would build it again. The unit is what the card
+  reads, judged against `coordinator.data`: a battery's or a charger's own unit found by the device id recorded for its card (so a key that moved in the session
+  still counts), an inverter, the MID, or an adopted device under either identifier spelling. The battery card's unit is its bound battery, or the batteries
+  together while it is unbound (`battery_card_reads_a_battery`); the Solar card's is its bound source, or, while it is unbound, the panel's solar together, its
+  `power-flows/pv` reading alone included (`solar_card_reads_a_source`). The same test builds each card, so a card is refused while the next setup would build
+  it, except in the pending window below.
+- **A card whose unit has gone is deleted, and stays deleted.** What would build it again is dropped first: a battery's own card and a charger's card are
+  dropped from the record that re-keys them (`bess_binding.async_forget_own_card`, `charger_cards.async_forget_card`). The battery card, the Solar card, the
+  MID, an inverter's card and an adopted device are built only from what the panel publishes, so nothing records them.
+- **The pending window.** A bound inverter's circuit can be published before its feeds record, which says the circuit feeds that inverter. Until the record
+  arrives the bound source is not published, so the Solar card is not built, its entities read unavailable, and it may be deleted. An inverter published under
+  its device id meanwhile is withheld: a card already registered under that key is refused, though a setup after its deletion would not build it while the
+  record is pending. The library's settle gate (`FEED_GRACE_S`) keeps the window out of a setup unless the panel itself publishes the record late, as while it
+  boots or updates. When the record arrives, the inverter's key moves from its device id to the circuit, the capability tokens change, and the coordinator
+  reloads the entry, which builds the Solar card again under its identifier and unique ids, so Home Assistant restores a deleted one with its device and entity
+  ids. The window persists only where the record never comes, which the wire cannot tell from an inverter replaced while its circuit stays a load.
+
+A unit that returns under the identifiers its deleted card had is built under the same identifier and unique ids, so Home Assistant restores the device and its
+entity ids from the registry's deleted entries. The curation and announced-entity records build no device and are kept, so a card that returns keeps its
+curation and is not announced again. A deletion while the entry is not loaded is allowed and records nothing, as before.
+
 ## Adopting a device this integration models nothing for
 
 The section above is about properties on devices we already read. This one is about a device type nobody modeled at all — a vendor's generator, heat pump or
@@ -692,11 +816,27 @@ The injective encoding belongs to whatever identity namespace comes next, and ad
 
 ### A device or a property that arrives after setup
 
-Nothing here adds entities dynamically, so a vendor device or extension property that appears an hour after setup reaches the user through the capability reload
-and nothing else. `detect_capabilities` therefore carries one token per adopted device id and one per extension subject/path alongside the named flags, and
-`_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. One token each rather than one hash of the set: a hash of a
-shrinking set is as "new" as a hash of a growing one, so a single token would reload the integration when a device left the tree and flap it on one that came
-and went.
+Nothing here adds entities dynamically: setup builds them from the tree as it stood then. Two coordinator checks reload the entry when that tree changes, so a
+vendor device, an extension property or any other device that appears an hour after setup reaches the user through a reload.
+
+- **The declared structure.** `_check_structure_change` compares the snapshot's `structure_fingerprint`, the library's digest of which devices the tree holds
+  and what each declares, with the one the session started from. Any change reloads: a device added or removed, a declaration gained or dropped. A value, a
+  description's `version` stamp and a device's `name` do not move it, so a panel restart reloads nothing and a rename reloads only through its own name sync. A
+  snapshot without a fingerprint is skipped, and the first fingerprint a session sees is its baseline. A removed device reloads into a setup that builds nothing
+  for it; its registry rows stay. A device that clears its `$state` and returns costs one reload each way, as a removal and then an addition; a device whose
+  `$state` only changes, to `lost` say, moves nothing.
+- **Capabilities.** `detect_capabilities` carries one token per adopted device id and one per extension subject/path alongside the named flags, and
+  `_check_capability_change` fires on set _expansion_ exactly as it does for `bess` or `pcs`. It sees presence that only values show, which no declaration
+  changes. One token each rather than one hash of the set, so the check can tell a growing set from a shrinking one: a hash of a shrinking set is as "new" as a
+  hash of a growing one. The same holds per battery for its telemetry (`per_device_capability_tokens`): one token per battery that publishes it, keyed by the
+  digested device id. A second battery's readings that arrive after the reload which built its card, and a battery the battery card reads that starts reporting
+  beside another that already does, are values, and each reloads once through its battery's token. Every token is a setup's own baseline, so a battery that
+  already reported at setup reloads nothing; a battery whose id changes is a new token and one reload. A unit count needs no token: it is an attribute of the
+  nameplate sensors, read on every update.
+
+Both can ask on the same pass, and the pass reloads once. A circuit entity new to the registry asks for a reload of its own on its first update
+(`developer_entity_id_and_name_handling.md` §5.2), so a circuit commissioned after setup costs two reloads: the structure's, whose setup builds the circuit's
+entities, and the one their first update asks for.
 
 ### The proxy link is recorded, and the nesting is not built
 
@@ -734,8 +874,9 @@ and keeps whichever already exists. Both drift in practice:
 Either move reads to Home Assistant as a device **replacement**, taking the entities and their history. The device registry is the memory, so this needs no new
 persistence.
 
-`classify_sub_device_identifier` returns `None` for any identifier carrying the `adopted` token, tested before its suffix rules — the anchor is vendor
-vocabulary, and a device id ending in `pv` would otherwise classify as the panel's solar sub-device.
+`classify_sub_device_identifier` reads a sub-device's kind from the token directly after the panel's identifier, and `adopted` names no kind. The anchor after
+it is vendor vocabulary and is never read, so a device id ending in `pv` does not classify as the panel's solar sub-device. A charger's serial and a battery's
+key after their kind token are read the same way.
 
 ### Controls
 
@@ -1108,24 +1249,29 @@ advertised by SPAN panel …" with the fingerprint.
 **A registered domain is checked once the panel reports the new certificate**, not when registration is requested. The panel regenerates its certificate around
 the FQDN asynchronously, so the flow polls for the name to appear in the SAN rather than assuming the call took effect.
 
-## The Supervisor discovery path is unguarded on ports
+**A pinned entry follows a discovered panel only where its anchor validates the panel there.** It takes a discovered host, or new ports on the host it has, only
+when the HTTPS port it would use there serves a certificate the entry's anchor validates. `async_step_zeroconf` and the by-hand re-add both go through that
+check in `_async_host_update`, because the serial they match on comes from an unauthenticated endpoint anything on the LAN can answer.
 
-A pinned entry only follows a discovered host, or new ports on the host it has, when the HTTPS port it would use there serves a certificate the entry's anchor
-validates — `async_step_zeroconf` and the by-hand re-add both go through that check, because the serial they match on comes from an unauthenticated endpoint
-anything on the LAN can answer.
+**A discovery moves an entry off its host only once that host stops answering for the panel.** A panel with Ethernet and Wi-Fi both up announces from both
+addresses, and an announcement from the one the entry does not store is not a claim that the panel has moved. Taken as one, it flipped the entry between the two
+addresses with a reload on every announcement. So before a discovery carries a new host, `_async_configured_host_answers` reads the status at the stored host
+the way the entry's own connections do, over `panel_rest_transport` on the port the entry connects on: a pinned entry over its pinned transport, hostname check
+included, on the TLS port it stores, whatever `httpsPort` the announcement carried; an unpinned entry in plaintext on the HTTP port it stores. If that returns
+this serial, the flow aborts `already_configured` with no update, so the entry is not written and a loaded entry does not reload. An entry waiting to retry
+setup still reloads: Core reloads a retrying entry on any discovery abort for its unique id, whatever the abort carries, so it is retried sooner at the host it
+already stores. Anything else (no answer, another serial, a certificate the anchor rejects, or an error the read was not expected to raise) lets the move go on
+to the pin check above, so a panel whose stored interface died still follows to the address it announces from. The unexpected error is caught as the pin check's
+own is, and logged at `ERROR` with its traceback: an entry the read cannot even address, such as an unbracketed IPv6 host or a hand-edited TLS port of 80, then
+follows its panel instead of ending the discovery in a traceback. The verdict is logged at `DEBUG` either way, because a panel on two addresses announces many
+times a day. A move that happens is logged once at `INFO`, naming the old and the new host and saying the old one no longer answers. The one `WARNING` the read
+can add is the transport's own: a pinned entry whose stored PEM does not parse is read in plaintext, and `panel_rest_transport` says so each time it is built,
+as it does on every other connection the entry makes. Two moves never ask: new ports on the host the entry already stores, and the by-hand re-add, where a user
+typing a new host is moving the entry on purpose.
 
-`async_step_hassio` deliberately does not hold its **ports** to that check. A Supervisor discovery arrives over the authenticated Supervisor API from an add-on
-the user installed, and add-ons legitimately reallocate their own ports across restarts, so holding the ports to the stored values would freeze the entry
-against its own add-on.
-
-**The host is not covered by that argument, and is not taken on the add-on's word.** An add-on republishing its container hostname has not moved the panel, and
-that hostname is generally not a name the panel's certificate carries — writing it over a working host broke an entry seconds after it was created. So
-`_async_hassio_host_update` probes the _configured_ host on the _newly discovered_ port, which is precisely the reallocated-port case, and keeps the stored host
-whenever a v2 answer there carries this panel's serial. Only a configured host that has stopped answering for this panel is replaced, and then `CONF_HOST` and
-`CONF_EBUS_BROKER_HOST` move together — moving one without the other left the entry naming two different machines.
-
-That is a narrower check than the other two routes make, and the residual cost is stated rather than hidden: an add-on that already holds Supervisor privileges
-can still move an entry whose configured host has genuinely gone away. If that trade is ever revisited, the guard is the same helper the other two routes call.
+The trade-off is that the first address to answer is the one an entry keeps. One read the stored host misses while the other interface announces (a link flap, a
+reboot, a reply slower than the read's timeout) moves the entry, and from then on the new address answers, so nothing moves it back. An entry stored under a
+name, an FQDN or a `.local` host, is replaced by the announcing address the same way. The `INFO` line is the record of it; Reconfigure sets the host back.
 
 ## Linting and Type Checking
 
