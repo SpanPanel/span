@@ -39,6 +39,7 @@ from .const import (
 )
 from .entry_issues import EntryIssue
 from .entry_reloads import async_request_reload
+from .naming import panel_label
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -161,7 +162,7 @@ class PanelCAChangedRepairFlow(RepairsFlow):
             step_id="confirm",
             data_schema=vol.Schema({}),
             description_placeholders={
-                "panel": entry.title,
+                "panel": panel_label(self.hass, entry),
                 "fingerprint": fingerprint,
             },
         )

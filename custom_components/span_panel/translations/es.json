@@ -997,15 +997,15 @@
   },
   "issues": {
     "schema_field_unresolved": {
-      "title": "Campo de datos del Panel SPAN no disponible",
+      "title": "{panel}: campo de datos no disponible",
       "description": "El firmware de su panel ya no proporciona `{field_path}`. Entidades afectadas: {count} (por ejemplo: {examples}). Pueden quedar no disponibles, o informar datos incompletos, hasta que una actualización de la integración añada compatibilidad con el nuevo firmware."
     },
     "schema_unit_mismatch": {
-      "title": "Discrepancia de unidades del Panel SPAN",
+      "title": "{panel}: discrepancia de unidades",
       "description": "Su panel informa de `{field_path}` en {schema_unit}, pero esta integración espera {ha_unit}. Entidades afectadas: {count} (por ejemplo: {examples}). Sus lecturas y estadísticas a largo plazo pueden ser incorrectas. No se han modificado automáticamente."
     },
     "panel_ca_changed": {
-      "title": "La autoridad de certificación del SPAN Panel ha cambiado",
+      "title": "{panel}: la autoridad de certificación ha cambiado",
       "fix_flow": {
         "step": {
           "confirm": {
@@ -1022,7 +1022,7 @@
       }
     },
     "panel_ca_unusable": {
-      "title": "La autoridad de certificación almacenada del SPAN Panel es ilegible",
+      "title": "{panel}: la autoridad de certificación almacenada es ilegible",
       "fix_flow": {
         "step": {
           "confirm": {
@@ -1039,35 +1039,39 @@
       }
     },
     "panel_rest_tls_untrusted": {
-      "title": "El puerto HTTPS del SPAN Panel sirve un certificado no fiable",
+      "title": "{panel}: el puerto HTTPS sirve un certificado no fiable",
       "description": "Lo que responde en **{host}:{https_port}** presentó un certificado que la autoridad de certificación fijada de {panel} (SHA-256 {fingerprint}) no valida actualmente — mientras el propio panel sigue anunciando esa misma autoridad, así que la autoridad no ha cambiado.\n\nDos cosas producen esto. Algo entre Home Assistant y el panel — un proxy inverso, una redirección de puertos, un puerto HTTPS incorrecto en la entrada — está terminando TLS con un certificado propio. O el reloj del panel se reinició en un apagón y su certificado está fuera de su período de validez, lo que se resuelve solo cuando el panel vuelve a tener hora.\n\nLa integración sigue reintentando sin conectarse, y nunca recurre a HTTP sin cifrar. Compruebe el puerto HTTPS con *Reconfigurar* en la entrada del SPAN Panel, o retire lo que esté interceptando la conexión; si el panel acaba de perder la alimentación, dele un tiempo."
     },
     "panel_leaf_name_mismatch": {
-      "title": "El SPAN Panel no está en la dirección configurada",
+      "title": "{panel} no está en la dirección configurada",
       "description": "{panel} está configurado como **{host}**, pero el certificado que sirve solo nombra: **{leaf_names}**. Es probable que el panel se haya movido, o que la dirección se guardara con un nombre por el que el panel no se conoce a sí mismo.\n\nUse *Reconfigurar* en la entrada del SPAN Panel para apuntarla a uno de los nombres anteriores. Mientras tanto, la integración sigue reintentando y se recuperará por sí sola si el panel vuelve a {host}."
     },
     "panel_leaf_name_mismatch_no_names": {
-      "title": "El SPAN Panel no está en la dirección configurada",
+      "title": "{panel} no está en la dirección configurada",
       "description": "{panel} está configurado como **{host}**, pero el certificado que sirve no nombra ninguna dirección, por lo que no hay ninguna dirección a la que apuntar la entrada. Se trata de un fallo del certificado del panel y no de la dirección que usted configuró, y suele resolverse cuando el panel lo regenera: lo habitual es reiniciar el panel.\n\nSi persiste, use *Reconfigurar* en la entrada del SPAN Panel para restablecer la conexión. Mientras tanto, la integración sigue reintentando y se recuperará por sí sola si el panel vuelve a nombrar {host}."
     },
     "unvalidated_hardware": {
-      "title": "Hardware del SPAN Panel no validado con esta versión",
+      "title": "{panel}: hardware no validado con esta versión",
       "description": "La versión de hardware {version} con el modelo {model} no ha sido validada con esta versión de la integración. La configuración se ha detenido y no se crean entidades para este panel."
     },
     "unvalidated_hardware_no_model": {
-      "title": "Hardware del SPAN Panel no validado con esta versión",
+      "title": "{panel}: hardware no validado con esta versión",
       "description": "La versión de hardware {version} con un modelo desconocido no ha sido validada con esta versión de la integración. La configuración se ha detenido y no se crean entidades para este panel."
     },
     "panel_firmware_flat": {
-      "title": "El firmware del SPAN Panel necesita una actualización",
+      "title": "{panel}: el firmware necesita una actualización",
       "description": "{panel} usa el firmware spanos2, que publica el antiguo esquema eBus plano con el que esta integración ya no es compatible. Actualice el firmware del panel; el panel se reconectará por sí solo una vez actualizado."
     },
     "circuit_devices_converted": {
-      "title": "Los circuitos del SPAN Panel ahora tienen sus propios dispositivos",
+      "title": "{panel}: los circuitos ahora tienen sus propios dispositivos",
       "description": "Cada circuito de {panel} es ahora un dispositivo propio bajo el panel, con el nombre que el circuito tiene en la app de SPAN, y sus entidades se nombran por lo que miden, como Power. Ningún ID de entidad ha cambiado, por lo que las automatizaciones, los scripts y los paneles de control que usan IDs de entidad siguen funcionando.\n\n**Nombres mostrados que cambiaron:**\n\n{renamed}\n\n**Áreas trasladadas al dispositivo del circuito**, de modo que las entidades de un circuito comparten ahora una misma área:\n\n{area_changes}\n\n**Circuitos cuyas áreas se dejaron como estaban**, porque el interruptor de su disyuntor no tiene área. Sus entidades se muestran sin el nombre del circuito. Para recuperarlo, asigne un área al dispositivo del circuito y quite las áreas propias de las entidades, sabiendo que el interruptor del disyuntor pasa entonces también a esa área, donde lo alcanza un apagado de toda el área.\n\n{circuits_left_in_areas}\n\nLas plantillas que leen el dispositivo de una entidad, como `device_name` o `device_entities`, ven ahora el dispositivo del circuito en lugar del panel. Ignore este aviso una vez que lo haya leído."
     },
     "breaker_switch_in_area": {
       "title": "Un interruptor de disyuntor del SPAN Panel se ha unido a un área",
+      "description": "{switch} es un nuevo interruptor de disyuntor en un circuito cuyo dispositivo está en {area}, por lo que el interruptor también está en {area}. Una acción sobre toda el área, como apagar todo en {area}, apaga ahora este disyuntor. Para mantenerlo fuera de esas acciones, asigne al interruptor un área propia distinta o quite el área del dispositivo de su circuito. Ignore este aviso una vez que lo haya leído."
+    },
+    "breaker_switch_in_area_on_panel": {
+      "title": "{panel}: un interruptor de disyuntor se ha unido a un área",
       "description": "{switch} es un nuevo interruptor de disyuntor en un circuito cuyo dispositivo está en {area}, por lo que el interruptor también está en {area}. Una acción sobre toda el área, como apagar todo en {area}, apaga ahora este disyuntor. Para mantenerlo fuera de esas acciones, asigne al interruptor un área propia distinta o quite el área del dispositivo de su circuito. Ignore este aviso una vez que lo haya leído."
     }
   }

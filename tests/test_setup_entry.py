@@ -1101,7 +1101,11 @@ async def test_unknown_with_another_model_is_refused(hass: HomeAssistant, panel_
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
     assert issue.translation_key == "unvalidated_hardware"
-    assert issue.translation_placeholders == {"version": "UNKNOWN", "model": "OTHER_MODEL"}
+    assert issue.translation_placeholders == {
+        "version": "UNKNOWN",
+        "model": "OTHER_MODEL",
+        "panel": "sp3-setup-001",
+    }
     assert issue.severity is ir.IssueSeverity.ERROR
     assert issue.is_fixable is False
 
@@ -1140,7 +1144,11 @@ async def test_an_unlisted_hardware_version_is_refused(
     panel.forward.assert_not_awaited()
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
-    assert issue.translation_placeholders == {"version": version, "model": "OTHER_MODEL"}
+    assert issue.translation_placeholders == {
+        "version": version,
+        "model": "OTHER_MODEL",
+        "panel": "sp3-setup-001",
+    }
 
 
 async def test_a_later_successful_setup_clears_the_repair(hass: HomeAssistant, panel_status: AsyncMock) -> None:
@@ -1250,7 +1258,7 @@ async def test_a_refused_panel_with_no_model_is_named_without_one(
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
     assert issue.translation_key == "unvalidated_hardware_no_model"
-    assert issue.translation_placeholders == {"version": "9.9"}
+    assert issue.translation_placeholders == {"version": "9.9", "panel": "sp3-setup-001"}
 
 
 async def test_a_refused_setup_logs_one_error_naming_the_hardware(

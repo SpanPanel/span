@@ -11,11 +11,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Final
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers import area_registry as ar, device_registry as dr, issue_registry as ir
-
-from .runtime import SpanPanelConfigEntry, loaded_runtime_data
-from .util import device_display_name
+from homeassistant.helpers import area_registry as ar, issue_registry as ir
 
 NOTHING_LISTED: Final = "—"
 """What stands in for a list with nothing in it, or for no area."""
@@ -56,13 +52,3 @@ def lines_kept(issue: ir.IssueEntry | None, listed: str) -> list[str]:
         return []
     kept = issue.data.get(listed)
     return kept.split("\n") if isinstance(kept, str) and kept else []
-
-
-def panel_name(hass: HomeAssistant, entry: SpanPanelConfigEntry) -> str:
-    """Return the name the user knows the panel's device by, or failing that the entry's title."""
-    runtime_data = loaded_runtime_data(entry)
-    if runtime_data is not None:
-        device = dr.async_get(hass).async_get(runtime_data.panel_device_id)
-        if device is not None and (name := device_display_name(device)):
-            return name
-    return entry.title

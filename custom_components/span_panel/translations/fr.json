@@ -997,15 +997,15 @@
   },
   "issues": {
     "schema_field_unresolved": {
-      "title": "Champ de données du Panneau SPAN indisponible",
+      "title": "{panel} : champ de données indisponible",
       "description": "Le micrologiciel de votre panneau ne fournit plus `{field_path}`. Entités concernées : {count} (par exemple : {examples}). Elles peuvent devenir indisponibles, ou renvoyer des données incomplètes, jusqu'à ce qu'une mise à jour de l'intégration prenne en charge le nouveau micrologiciel."
     },
     "schema_unit_mismatch": {
-      "title": "Incohérence d'unité du Panneau SPAN",
+      "title": "{panel} : incohérence d'unité",
       "description": "Votre panneau signale `{field_path}` en {schema_unit}, alors que cette intégration attend {ha_unit}. Entités concernées : {count} (par exemple : {examples}). Leurs relevés et leurs statistiques à long terme peuvent être erronés. Elles n'ont pas été modifiées automatiquement."
     },
     "panel_ca_changed": {
-      "title": "L'autorité de certification du SPAN Panel a changé",
+      "title": "{panel} : l'autorité de certification a changé",
       "fix_flow": {
         "step": {
           "confirm": {
@@ -1022,7 +1022,7 @@
       }
     },
     "panel_ca_unusable": {
-      "title": "L'autorité de certification enregistrée du SPAN Panel est illisible",
+      "title": "{panel} : l'autorité de certification enregistrée est illisible",
       "fix_flow": {
         "step": {
           "confirm": {
@@ -1039,35 +1039,39 @@
       }
     },
     "panel_rest_tls_untrusted": {
-      "title": "Le port HTTPS du SPAN Panel sert un certificat non fiable",
+      "title": "{panel} : le port HTTPS sert un certificat non fiable",
       "description": "Ce qui répond sur **{host}:{https_port}** a présenté un certificat que l'autorité de certification épinglée de {panel} (SHA-256 {fingerprint}) ne valide pas actuellement — alors que le panneau lui-même annonce toujours cette même autorité, qui n'a donc pas changé.\n\nDeux choses produisent cela. Quelque chose entre Home Assistant et le panneau — un proxy inverse, une redirection de port, un port HTTPS erroné sur l'entrée — termine TLS avec son propre certificat. Ou l'horloge du panneau s'est réinitialisée pendant une coupure et son certificat est hors de sa période de validité, ce qui se résout de lui-même dès que le panneau retrouve l'heure.\n\nL'intégration continue de réessayer sans se connecter, et ne revient jamais au HTTP non chiffré. Vérifiez le port HTTPS via *Reconfigurer* sur l'entrée SPAN Panel, ou retirez ce qui intercepte la connexion ; si le panneau vient de perdre l'alimentation, laissez-lui un peu de temps."
     },
     "panel_leaf_name_mismatch": {
-      "title": "Le SPAN Panel n'est pas à l'adresse configurée",
+      "title": "{panel} n'est pas à l'adresse configurée",
       "description": "{panel} est configuré comme **{host}**, mais le certificat qu'il présente ne nomme que : **{leaf_names}**. Le panneau a probablement changé d'adresse, ou l'adresse a été enregistrée sous un nom que le panneau ne se connaît pas.\n\nUtilisez *Reconfigurer* sur l'entrée SPAN Panel pour la pointer vers l'un des noms ci-dessus. L'intégration continue de réessayer entre-temps et se rétablira d'elle-même si le panneau revient à {host}."
     },
     "panel_leaf_name_mismatch_no_names": {
-      "title": "Le SPAN Panel n'est pas à l'adresse configurée",
+      "title": "{panel} n'est pas à l'adresse configurée",
       "description": "{panel} est configuré comme **{host}**, mais le certificat qu'il présente ne nomme aucune adresse ; il n'y a donc aucune adresse vers laquelle pointer l'entrée. C'est un défaut du certificat du panneau et non de l'adresse que vous avez configurée, et cela se résout généralement lorsque le panneau le régénère — un redémarrage du panneau est la manière habituelle.\n\nSi cela persiste, utilisez *Reconfigurer* sur l'entrée SPAN Panel pour rétablir la connexion. L'intégration continue de réessayer entre-temps et se rétablira d'elle-même si le panneau nomme à nouveau {host}."
     },
     "unvalidated_hardware": {
-      "title": "Matériel du SPAN Panel non validé avec cette version",
+      "title": "{panel} : matériel non validé avec cette version",
       "description": "La version matérielle {version} avec le modèle {model} n'a pas été validée avec cette version de l'intégration. La configuration est arrêtée et aucune entité n'est créée pour ce panneau."
     },
     "unvalidated_hardware_no_model": {
-      "title": "Matériel du SPAN Panel non validé avec cette version",
+      "title": "{panel} : matériel non validé avec cette version",
       "description": "La version matérielle {version} avec un modèle inconnu n'a pas été validée avec cette version de l'intégration. La configuration est arrêtée et aucune entité n'est créée pour ce panneau."
     },
     "panel_firmware_flat": {
-      "title": "Le micrologiciel du SPAN Panel doit être mis à jour",
+      "title": "{panel} : le micrologiciel doit être mis à jour",
       "description": "{panel} utilise le micrologiciel spanos2, qui publie l'ancien schéma eBus plat que cette intégration ne prend plus en charge. Mettez à jour le micrologiciel du panneau ; une fois à jour, le panneau se reconnectera de lui-même."
     },
     "circuit_devices_converted": {
-      "title": "Les circuits du SPAN Panel ont désormais leurs propres appareils",
+      "title": "{panel} : les circuits ont désormais leurs propres appareils",
       "description": "Chaque circuit de {panel} est désormais un appareil à part entière sous le panneau, nommé d'après le nom du circuit dans l'application SPAN, et ses entités sont nommées d'après ce qu'elles mesurent, par exemple Power. Aucun identifiant d'entité n'a changé ; les automatisations, les scripts et les tableaux de bord qui utilisent des identifiants d'entité continuent donc de fonctionner.\n\n**Noms affichés qui ont changé :**\n\n{renamed}\n\n**Zones déplacées vers l'appareil du circuit**, de sorte que les entités d'un circuit partagent désormais une même zone :\n\n{area_changes}\n\n**Circuits dont les zones ont été laissées telles quelles**, parce que l'interrupteur de leur disjoncteur n'a pas de zone. Leurs entités s'affichent sans le nom du circuit. Pour le rétablir, attribuez une zone à l'appareil du circuit et retirez les zones propres aux entités, en sachant que l'interrupteur du disjoncteur rejoint alors lui aussi cette zone, où une extinction de toute la zone l'atteint.\n\n{circuits_left_in_areas}\n\nLes modèles qui lisent l'appareil d'une entité, comme `device_name` ou `device_entities`, voient désormais l'appareil du circuit au lieu du panneau. Ignorez cet avis une fois que vous l'avez lu."
     },
     "breaker_switch_in_area": {
       "title": "Un interrupteur de disjoncteur du SPAN Panel a rejoint une zone",
+      "description": "{switch} est un nouvel interrupteur de disjoncteur sur un circuit dont l'appareil se trouve dans {area} ; l'interrupteur se trouve donc lui aussi dans {area}. Une action sur toute la zone, comme tout éteindre dans {area}, coupe désormais ce disjoncteur. Pour le tenir à l'écart de telles actions, attribuez à l'interrupteur une autre zone qui lui soit propre ou retirez la zone de l'appareil de son circuit. Ignorez cet avis une fois que vous l'avez lu."
+    },
+    "breaker_switch_in_area_on_panel": {
+      "title": "{panel} : un interrupteur de disjoncteur a rejoint une zone",
       "description": "{switch} est un nouvel interrupteur de disjoncteur sur un circuit dont l'appareil se trouve dans {area} ; l'interrupteur se trouve donc lui aussi dans {area}. Une action sur toute la zone, comme tout éteindre dans {area}, coupe désormais ce disjoncteur. Pour le tenir à l'écart de telles actions, attribuez à l'interrupteur une autre zone qui lui soit propre ou retirez la zone de l'appareil de son circuit. Ignorez cet avis une fois que vous l'avez lu."
     }
   }

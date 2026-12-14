@@ -631,12 +631,49 @@ def _panel_names(hass: HomeAssistant, besides: ConfigEntry | None) -> Iterator[s
         stored = entry.data.get(CONF_DEVICE_NAME)
         if isinstance(stored, str):
             yield stored
-        if entry.unique_id is None:
-            continue
-        device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+        device = _panel_device(registry, entry)
         if device is None:
             continue
         if device.name is not None:
             yield device.name
         if device.name_by_user is not None:
             yield device.name_by_user
+
+
+def panel_label(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Name the panel to a person: the user's name for its device, else the entry's title.
+
+    The rule the dashboard and the card name a panel by, so a notice or a
+    Repair calls a panel what they call it. The user renames a panel in one of
+    two places: its device, which sets `name_by_user`, or its entry, which sets
+    the title and leaves the device's `name` as it was. So the device's own
+    `name` comes last, for a title that is blank: Home Assistant takes any
+    string as one, and a Repair raised before setup retitles it
+    (`async_setup_entry`) would name nothing. A blank part, empty or spaces
+    alone (`is_blank_name`), is absent, and the label is the first part
+    present, trimmed. Empty only for an entry whose title is blank and whose
+    device was never registered, as the card answers for none.
+
+    Read from the device registry rather than runtime data, because Repairs
+    are raised before setup holds any, and some for an entry that never loads.
+
+    Never an identity: a notice's or a Repair's id is the entry's, so a rename
+    changes no id and revives nothing the user dismissed.
+    """
+    device = _panel_device(dr.async_get(hass), entry)
+    parts = (entry.title,) if device is None else (device.name_by_user, entry.title, device.name)
+    return next(
+        (part.strip() for part in parts if part is not None and not is_blank_name(part)), ""
+    )
+
+
+def _panel_device(registry: dr.DeviceRegistry, entry: ConfigEntry) -> dr.DeviceEntry | None:
+    """Return the entry's panel device, found by its identifier, the panel's serial, as setup registers it.
+
+    None where it is not registered, and for an entry with no unique id: the
+    first release's user step created one, which recorded no serial to find
+    the device by.
+    """
+    if entry.unique_id is None:
+        return None
+    return registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)

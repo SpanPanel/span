@@ -570,6 +570,10 @@ device by `naming.panel_device_name`, as every entity's device info and every su
 title; setup retitles a blank title before anything reads it. An entry from before 1.20 stored no `device_name`, and Home Assistant accepts any string as a
 title, so before this rule a title of spaces alone gave such a panel's device a blank name, and its sub-devices names that began with spaces.
 
+A notice or a Repair names the panel it is about by `naming.panel_label`, the rule the dashboard and the card name a panel by: the panel device's
+`name_by_user`, else the entry's title, else the device's `name`, a blank part counting as absent, shown trimmed. It names a panel to a person and nothing more:
+no ID, unique ID or device name is read from it, and no notice's or Repair's ID carries it.
+
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"
 while its switch and select were named by its tabs, and its device takes the tabs (§4.1). Besides the offer, its never-renamed sensors change displayed name, in

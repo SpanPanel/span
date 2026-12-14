@@ -103,12 +103,20 @@ from .const import DOMAIN
 from .entity_resolver import entity_id_in_entry
 from .entry_issues import EntryIssue, EntryIssueFamily, async_create_entry_issue
 from .id_builder import build_switch_unique_id
-from .notice_text import area_name, distinct, lines_kept, markdown_list, one_line, panel_name
+from .notice_text import area_name, distinct, lines_kept, markdown_list, one_line
 from .runtime import SpanPanelConfigEntry
 
 _TRANSLATION_KEY: Final = "circuit_devices_converted"
 
-_BREAKER_SWITCH_AREA_TRANSLATION_KEY: Final = "breaker_switch_in_area"
+_BREAKER_SWITCH_AREA_TRANSLATION_KEY: Final = "breaker_switch_in_area_on_panel"
+"""The text a breaker switch notice is raised with, whose title names the panel.
+
+Not `breaker_switch_in_area`, the text releases before 2.4.0 raised it with:
+the notice is persistent, so Home Assistant restores one standing from then
+with the placeholders it was raised with, which hold no `panel`, and the
+frontend cannot render a placeholder it was not given. That text stays in
+`strings.json` for those, worded as it was; nothing raises it.
+"""
 
 _RENAMED: Final = "renamed"
 _AREA_CHANGES: Final = "area_changes"
@@ -280,10 +288,7 @@ def async_raise_conversion_notice(
         is_persistent=True,
         severity=ir.IssueSeverity.WARNING,
         translation_key=_TRANSLATION_KEY,
-        translation_placeholders={
-            "panel": panel_name(hass, entry),
-            **{listed: markdown_list(lines) for listed, lines in lists.items()},
-        },
+        translation_placeholders={listed: markdown_list(lines) for listed, lines in lists.items()},
         data={
             "entry_id": entry.entry_id,
             **{listed: "\n".join(lines) for listed, lines in lists.items()},

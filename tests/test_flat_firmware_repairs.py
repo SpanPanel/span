@@ -48,7 +48,7 @@ _FLOW_ERROR = ("config", "error", _KEY)
 _FLOW_ABORT = ("config", "abort", _KEY)
 
 _APPROVED_ENGLISH: dict[tuple[str, ...], str] = {
-    _TITLE: "SPAN panel firmware needs an update",
+    _TITLE: "{panel}: firmware needs an update",
     _DESCRIPTION: (
         "{panel} is on spanos2 firmware, which publishes the older flat eBus schema"
         " that this integration no longer supports. Update the panel's firmware;"
@@ -69,13 +69,13 @@ _APPROVED_ENGLISH: dict[tuple[str, ...], str] = {
 }
 
 _PLACEHOLDERS: dict[tuple[str, ...], set[str]] = {
-    _TITLE: set(),
+    _TITLE: {"panel"},
     _DESCRIPTION: {"panel"},
     _MESSAGE: {"panel"},
     _FLOW_ERROR: set(),
     _FLOW_ABORT: set(),
 }
-"""What each string may name: the entry's title where one is supplied, and nothing else.
+"""What each string may name: the panel's label where one is supplied, and nothing else.
 
 The config flow has no entry yet, so its error and abort name no panel at all.
 """

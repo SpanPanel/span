@@ -28,6 +28,7 @@ from cryptography import x509
 from homeassistant import config_entries
 from homeassistant.const import CONF_ACCESS_TOKEN, CONF_HOST
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -316,3 +317,28 @@ async def test_the_repair_still_offers_a_ca_the_panel_serves_a_leaf_for(
     assert done["type"] == "create_entry"
     assert entry.data[CONF_PANEL_CA_PEM] == panel.ca_pem
     reload.assert_awaited_once_with(entry.entry_id)
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_the_repair_names_the_panel_as_the_user_named_its_device(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """The dialog says which panel to trust a new authority for, by the panel's label."""
+    entry = _entry(hass, panel, **{CONF_PANEL_CA_PEM: unrelated_ca_pem()})
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, PANEL_SERIAL)}, name="SPAN Panel"
+    )
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Garage Panel")
+    flow = PanelCAChangedRepairFlow(entry.entry_id)
+    flow.hass = hass
+
+    with patch(
+        "custom_components.span_panel.repairs.async_fetch_panel_ca",
+        new=AsyncMock(return_value=panel.ca_pem),
+    ):
+        shown = await flow.async_step_init()
+
+    assert shown["type"] == "form"
+    assert shown["description_placeholders"] is not None
+    assert shown["description_placeholders"]["panel"] == "Garage Panel"
