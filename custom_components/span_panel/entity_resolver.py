@@ -220,11 +220,3 @@ def build_mid_unique_id_for_entry(
     """Build MID unique_id using the panel serial from the snapshot."""
     identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_mid_unique_id(identifier, description_key)
-
-
-def get_device_identifier_for_entry(
-    coordinator: SpanPanelCoordinator,
-    snapshot: SpanPanelSnapshot,
-) -> str:
-    """Public helper to get the per-entry device identifier used in unique_ids and storage."""
-    return _get_device_identifier_for_unique_ids(coordinator, snapshot)
