@@ -82,6 +82,14 @@ async def test_an_entry_whose_device_is_not_registered_is_named_by_its_title(
     assert panel_label(hass, entry) == "Span Panel 13"
 
 
+async def test_a_blank_title_with_no_device_registered_names_nothing(hass: HomeAssistant) -> None:
+    """The card's answer for a panel with no name: a refused panel whose title the user blanked."""
+    entry = add_panel_entry(hass, "entry-nameless", _SERIAL)
+    hass.config_entries.async_update_entry(entry, title="   ")
+
+    assert panel_label(hass, entry) == ""
+
+
 async def test_the_label_is_shown_trimmed(hass: HomeAssistant) -> None:
     entry = _panel(hass, name_by_user="  Garage Panel  ")
 
