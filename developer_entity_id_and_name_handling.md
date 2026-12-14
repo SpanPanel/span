@@ -571,8 +571,9 @@ title; setup retitles a blank title before anything reads it. An entry from befo
 title, so before this rule a title of spaces alone gave such a panel's device a blank name, and its sub-devices names that began with spaces.
 
 A notice or a Repair names the panel it is about by `naming.panel_label`, the rule the dashboard and the card name a panel by: the panel device's
-`name_by_user`, else the entry's title, else the device's `name`, a blank part counting as absent, shown trimmed. It names a panel to a person and nothing more:
-no ID, unique ID or device name is read from it, and no notice's or Repair's ID carries it.
+`name_by_user`, else the entry's title, else the device's `name`, a blank part counting as absent, shown trimmed. For a panel refused before its first setup
+registered the device, the device's name is the one setup will register it under (`panel_device_name`). It names a panel to a person and nothing more: no ID,
+unique ID or device name is read from it, and no notice's or Repair's ID carries it.
 
 The charger row's circuit is an unnamed circuit that feeds a charger without being the one the charger's device takes its sensors from: the second circuit of a
 charger fed by two. A charger's device holds the sensors of one feed circuit only, so this circuit's sensors are on its own device. They were named "EV Charger"

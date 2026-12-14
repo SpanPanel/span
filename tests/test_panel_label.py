@@ -12,7 +12,7 @@ from homeassistant.helpers import device_registry as dr
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.span_panel.const import DOMAIN
+from custom_components.span_panel.const import CONF_DEVICE_NAME, DOMAIN
 from custom_components.span_panel.naming import panel_label
 
 from .helpers import PANEL_NAME, add_panel_entry, register_panel_device
@@ -82,12 +82,21 @@ async def test_an_entry_whose_device_is_not_registered_is_named_by_its_title(
     assert panel_label(hass, entry) == "Span Panel 13"
 
 
-async def test_a_blank_title_with_no_device_registered_names_nothing(hass: HomeAssistant) -> None:
-    """The card's answer for a panel with no name: a refused panel whose title the user blanked."""
-    entry = add_panel_entry(hass, "entry-nameless", _SERIAL)
-    hass.config_entries.async_update_entry(entry, title="   ")
+@pytest.mark.parametrize("blank", ["", "   "], ids=["empty", "spaces"])
+async def test_a_refused_panel_with_a_blank_title_is_named_by_its_stored_device_name(
+    hass: HomeAssistant, blank: str
+) -> None:
+    """Refused before its first setup registered its device and retitled it.
 
-    assert panel_label(hass, entry) == ""
+    The device's name is still known: the `device_name` the entry stored,
+    which setup registers the device under.
+    """
+    entry = add_panel_entry(hass, "entry-refused", _SERIAL)
+    hass.config_entries.async_update_entry(
+        entry, title=blank, data={**entry.data, CONF_DEVICE_NAME: "Span Panel 13"}
+    )
+
+    assert panel_label(hass, entry) == "Span Panel 13"
 
 
 async def test_the_label_is_shown_trimmed(hass: HomeAssistant) -> None:

@@ -574,6 +574,8 @@ def panel_device_name(entry: ConfigEntry) -> str:
     every reader runs in setup after it retitles an entry whose title is blank
     (`is_blank_name`), or in a platform setup that follows, and a title emptied
     while the entry is loaded reloads it before anything reads the name again.
+    The one reader before that retitle, `panel_label` for a panel whose device
+    is not registered, falls back to it from a title and skips it if blank.
     A name is returned as it is, spaces around it included: a device holds the
     name it was given, and trimming it would rename a device whose title was
     never emptied.
@@ -647,12 +649,13 @@ def panel_label(hass: HomeAssistant, entry: ConfigEntry) -> str:
     Repair calls a panel what they call it. The user renames a panel in one of
     two places: its device, which sets `name_by_user`, or its entry, which sets
     the title and leaves the device's `name` as it was. So the device's own
-    `name` comes last, for a title that is blank: Home Assistant takes any
+    name comes last, for a title that is blank: Home Assistant takes any
     string as one, and a Repair raised before setup retitles it
-    (`async_setup_entry`) would name nothing. A blank part, empty or spaces
-    alone (`is_blank_name`), is absent, and the label is the first part
-    present, trimmed. Empty only for an entry whose title is blank and whose
-    device was never registered, as the card answers for none.
+    (`async_setup_entry`) would name nothing. Where the device is not
+    registered, a panel refused before its first setup registered it, its
+    name is the one setup registers it under (`panel_device_name`). A blank
+    part, empty or spaces alone (`is_blank_name`), is absent, and the label is
+    the first part present, trimmed.
 
     Read from the device registry rather than runtime data, because Repairs
     are raised before setup holds any, and some for an entry that never loads.
@@ -661,7 +664,11 @@ def panel_label(hass: HomeAssistant, entry: ConfigEntry) -> str:
     changes no id and revives nothing the user dismissed.
     """
     device = _panel_device(dr.async_get(hass), entry)
-    parts = (entry.title,) if device is None else (device.name_by_user, entry.title, device.name)
+    parts = (
+        (entry.title, panel_device_name(entry))
+        if device is None
+        else (device.name_by_user, entry.title, device.name)
+    )
     return next(
         (part.strip() for part in parts if part is not None and not is_blank_name(part)), ""
     )
