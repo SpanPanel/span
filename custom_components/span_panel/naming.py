@@ -570,10 +570,10 @@ def panel_device_name(entry: ConfigEntry) -> str:
     An entry from before 1.20 stored no `device_name` and is named by its
     title. The stored name is never blank: its only writer, the config flow,
     has always stored "Span Panel" or "Span Simulator", numbered (today through
-    `unused_panel_name`), and a user cannot edit entry data. Nor is the title: every reader runs in setup after it retitles an
-    entry whose title is blank (`is_blank_name`), or in a platform setup that
-    follows, and a title emptied while the entry is loaded reloads it before
-    anything reads the name again. A name is returned as it is, spaces around
+    `unused_panel_name`), and a user cannot edit entry data. Nor is the title:
+    every reader runs in setup after it retitles an entry whose title is blank
+    (`is_blank_name`), or in a platform setup that follows, and a title emptied
+    while the entry is loaded reloads it before anything reads the name again. A name is returned as it is, spaces around
     it included: a device holds the name it was given, and trimming it would
     rename a device whose title was never emptied.
     """

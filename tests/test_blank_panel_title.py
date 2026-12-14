@@ -3,8 +3,8 @@
 Home Assistant takes any string as an entry's title, so a user can empty it or
 leave it spaces. An entry from before 1.20 stored no `device_name` and is named
 by its title, so such a title once named its panel. Setup now retitles an entry
-whose title is blank, as it does one still titled with its serial, and
-`naming.panel_device_name` passes over a blank name.
+whose title is blank, as it does one still titled with its serial, before
+anything reads the panel's name (`naming.panel_device_name`).
 """
 
 from __future__ import annotations
@@ -111,7 +111,8 @@ def _assert_named_span_panel(
     from a fallback (the capture's charger publishes no model), and such a card
     keeps the name it was created with (`SubDeviceInfo.name_from_fallback`).
     """
-    serial = str(entry.unique_id)
+    serial = entry.unique_id
+    assert serial is not None
     names = _device_names(hass, entry)
     assert names.pop(serial) == "Span Panel"
     assert names, "the capture's sub-devices were not set up"
@@ -198,7 +199,8 @@ async def test_a_blank_title_is_retitled_past_a_name_another_panel_holds(
         await hass.async_block_till_done()
 
     assert entry.title == "Span Panel 2"
-    assert _device_names(hass, entry)[str(entry.unique_id)] == "Span Panel 2"
+    assert entry.unique_id is not None
+    assert _device_names(hass, entry)[entry.unique_id] == "Span Panel 2"
 
 
 @pytest.mark.parametrize("blank", BLANKS)

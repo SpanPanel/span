@@ -700,8 +700,8 @@ class TestHandlePanelTopology:
 
     @pytest.mark.parametrize(
         ("name_by_user", "expected"),
-        [(None, PANEL_NAME), ("Garage Panel", "Garage Panel")],
-        ids=["not_renamed", "renamed"],
+        [(None, PANEL_NAME), ("Garage Panel", "Garage Panel"), ("   ", PANEL_NAME)],
+        ids=["not_renamed", "renamed", "renamed_to_spaces"],
     )
     async def test_topology_names_the_panel_as_home_assistant_does(
         self, hass: HomeAssistant, name_by_user: str | None, expected: str
@@ -711,7 +711,8 @@ class TestHandlePanelTopology:
         A rename in Home Assistant is stored in `name_by_user` and leaves `name`
         as the integration registered it. The card titles itself from
         `device_name`, so reading `name` alone kept the default title after a
-        rename, and two panels the user had told apart showed the same one.
+        rename, and two panels the user had told apart showed the same one. A
+        name of spaces alone names nothing, so the integration's is used.
         """
         snapshot = SpanPanelSnapshotFactory.create(serial_number="sp3-242424-001")
         panel_device_id = await _panel_holding(hass, snapshot, {})
@@ -723,8 +724,12 @@ class TestHandlePanelTopology:
 
     @pytest.mark.parametrize(
         ("name_by_user", "expected"),
-        [(None, "SPAN Panel Battery"), ("Backup Battery", "Backup Battery")],
-        ids=["not_renamed", "renamed"],
+        [
+            (None, "SPAN Panel Battery"),
+            ("Backup Battery", "Backup Battery"),
+            ("   ", "SPAN Panel Battery"),
+        ],
+        ids=["not_renamed", "renamed", "renamed_to_spaces"],
     )
     async def test_topology_names_each_sub_device_as_home_assistant_does(
         self, hass: HomeAssistant, name_by_user: str | None, expected: str
@@ -732,7 +737,8 @@ class TestHandlePanelTopology:
         """A sub-device's record carries the name the user gave its device, else the integration's.
 
         The card names each sub-device's tile from its record, so a rename in
-        Home Assistant reaches the tile the way it reaches the device list.
+        Home Assistant reaches the tile the way it reaches the device list. A
+        name of spaces alone names nothing, so the integration's is used.
         """
         serial = "sp3-242424-001"
         snapshot = SpanPanelSnapshotFactory.create(
