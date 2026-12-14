@@ -34,8 +34,6 @@ See the README.md for an explanation of the new attributes.
 
 ### Changed
 
-- **Messages about ratings copied from the SPAN app now call the limit they are checked against the panel's mains rating, its main breaker or else the
-  protection ahead of it**, where they called it the service rating, which now names the utility's own rating.
 - **Circuit, panel, battery and solar power sensors, Breaker switches, Circuit Priority selects and the Software Version and Nameplate Capacity sensors keep
   their fixed attributes, such as tags, tabs, voltage, service rating and unit count, out of the recorder database**, and still show them on the entity.
 - **PV Power now reads the circuit that feeds the solar inverter, where there is one.**
@@ -71,6 +69,7 @@ See the README.md for an explanation of the new attributes.
 - **Deleting the device of a battery, EV charger, solar inverter or microgrid interconnect that the panel no longer reports now keeps it deleted**, including a
   Battery or Solar device whose unit was replaced, while a device the panel still reports can't be deleted, since it would return at the next restart.
 - **A panel you add after renaming another panel's entry no longer takes that panel's name, which gave its entity IDs a `_2` ending.**
+- **The dashboard, the SPAN Panel card and its editor name each panel as you named it, and the dashboard and card show a rename without a reload.**
 
 ## [2.3.4] - 11/2026
 
