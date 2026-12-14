@@ -573,9 +573,10 @@ def panel_device_name(entry: ConfigEntry) -> str:
     `unused_panel_name`), and a user cannot edit entry data. Nor is the title:
     every reader runs in setup after it retitles an entry whose title is blank
     (`is_blank_name`), or in a platform setup that follows, and a title emptied
-    while the entry is loaded reloads it before anything reads the name again. A name is returned as it is, spaces around
-    it included: a device holds the name it was given, and trimming it would
-    rename a device whose title was never emptied.
+    while the entry is loaded reloads it before anything reads the name again.
+    A name is returned as it is, spaces around it included: a device holds the
+    name it was given, and trimming it would rename a device whose title was
+    never emptied.
     """
     stored = entry.data.get(CONF_DEVICE_NAME)
     if isinstance(stored, str):
@@ -584,7 +585,10 @@ def panel_device_name(entry: ConfigEntry) -> str:
 
 
 type PanelBaseName = Literal["Span Panel", "SPAN Panel"]
-"""The names a panel's name is numbered from: never blank, so neither is any name numbered from one."""
+"""The names a panel's name is numbered from.
+
+Never blank, so neither is any name numbered from one.
+"""
 
 
 def unused_panel_name(
