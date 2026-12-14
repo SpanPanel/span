@@ -36,6 +36,7 @@ from .helpers import (
     detect_capabilities,
 )
 from .leaf_repairs import async_clear_leaf_name_mismatch
+from .naming import panel_label
 from .package_rating_manager import PackageRatingManager
 from .schema_repairs import async_sync_schema_issues
 from .schema_validation import SchemaFindings, evaluate_field_metadata
@@ -365,9 +366,11 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         events = self._pending_dip_events
         self._pending_dip_events = []
 
-        title = "SPAN Panel: Energy Dip Detected"
+        # Several panels each raise one, so it names its panel, as a notice does.
+        panel = panel_label(self.hass, self.config_entry)
+        title = f"{panel}: Energy Dip Detected"
         preamble = (
-            "The following energy sensors reported a decrease in their "
+            f"The following energy sensors on {panel} reported a decrease in their "
             "counter value. Dip compensation has automatically applied "
             "offsets — no action is required for new data."
         )

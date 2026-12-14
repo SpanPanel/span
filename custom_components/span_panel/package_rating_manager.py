@@ -25,6 +25,7 @@ from . import notices
 from .const import DOMAIN, EVENT_PACKAGE_RATINGS_CHANGED
 from .device_id_migration import rekeyed
 from .helpers import construct_circuit_label
+from .naming import panel_label
 from .package_ratings import (
     ChangeReason,
     Declaration,
@@ -62,6 +63,9 @@ migration, cannot read a higher major version.
 _STORAGE_KEY_PREFIX: Final = "span_panel_package_ratings"
 
 _NOTICE_ID: Final = "package_ratings_changed"
+
+_NOTICE_TITLE_FALLBACK: Final = "{panel}: ratings copied from the SPAN app removed"
+"""The notice's English title, used when a translation cannot be read, as `additions._FALLBACK` is."""
 
 type FieldMetadataSource = Callable[[], Mapping[str, FieldMetadata] | None]
 """Reads the adapter's field metadata: the client's `field_metadata`, read on demand."""
@@ -500,12 +504,14 @@ class PackageRatingManager:
             )
             for change in self._unacknowledged.values()
         ]
-        message = "\n\n".join(filter(None, [text.get("intro", ""), "\n".join(lines)]))
+        panel = panel_label(self._hass, self._entry)
+        intro = text.get("intro", "").format(panel=panel)
+        message = "\n\n".join(filter(None, [intro, "\n".join(lines)]))
         notices.async_raise(
             self._hass,
             self._entry,
             _NOTICE_ID,
-            title=text.get("title") or "SPAN Panel ratings copied from the SPAN app removed",
+            title=(text.get("title") or _NOTICE_TITLE_FALLBACK).format(panel=panel),
             message=message,
         )
 

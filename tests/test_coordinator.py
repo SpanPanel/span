@@ -252,6 +252,23 @@ async def test_report_dip_and_fire_notification_clears_events(
     assert coordinator._pending_dip_events == []
 
 
+async def test_the_dip_notification_names_its_panel(hass: HomeAssistant) -> None:
+    """Several panels each raise one, so its title and opening sentence say which panel."""
+    coordinator = _create_coordinator(hass)
+    hass.config_entries.async_update_entry(coordinator.config_entry, title="Span Panel 13")
+    coordinator.report_energy_dip("sensor.a", 2.5, 4.0)
+
+    with patch(
+        "custom_components.span_panel.coordinator.async_create"
+    ) as mock_create:
+        await coordinator._fire_dip_notification()
+
+    assert mock_create.call_args.kwargs["title"] == "Span Panel 13: Energy Dip Detected"
+    assert mock_create.call_args.args[1].startswith(
+        "The following energy sensors on Span Panel 13 reported"
+    )
+
+
 async def test_fire_dip_notification_noops_without_events(hass: HomeAssistant) -> None:
     """No notification should be created when there are no pending dips."""
     coordinator = _create_coordinator(hass)

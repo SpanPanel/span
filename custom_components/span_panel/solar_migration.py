@@ -59,6 +59,7 @@ from homeassistant.helpers import entity_registry as er
 from .const import SOLAR_MIGRATION_PENDING
 from .entry_reloads import async_update_entry_data_applied
 from .id_builder import build_circuit_unique_id
+from .naming import panel_label
 from .notices import async_raise_on_change, read_translations
 
 if TYPE_CHECKING:
@@ -84,19 +85,19 @@ type _NoticeCase = Literal["circuit_taken", "several_inverters"]
 """Why the rows stay: each is a message of the notice, and what it was raised for."""
 
 _NOTICE_FALLBACK: Final[dict[str, str]] = {
-    "title": "SPAN Panel: solar entities from an earlier version left as they were",
+    "title": "{panel}: solar entities from an earlier version left as they were",
     "circuit_taken": (
-        "The solar entities an earlier version of this integration created could not be moved "
-        "onto your solar circuit's sensors, because that circuit already has sensors of its "
-        "own, which carry its readings. The old solar entities stay as they were, with their "
-        "history. Nothing needs doing."
+        "The solar entities an earlier version of this integration created for {panel} could "
+        "not be moved onto your solar circuit's sensors, because that circuit already has "
+        "sensors of its own, which carry its readings. The old solar entities stay as they "
+        "were, with their history. Nothing needs doing."
     ),
     "several_inverters": (
-        "The solar entities an earlier version of this integration created were not moved onto "
-        "a circuit's sensors, because several circuits feed solar inverters and nothing says "
-        "which one those entities measured. The old solar entities stay as they were, with "
-        "their history, and each circuit's own sensors carry its readings. Nothing needs "
-        "doing: the integration tries again each time it starts."
+        "The solar entities an earlier version of this integration created for {panel} were "
+        "not moved onto a circuit's sensors, because several circuits feed solar inverters and "
+        "nothing says which one those entities measured. The old solar entities stay as they "
+        "were, with their history, and each circuit's own sensors carry its readings. Nothing "
+        "needs doing: the integration tries again each time it starts."
     ),
 }
 """English text for the notice, used when a translation cannot be read, as `extension._OVERFLOW_FALLBACK` is."""
@@ -169,12 +170,13 @@ async def async_migrate_v1_solar_entities(
 async def _async_notify(hass: HomeAssistant, entry: ConfigEntry, case: _NoticeCase) -> None:
     """Say why the rows stay and that nothing needs doing, once per case."""
     text = await hass.async_add_executor_job(read_translations, hass.config.language, _NOTICE)
+    panel = panel_label(hass, entry)
     async_raise_on_change(
         hass,
         entry,
         _NOTICE,
-        title=text.get("title") or _NOTICE_FALLBACK["title"],
-        message=text.get(case) or _NOTICE_FALLBACK[case],
+        title=(text.get("title") or _NOTICE_FALLBACK["title"]).format(panel=panel),
+        message=(text.get(case) or _NOTICE_FALLBACK[case]).format(panel=panel),
         fingerprint=case,
     )
 

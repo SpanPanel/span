@@ -36,6 +36,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
 from .extension import is_extension_unique_id
+from .naming import panel_label
 from .notices import async_raise, read_translations
 from .util import ADOPTED_IDENTIFIER_TOKEN, device_display_name
 
@@ -68,9 +69,9 @@ thing, and keeping them one symbol means a rename cannot leave a standing notice
 orphaned from the strings that render it."""
 
 _FALLBACK: Final[dict[str, str]] = {
-    "title": "SPAN Panel added new entities",
-    "intro_one": "This update added 1 new entity to your SPAN Panel.",
-    "intro_many": "This update added {count} new entities to your SPAN Panel.",
+    "title": "{panel} added new entities",
+    "intro_one": "This update added 1 new entity to {panel}.",
+    "intro_many": "This update added {count} new entities to {panel}.",
     "enabled_heading": "Added and ready to use",
     "disabled_heading": "Added but switched off",
     "how_to_enable": (
@@ -212,12 +213,13 @@ async def async_announce_new_entities(hass: HomeAssistant, entry: ConfigEntry) -
         return
 
     text = await hass.async_add_executor_job(read_translations, hass.config.language, _SECTION)
+    panel = panel_label(hass, entry)
     async_raise(
         hass,
         entry,
         _SECTION,
-        title=_text(text, "title"),
-        message=_message(hass, added, text),
+        title=_text(text, "title", panel=panel),
+        message=_message(hass, added, text, panel),
     )
     await store.async_save(StoredAnnouncements(announced_unique_ids=sorted(announced | registered)))
     _LOGGER.debug("Announced %d new entities for %s", len(added), entry.entry_id)
@@ -273,8 +275,10 @@ def _text(text: dict[str, str], key: str, **placeholders: object) -> str:
     return template.format(**placeholders) if placeholders else template
 
 
-def _message(hass: HomeAssistant, added: list[er.RegistryEntry], text: dict[str, str]) -> str:
-    """Build the notification body: what was added, split by whether it is switched on.
+def _message(
+    hass: HomeAssistant, added: list[er.RegistryEntry], text: dict[str, str], panel: str
+) -> str:
+    """Build the notification body: what was added to `panel`, split by whether it is switched on.
 
     The split is the actionable part. An enabled entity is already recording and
     needs nothing; a disabled one records nothing at all until the user turns it
@@ -334,7 +338,9 @@ def _message(hass: HomeAssistant, added: list[er.RegistryEntry], text: dict[str,
     # picks a *word* for is an English rule, and the five languages here do not
     # share it.
     intro = (
-        _text(text, "intro_one") if len(added) == 1 else _text(text, "intro_many", count=len(added))
+        _text(text, "intro_one", panel=panel)
+        if len(added) == 1
+        else _text(text, "intro_many", count=len(added), panel=panel)
     )
     lines = [intro, ""]
     if enabled:

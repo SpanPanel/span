@@ -401,7 +401,7 @@ def test_every_line_names_the_circuit_the_copy_and_what_changed(language: str) -
 def test_the_notice_points_to_the_cards_monitoring_section(language: str) -> None:
     intro = read_translations(language, _NOTICE)["intro"]
     assert _MONITORING_SECTION[language] in intro
-    assert _placeholders(intro) == set()
+    assert _placeholders(intro) == {"panel"}
 
 
 @pytest.mark.parametrize("language", _LANGUAGES)
@@ -933,7 +933,7 @@ async def test_a_changed_panel_rating_raises_one_notice_naming_the_circuit(
         "so the 20-30 ratings you copied from the SPAN app were removed."
     ) in _message(hass, entry)
     notification = hass.data["persistent_notification"][_notification_id(entry)]
-    assert notification["title"] == "SPAN Panel ratings copied from the SPAN app removed"
+    assert notification["title"] == "Mock Title: ratings copied from the SPAN app removed"
 
 
 async def test_a_circuit_in_another_space_loses_its_copy_and_is_told(

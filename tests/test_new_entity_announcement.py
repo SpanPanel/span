@@ -315,6 +315,82 @@ async def test_an_announced_entity_is_not_announced_again_after_a_restart(
     assert _announcement(hass, entry) is None
 
 
+# -- Which panel -------------------------------------------------------------
+
+
+def _titled_panel(
+    hass: HomeAssistant, serial: str, title: str, name_by_user: str | None
+) -> MockConfigEntry:
+    """Add a panel's entry titled `title`, with its device registered and renamed `name_by_user`."""
+    panel = MockConfigEntry(domain=DOMAIN, data={}, unique_id=serial, title=title)
+    panel.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=panel.entry_id, identifiers={(DOMAIN, serial)}, name="SPAN Panel"
+    )
+    dr.async_get(hass).async_update_device(device.id, name_by_user=name_by_user)
+    return panel
+
+
+async def _announce_one_addition(hass: HomeAssistant, panel: MockConfigEntry) -> None:
+    """Seed the record, then add one entity and announce it, as an upgrade would."""
+    _register(hass, panel, f"{panel.unique_id}_existing", name="Existing")
+    await async_announce_new_entities(hass, panel)
+    _register(hass, panel, f"{panel.unique_id}_part_number", name="Part Number")
+    await async_announce_new_entities(hass, panel)
+
+
+async def test_two_panels_notices_are_told_apart(hass: HomeAssistant) -> None:
+    """Each panel's notice names its own panel, in its title and its opening sentence.
+
+    The first panel's device was renamed, and the user's name wins over the
+    title. The second's rename was blanked, which is no name, so its title
+    names it.
+    """
+    first = _titled_panel(hass, "sp3-013", "Span Panel 13", name_by_user="Garage Panel")
+    second = _titled_panel(hass, "sp3-014", "Span Panel 14", name_by_user="   ")
+
+    await _announce_one_addition(hass, first)
+    await _announce_one_addition(hass, second)
+
+    shown = {
+        panel.entry_id: (notice["title"], _text(notice).split("\n", 1)[0])
+        for panel in (first, second)
+        if (notice := _announcement(hass, panel)) is not None
+    }
+    assert shown == {
+        first.entry_id: (
+            "Garage Panel added new entities",
+            "This update added 1 new entity to Garage Panel.",
+        ),
+        second.entry_id: (
+            "Span Panel 14 added new entities",
+            "This update added 1 new entity to Span Panel 14.",
+        ),
+    }
+
+
+async def test_a_notice_raised_again_while_it_stands_keeps_its_id(hass: HomeAssistant) -> None:
+    """The label is in the text, never the id: renaming the panel replaces the notice in place."""
+    panel = _titled_panel(hass, "sp3-013", "Span Panel 13", name_by_user=None)
+    await _announce_one_addition(hass, panel)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "sp3-013"), panel.entry_id)
+    assert device is not None
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Garage Panel")
+
+    _register(hass, panel, "sp3-013_another", name="Another")
+    await async_announce_new_entities(hass, panel)
+
+    own = [
+        notification_id
+        for notification_id in _notifications(hass)
+        if notification_id.startswith(f"{DOMAIN}_new_entities_")
+    ]
+    assert own == [f"{DOMAIN}_new_entities_{panel.entry_id}"]
+    notice = _announcement(hass, panel)
+    assert notice is not None
+    assert notice["title"] == "Garage Panel added new entities"
+
+
 # -- Translations ------------------------------------------------------------
 
 

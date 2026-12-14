@@ -66,6 +66,7 @@ from .curation import (
     sensor_description,
 )
 from .entity import SpanPanelEntity
+from .naming import panel_label
 from .notices import async_raise_on_change, async_rekey_fingerprint, read_translations
 from .pv_binding import solar_card_reads_a_source
 from .util import (
@@ -1053,9 +1054,9 @@ def async_rekey_overflow_notice(
 
 
 _OVERFLOW_FALLBACK: Final[dict[str, str]] = {
-    "title": "SPAN Panel: some vendor readings were not added",
+    "title": "{panel}: some vendor readings were not added",
     "body": (
-        "A device on your panel declares more vendor readings than this integration will add "
+        "A device on {panel} declares more vendor readings than this integration will add "
         "for one device ({limit}). The rest were left out: {devices}.\n\n"
         "Nothing you already have is affected, and nothing is broken. The readings that were "
         "left out are still listed in this integration's diagnostics download, which is what "
@@ -1114,13 +1115,14 @@ async def async_notice_declined_extensions(
     text = await hass.async_add_executor_job(
         read_translations, hass.config.language, _OVERFLOW_NOTICE
     )
+    panel = panel_label(hass, entry)
     raised = async_raise_on_change(
         hass,
         entry,
         _OVERFLOW_NOTICE,
-        title=text.get("title") or _OVERFLOW_FALLBACK["title"],
+        title=(text.get("title") or _OVERFLOW_FALLBACK["title"]).format(panel=panel),
         message=(text.get("body") or _OVERFLOW_FALLBACK["body"]).format(
-            limit=MAX_PER_DEVICE, devices=rendered
+            limit=MAX_PER_DEVICE, devices=rendered, panel=panel
         ),
         fingerprint=rendered,
     )
