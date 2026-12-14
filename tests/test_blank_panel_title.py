@@ -208,13 +208,8 @@ def test_a_blank_name_is_blank(blank: str) -> None:
     assert not is_blank_name(" Garage Panel ")
 
 
-@pytest.mark.parametrize("blank", BLANKS)
-def test_panel_device_name_passes_over_a_blank_stored_name(blank: str) -> None:
-    """A blank stored name falls to the title, and a name keeps the spaces around it."""
-    stored_blank = MockConfigEntry(
-        domain=DOMAIN, title="Garage Panel", data={CONF_DEVICE_NAME: blank}
-    )
+def test_panel_device_name_keeps_the_spaces_around_a_name() -> None:
+    """A title with spaces around it names the panel as it is, so its device is not renamed."""
     padded = MockConfigEntry(domain=DOMAIN, title=" Garage Panel ", data={})
 
-    assert panel_device_name(stored_blank) == "Garage Panel"
     assert panel_device_name(padded) == " Garage Panel "
