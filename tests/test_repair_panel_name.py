@@ -51,6 +51,19 @@ def test_every_issue_raised_names_its_panel_in_its_title(language_file: Path) ->
     )
 
 
+@pytest.mark.parametrize("language_file", _LANGUAGE_FILES, ids=lambda path: path.name)
+def test_every_fix_flow_step_names_its_panel_in_its_title(language_file: Path) -> None:
+    """A fix flow opens on its step's title, so that names the panel as the issue's title does."""
+    step_titles = {
+        location: text
+        for location, text in _issue_texts(language_file).items()
+        if location[2:4] == ("fix_flow", "step") and location[-1] == "title"
+    }
+
+    assert step_titles
+    assert [location for location, title in step_titles.items() if "{panel}" not in title] == []
+
+
 @pytest.mark.parametrize("language", TRANSLATED)
 def test_every_issue_text_has_english_s_placeholders(language: str) -> None:
     english = _issue_texts(COMPONENT / "strings.json")

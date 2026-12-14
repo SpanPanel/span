@@ -1009,7 +1009,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Trust the new certificate authority?",
+            "title": "Trust the new certificate authority of {panel}?",
             "description": "{panel} is now advertising this certificate authority:\n\n**{fingerprint}**\n\nAccepting pins it and reconnects. Only do that if you know why it changed — a firmware upgrade or a factory reset rotates it legitimately.\n\nIf nothing should have changed, do not accept. A device on your network standing in for your panel looks exactly like this, and accepting would hand it the connection."
           }
         },
@@ -1026,7 +1026,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Trust the panel's certificate authority?",
+            "title": "Trust the certificate authority of {panel}?",
             "description": "The certificate authority stored for {panel} can no longer be read, so its connection cannot be verified and the integration has stopped rather than continue unencrypted.\n\nThe panel is advertising this certificate authority:\n\n**{fingerprint}**\n\nAccepting pins it and reconnects. Compare the fingerprint against another install or the panel itself if you can — a device on your network standing in for your panel would present a fingerprint of its own."
           }
         },

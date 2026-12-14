@@ -1009,7 +1009,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "¿Confiar en la nueva autoridad de certificación?",
+            "title": "¿Confiar en la nueva autoridad de certificación de {panel}?",
             "description": "{panel} anuncia ahora esta autoridad de certificación:\n\n**{fingerprint}**\n\nAceptarla la fija y vuelve a conectar. Hágalo solo si sabe por qué ha cambiado: una actualización de firmware o un restablecimiento de fábrica la rotan de forma legítima.\n\nSi no debería haber cambiado nada, no la acepte. Un dispositivo de su red que suplante a su panel tiene exactamente este aspecto, y aceptarla le entregaría la conexión."
           }
         },
@@ -1026,7 +1026,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "¿Confiar en la autoridad de certificación del panel?",
+            "title": "¿Confiar en la autoridad de certificación de {panel}?",
             "description": "La autoridad de certificación almacenada para {panel} ya no se puede leer, por lo que su conexión no puede verificarse y la integración se ha detenido en lugar de continuar sin cifrado.\n\nEl panel está anunciando esta autoridad de certificación:\n\n**{fingerprint}**\n\nAceptar la fija y reconecta. Compare la huella con otra instalación o con el propio panel si puede — un dispositivo de su red que suplante al panel presentaría una huella propia."
           }
         },

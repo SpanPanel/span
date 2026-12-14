@@ -1009,7 +1009,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Confiar na nova autoridade de certificação?",
+            "title": "Confiar na nova autoridade de certificação de {panel}?",
             "description": "{panel} anuncia agora esta autoridade de certificação:\n\n**{fingerprint}**\n\nAceitá-la fixa-a e volta a ligar. Faça-o apenas se souber por que mudou — uma atualização de firmware ou uma reposição de fábrica rodam-na legitimamente.\n\nSe nada devia ter mudado, não aceite. Um equipamento da sua rede a fazer-se passar pelo seu painel tem exatamente este aspeto, e aceitar entregar-lhe-ia a ligação."
           }
         },
@@ -1026,7 +1026,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Confiar na autoridade de certificação do painel?",
+            "title": "Confiar na autoridade de certificação de {panel}?",
             "description": "A autoridade de certificação armazenada para {panel} já não pode ser lida, pelo que a sua ligação não pode ser verificada e a integração parou em vez de continuar sem cifragem.\n\nO painel está a anunciar esta autoridade de certificação:\n\n**{fingerprint}**\n\nAceitar fixa-a e reconecta. Compare a impressão digital com outra instalação ou com o próprio painel se puder — um dispositivo na sua rede a fazer-se passar pelo painel apresentaria uma impressão digital própria."
           }
         },

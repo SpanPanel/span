@@ -1009,7 +1009,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Faire confiance à la nouvelle autorité de certification ?",
+            "title": "Faire confiance à la nouvelle autorité de certification de {panel} ?",
             "description": "{panel} annonce désormais cette autorité de certification :\n\n**{fingerprint}**\n\nL'accepter l'épingle et rétablit la connexion. Ne le faites que si vous savez pourquoi elle a changé : une mise à jour du micrologiciel ou une réinitialisation d'usine la renouvelle légitimement.\n\nSi rien n'aurait dû changer, n'acceptez pas. Un appareil de votre réseau se faisant passer pour votre panneau ressemble exactement à ceci, et accepter lui remettrait la connexion."
           }
         },
@@ -1026,7 +1026,7 @@
       "fix_flow": {
         "step": {
           "confirm": {
-            "title": "Faire confiance à l'autorité de certification du panneau ?",
+            "title": "Faire confiance à l'autorité de certification de {panel} ?",
             "description": "L'autorité de certification enregistrée pour {panel} ne peut plus être lue, sa connexion ne peut donc plus être vérifiée et l'intégration s'est arrêtée plutôt que de continuer sans chiffrement.\n\nLe panneau annonce cette autorité de certification :\n\n**{fingerprint}**\n\nAccepter l'épingle et reconnecte. Comparez l'empreinte avec une autre installation ou avec le panneau lui-même si possible — un appareil de votre réseau se faisant passer pour le panneau présenterait sa propre empreinte."
           }
         },
