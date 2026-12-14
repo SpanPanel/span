@@ -24,7 +24,6 @@ from .adoption import create_adopted_binary_sensors
 from .bess_binding import OwnBatteryCard, battery_card_reads_a_battery, own_battery_cards
 from .const import (
     BESS_CONNECTED_KEY,
-    CONF_DEVICE_NAME,
     EVSE_CHARGING_KEY,
     EVSE_EV_CONNECTED_KEY,
     EVSE_PANEL_LINK_KEY,
@@ -51,6 +50,7 @@ from .helpers import (
     resolve_evse_display_suffix,
     resolve_pv_display_suffixes,
 )
+from .naming import panel_device_name
 from .pv_binding import solar_card_reads_a_source
 from .runtime import SpanPanelConfigEntry
 from .util import (
@@ -302,10 +302,6 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         self._value_fn = description.value_fn
         self._present_fn = description.present_fn
 
-        self._device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
-
         if device_info_override is not None:
             self._attr_device_info = device_info_override
         else:
@@ -416,9 +412,7 @@ class SpanPanelBinarySensor[T: SpanPanelBinarySensorEntityDescription](
         description_key: str,
     ) -> str:
         """Construct unique ID for binary sensor entities."""
-        return build_binary_sensor_unique_id_for_entry(
-            data_coordinator, snapshot, description_key, self._device_name
-        )
+        return build_binary_sensor_unique_id_for_entry(data_coordinator, snapshot, description_key)
 
 
 class SpanPanelWifiLinkBinarySensor(SpanPanelBinarySensor[SpanPanelBinarySensorEntityDescription]):
@@ -586,12 +580,7 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
         self._value_fn = description.value_fn
 
         # Build EVSE sub-device info
-        panel_name = (
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            )
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(data_coordinator.config_entry)
         panel_identifier = snapshot.serial_number
 
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
@@ -612,11 +601,8 @@ class SpanEvseBinarySensor(SpanPanelEntity, BinarySensorEntity):
             ),
         )
 
-        device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
         self._attr_unique_id = build_evse_unique_id_for_entry(
-            data_coordinator, snapshot, evse_id, description.key, device_name
+            data_coordinator, snapshot, evse_id, description.key
         )
 
     def _handle_coordinator_update(self) -> None:
@@ -689,9 +675,6 @@ class SpanPVInverterBinarySensor(SpanPanelEntity, BinarySensorEntity):
         self._attr_device_class = description.device_class
         self._value_fn = description.value_fn
 
-        device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
         inverter = snapshot.pv_inverters.get(inverter_key, EMPTY_PV)
         use_circuit_numbers = data_coordinator.config_entry.options.get(USE_CIRCUIT_NUMBERS, False)
         self._attr_device_info = resolve_sub_device_info(
@@ -701,13 +684,13 @@ class SpanPVInverterBinarySensor(SpanPanelEntity, BinarySensorEntity):
                 snapshot.serial_number,
                 inverter_key,
                 inverter,
-                device_name or "Span Panel",
+                panel_device_name(data_coordinator.config_entry),
                 resolve_pv_display_suffixes(snapshot, use_circuit_numbers).get(inverter_key),
                 panel_device_id=data_coordinator.config_entry.runtime_data.panel_device_id,
             ),
         )
         self._attr_unique_id = build_pv_inverter_unique_id_for_entry(
-            data_coordinator, snapshot, inverter_key, description.key, device_name
+            data_coordinator, snapshot, inverter_key, description.key
         )
 
     def _handle_coordinator_update(self) -> None:
@@ -778,11 +761,8 @@ class SpanBessUnitBinarySensor(SpanPanelEntity, BinarySensorEntity):
         self._attr_device_info = resolve_sub_device_info(
             data_coordinator.hass, data_coordinator.config_entry.entry_id, card.sub_device_info
         )
-        device_name = data_coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, data_coordinator.config_entry.title
-        )
         self._attr_unique_id = build_bess_unit_unique_id_for_entry(
-            data_coordinator, snapshot, card.key, description.key, device_name
+            data_coordinator, snapshot, card.key, description.key
         )
 
     def _handle_coordinator_update(self) -> None:
@@ -806,7 +786,7 @@ def _create_battery_unit_link_sensors(
         for card in own_battery_cards(
             config_entry.runtime_data.bess_binding,
             snapshot,
-            config_entry.data.get(CONF_DEVICE_NAME, config_entry.title) or "Span Panel",
+            panel_device_name(config_entry),
             use_circuit_numbers=config_entry.options.get(USE_CIRCUIT_NUMBERS, False),
             panel_device_id=config_entry.runtime_data.panel_device_id,
         )
@@ -868,9 +848,6 @@ def _create_pv_link_sensors(
     ]
     if identity.solar_link and solar_card_reads_a_source(identity, snapshot):
         source = identity.source(snapshot)
-        configured_name = coordinator.config_entry.data.get(
-            CONF_DEVICE_NAME, coordinator.config_entry.title
-        )
         entities.append(
             SpanPVSolarLinkBinarySensor(
                 coordinator,
@@ -881,7 +858,7 @@ def _create_pv_link_sensors(
                     pv_device_info(
                         snapshot.serial_number,
                         source,
-                        configured_name or "Span Panel",
+                        panel_device_name(config_entry),
                         panel_device_id=config_entry.runtime_data.panel_device_id,
                     ),
                 ),
@@ -931,10 +908,7 @@ async def async_setup_entry(
     # card reads is published (`bess_binding`), as the card's sensors are.
     identity = config_entry.runtime_data.bess_binding
     if battery_card_reads_a_battery(identity, snapshot):
-        panel_name = (
-            coordinator.config_entry.data.get(CONF_DEVICE_NAME, coordinator.config_entry.title)
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(coordinator.config_entry)
 
         bess_info = resolve_sub_device_info(
             coordinator.hass,

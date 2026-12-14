@@ -18,7 +18,7 @@ from custom_components.span_panel.select import (
 )
 
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
-from .helpers import PANEL_NAME, add_through_platform, coordinator_stand_in
+from .helpers import add_through_platform, coordinator_stand_in
 
 
 def _snapshot_with_circuit(
@@ -67,7 +67,7 @@ async def _added_select(hass: HomeAssistant) -> tuple[MagicMock, SpanPanelCircui
     snapshot = _snapshot_with_circuit()
     coordinator, entry = coordinator_stand_in(hass, snapshot)
     coordinator.async_request_refresh = AsyncMock()
-    select = SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, snapshot, "id", PANEL_NAME)
+    select = SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, snapshot, "id")
     await add_through_platform(hass, entry, "select", select)
     return coordinator, select
 
@@ -83,7 +83,7 @@ def test_select_init_missing_circuit() -> None:
     coordinator.config_entry.options = {}
 
     with pytest.raises(ValueError):
-        SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "bad_id", "Test Device")
+        SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "bad_id")
 
 
 def test_a_new_select_shows_the_priority_the_coordinator_holds_now(hass: HomeAssistant) -> None:
@@ -102,7 +102,7 @@ def test_a_new_select_shows_the_priority_the_coordinator_holds_now(hass: HomeAss
     )
 
     select = SpanPanelCircuitsSelect(
-        coordinator, CIRCUIT_PRIORITY_DESCRIPTION, decided, "id", "SPAN Panel"
+        coordinator, CIRCUIT_PRIORITY_DESCRIPTION, decided, "id"
     )
 
     assert select.current_option == CircuitPriority.NEVER.value
@@ -120,7 +120,7 @@ def test_a_select_whose_circuit_the_coordinator_lacks_starts_with_nothing_select
     coordinator.data = SpanPanelSnapshotFactory.create(circuits={})
 
     select = SpanPanelCircuitsSelect(
-        coordinator, CIRCUIT_PRIORITY_DESCRIPTION, decided, "id", "SPAN Panel"
+        coordinator, CIRCUIT_PRIORITY_DESCRIPTION, decided, "id"
     )
 
     assert (select.options, select.current_option) == ([], None)
@@ -208,7 +208,7 @@ def test_select_initial_install_in_circuit_numbers_mode_is_on_the_circuits_devic
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     assert select.name == "Circuit Priority"
@@ -234,7 +234,7 @@ def test_select_unnamed_friendly_mode_falls_back_to_the_tabs(hass: HomeAssistant
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     assert select.name == "Circuit Priority"
@@ -275,7 +275,7 @@ def test_select_existing_entity_uses_solar_fallback_name(hass: HomeAssistant) ->
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "pv-1", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "pv-1"
         )
 
     assert select.name == "Circuit Priority"
@@ -289,7 +289,7 @@ def test_select_available_false_when_panel_offline(hass: HomeAssistant) -> None:
     coordinator = _make_coordinator_with_circuit(hass)
     coordinator.panel_offline = True
 
-    select = SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel")
+    select = SpanPanelCircuitsSelect(coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id")
 
     assert select.available is False
 
@@ -305,7 +305,7 @@ def test_select_extra_state_attributes_include_tabs_and_voltage(hass: HomeAssist
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     assert select.extra_state_attributes == {"tabs": "tabs [1]", "voltage": 120}
@@ -323,7 +323,7 @@ def test_handle_coordinator_update_requests_reload_on_first_sync(hass: HomeAssis
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
         select.hass = MagicMock()
         select.async_write_ha_state = MagicMock()
@@ -348,7 +348,7 @@ def test_handle_coordinator_update_a_user_named_select_still_reloads(hass: HomeA
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     updated_circuit = replace(coordinator.data.circuits["id"], name="Renamed Kitchen")
@@ -383,7 +383,7 @@ def test_handle_coordinator_update_requests_reload_on_name_change(hass: HomeAssi
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     updated_circuit = replace(coordinator.data.circuits["id"], name="Renamed Kitchen")
@@ -417,7 +417,7 @@ def test_handle_coordinator_update_skips_when_circuit_missing_from_snapshot(
         mock_async_get.return_value = registry
 
         select = SpanPanelCircuitsSelect(
-            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id", "SPAN Panel"
+            coordinator, CIRCUIT_PRIORITY_DESCRIPTION, coordinator.data, "id"
         )
 
     # Simulate a partial snapshot missing this circuit
@@ -576,7 +576,6 @@ def test_select_circuit_numbers_entity_id_stable_after_reload(
             CIRCUIT_PRIORITY_DESCRIPTION,
             coordinator.data,
             "2",
-            "SPAN Panel",
         )
 
     assert select.name == "Circuit Priority"
@@ -597,7 +596,6 @@ def test_select_circuit_numbers_entity_id_stable_after_reload(
             CIRCUIT_PRIORITY_DESCRIPTION,
             coordinator.data,
             "2",
-            "SPAN Panel",
         )
 
     # The label, carried by original_name rather than the registry's `name`,
@@ -650,7 +648,6 @@ def test_select_circuit_numbers_entity_id_120v_single_tab(
             CIRCUIT_PRIORITY_DESCRIPTION,
             coordinator.data,
             "5",
-            "SPAN Panel",
         )
 
     assert select.name == "Circuit Priority"
@@ -696,7 +693,6 @@ def test_select_coordinator_update_circuit_numbers_requests_reload(
             CIRCUIT_PRIORITY_DESCRIPTION,
             coordinator.data,
             "2",
-            "SPAN Panel",
         )
 
     # Simulate a circuit name change from "Air Conditioner" to "Kitchen AC"

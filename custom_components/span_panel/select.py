@@ -117,7 +117,6 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         description: SpanPanelSelectEntityDescriptionWrapper,
         snapshot: SpanPanelSnapshot,
         circuit_id: str,
-        device_name: str,
     ) -> None:
         """Initialize the select.
 
@@ -138,7 +137,6 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         self.entity_description = description.entity_description
         self.description_wrapper = description
         self.id = circuit_id
-        self._device_name = device_name
 
         self._attr_unique_id = self._construct_select_unique_id(coordinator, snapshot, self.id)
 
@@ -376,7 +374,7 @@ class SpanPanelCircuitsSelect(SpanPanelEntity, SelectEntity):
         select_id: str,
     ) -> str:
         """Construct unique ID for select entities."""
-        return build_select_unique_id_for_entry(coordinator, snapshot, select_id, self._device_name)
+        return build_select_unique_id_for_entry(coordinator, snapshot, select_id)
 
 
 async def async_setup_entry(
@@ -397,18 +395,13 @@ async def async_setup_entry(
     coordinator = config_entry.runtime_data.coordinator
     snapshot: SpanPanelSnapshot = config_entry.runtime_data.setup_snapshot
 
-    # Get device name from config entry data
-    device_name = config_entry.data.get("device_name", config_entry.title)
-
     remove_withdrawn_controls(
         er.async_get(hass),
         config_entry.entry_id,
         "select",
         snapshot.circuits,
         circuit_has_a_priority_select,
-        lambda circuit_id: build_select_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, device_name
-        ),
+        lambda circuit_id: build_select_unique_id_for_entry(coordinator, snapshot, circuit_id),
     )
 
     entities: list[SpanPanelCircuitsSelect | AdoptedSelect] = []
@@ -422,7 +415,6 @@ async def async_setup_entry(
                 CIRCUIT_PRIORITY_DESCRIPTION,
                 snapshot,
                 circuit_id,
-                device_name,
             )
         )
 

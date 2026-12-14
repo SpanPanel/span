@@ -35,6 +35,7 @@ from .card_identity import (
 from .const import DOMAIN
 from .helpers import circuit_device_name
 from .id_builder import build_circuit_device_identifier, circuit_id_from_device_identifier
+from .naming import is_blank_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -176,7 +177,7 @@ def pv_device_ref(identifier: str, panel_identifier: str) -> PvDeviceRef | None:
 
 def snapshot_to_device_info(
     snapshot: SpanPanelSnapshot,
-    device_name: str | None = None,
+    device_name: str,
     host: str | None = None,
 ) -> DeviceInfo:
     """Convert a SpanPanelSnapshot to a Home Assistant device info object.
@@ -204,7 +205,7 @@ def snapshot_to_device_info(
         # "SPAN Panel" on a card whose whole job is saying which hardware this
         # is -- and the generic string remains for anything that publishes none.
         model=snapshot.model or "SPAN Panel",
-        name=device_name or "Span Panel",
+        name=device_name,
         sw_version=snapshot.firmware_version,
         hw_version=snapshot.hardware_version,
         configuration_url=configuration_url,
@@ -758,10 +759,28 @@ def device_display_name(device: AnyDeviceEntry) -> str | None:
     here rather than reading `name` -- which is how the card's title kept a
     panel's default name after the user renamed it.
 
+    A user's name that is blank, empty or spaces alone (`is_blank_name`), is
+    no name: Home Assistant takes any string as one, and it would show the
+    person nothing, so the integration's name is shown instead.
+
     Empty or None only for a device with neither, which each caller answers in
     its own way. A circuit's entities are named by `effective_circuit_device_name`
     instead, which falls back to the name the device is about to be given
-    rather than the one the registry holds.
+    rather than the one the registry holds. What Core composes an entity ID
+    from is `core_composed_device_name`, which keeps a blank user's name.
+    """
+    user_name = device.name_by_user
+    if user_name is not None and not is_blank_name(user_name):
+        return user_name
+    return device.name
+
+
+def core_composed_device_name(device: AnyDeviceEntry) -> str | None:
+    """Return the device name Core composes an entity ID from: the user's, else the integration's.
+
+    Core's own rule (`entity_registry`'s `name_by_user or name`), spaces alone
+    included, so an ID worked out here is the one Core would compose. Not a
+    name to show a person: that is `device_display_name`.
     """
     return device.name_by_user or device.name
 

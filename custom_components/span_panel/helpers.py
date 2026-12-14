@@ -33,7 +33,6 @@ from .entity_resolver import (  # noqa: F401
     construct_panel_unique_id_for_entry,
     construct_synthetic_unique_id_for_entry,
     entity_id_in_entry,
-    get_device_identifier_for_entry,
     resolve_evse_display_suffix,
 )
 from .id_builder import (  # noqa: F401
@@ -111,7 +110,6 @@ __all__ = [
     "construct_voltage_attribute",
     "detect_capabilities",
     "er",
-    "get_device_identifier_for_entry",
     "get_panel_entity_suffix",
     "get_suffix_from_sensor_key",
     "get_user_friendly_suffix",

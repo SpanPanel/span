@@ -203,9 +203,7 @@ class SpanPanelPanelStatus(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
         description: SpanPanelDataSensorEntityDescription,
     ) -> str:
         """Generate unique ID for panel data sensors."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the panel data status sensor."""
@@ -278,9 +276,7 @@ class SpanShedForecastSensor(
         description: SpanShedForecastSensorEntityDescription,
     ) -> str:
         """Generate unique ID for a shed-forecast sensor."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the shed-forecast sensor."""
@@ -351,9 +347,7 @@ class SpanPcsSensor(SpanSensorBase[SpanPcsSensorEntityDescription, SpanPcsSnapsh
         description: SpanPcsSensorEntityDescription,
     ) -> str:
         """Generate unique ID for a PCS sensor."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
         """Whether the snapshot carries a PCS: `has_pcs`, the gate these entities were created by."""
@@ -432,9 +426,7 @@ class SpanPanelStatus(SpanSensorBase[SpanPanelStatusSensorEntityDescription, Spa
         description: SpanPanelStatusSensorEntityDescription,
     ) -> str:
         """Generate unique ID for panel status sensors."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the panel status sensor."""
@@ -507,9 +499,7 @@ class SpanPanelBattery(
         description: SpanPanelBatterySensorEntityDescription,
     ) -> str:
         """Generate unique ID for battery sensors."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Get the data source for the battery sensor: the bound battery, or the batteries together."""
@@ -585,9 +575,7 @@ class SpanPanelPowerSensor(SpanSensorBase[SpanPanelDataSensorEntityDescription, 
     ) -> str:
         """Generate unique ID for panel power sensors."""
         entity_suffix = get_panel_entity_suffix(description.key)
-        return construct_synthetic_unique_id_for_entry(
-            self.coordinator, snapshot, entity_suffix, self._device_name
-        )
+        return construct_synthetic_unique_id_for_entry(self.coordinator, snapshot, entity_suffix)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the panel power sensor."""
@@ -750,9 +738,7 @@ class SpanPanelEnergySensor(
     ) -> str:
         """Generate unique ID for panel energy sensors."""
         entity_suffix = get_panel_entity_suffix(description.key)
-        return construct_synthetic_unique_id_for_entry(
-            self.coordinator, snapshot, entity_suffix, self._device_name
-        )
+        return construct_synthetic_unique_id_for_entry(self.coordinator, snapshot, entity_suffix)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the panel energy sensor."""
@@ -811,9 +797,7 @@ class SpanBessMetadataSensor(
         description: SpanBessMetadataSensorEntityDescription,
     ) -> str:
         """Generate unique ID for BESS metadata sensors."""
-        return build_bess_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return build_bess_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
         """Get the data source for the BESS metadata sensor: the bound battery, or the batteries together."""
@@ -872,7 +856,7 @@ class SpanBessUnitSensor(
     ) -> str:
         """Generate unique ID from the battery's key."""
         return build_bess_unit_unique_id_for_entry(
-            self.coordinator, snapshot, self._card.key, description.key, self._device_name
+            self.coordinator, snapshot, self._card.key, description.key
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanBatterySnapshot:
@@ -905,9 +889,7 @@ class SpanMidSensor(SpanSensorBase[SpanMidSensorEntityDescription, SpanMidSnapsh
         description: SpanMidSensorEntityDescription,
     ) -> str:
         """Generate unique ID for MID sensors."""
-        return build_mid_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return build_mid_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def _data_source_present(self, snapshot: SpanPanelSnapshot) -> bool:
         """Whether the snapshot carries a MID: `has_mid`, the gate these entities were created by."""
@@ -980,9 +962,7 @@ class SpanPVMetadataSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
         description: SpanPVMetadataSensorEntityDescription,
     ) -> str:
         """Generate unique ID for PV metadata sensors."""
-        return construct_panel_unique_id_for_entry(
-            self.coordinator, snapshot, description.key, self._device_name
-        )
+        return construct_panel_unique_id_for_entry(self.coordinator, snapshot, description.key)
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPVSnapshot:
         """Get the data source for the PV metadata sensor."""
@@ -1035,7 +1015,7 @@ class SpanPVInverterSensor(SpanSensorBase[SpanPVMetadataSensorEntityDescription,
     ) -> str:
         """Generate unique ID from the inverter's key."""
         return build_pv_inverter_unique_id_for_entry(
-            self.coordinator, snapshot, self._inverter_key, description.key, self._device_name
+            self.coordinator, snapshot, self._inverter_key, description.key
         )
 
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPVSnapshot:

@@ -130,11 +130,6 @@ class SpanSensorBase[T: SensorEntityDescription, D](SpanPanelEntity, SensorEntit
         if hasattr(description, "options") and description.options:
             self._attr_options = list(description.options)
 
-        # Get device name from config entry data
-        self._device_name = data_coordinator.config_entry.data.get(
-            "device_name", data_coordinator.config_entry.title
-        )
-
         self._attr_device_info = self._build_device_info(data_coordinator, snapshot)
 
         # Check if entity already exists in registry for name sync

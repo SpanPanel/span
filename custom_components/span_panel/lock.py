@@ -27,12 +27,13 @@ from span_panel_api import (
     SpanPanelSnapshot,
 )
 
-from .const import CONF_DEVICE_NAME, EVSE_LOCK_KEY, USE_CIRCUIT_NUMBERS
+from .const import EVSE_LOCK_KEY, USE_CIRCUIT_NUMBERS
 from .control_gate import ControlMode
 from .coordinator import SpanPanelCoordinator
 from .entity import SpanPanelEntity
 from .field_paths import FieldPathDeclarationMixin
 from .helpers import build_evse_unique_id_for_entry, resolve_evse_display_suffix
+from .naming import panel_device_name
 from .runtime import SpanPanelConfigEntry
 from .util import (
     EMPTY_EVSE,
@@ -93,12 +94,7 @@ class SpanEvseLock(SpanPanelEntity, LockEntity):
         self.entity_description = description
         self._description = description
 
-        panel_name = (
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            )
-            or "Span Panel"
-        )
+        panel_name = panel_device_name(data_coordinator.config_entry)
         evse = snapshot.evse.get(evse_id, EMPTY_EVSE)
         # Finds the charger again under its other key, should its serial arrive
         # or vanish in this session (`charger_for`).
@@ -125,9 +121,6 @@ class SpanEvseLock(SpanPanelEntity, LockEntity):
             snapshot,
             evse_id,
             description.key,
-            data_coordinator.config_entry.data.get(
-                CONF_DEVICE_NAME, data_coordinator.config_entry.title
-            ),
         )
         self._apply(evse)
 

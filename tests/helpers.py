@@ -354,7 +354,7 @@ async def added_circuit_switch(
     coordinator, entry = coordinator_stand_in(hass, snapshot)
     coordinator.client = AsyncMock()
     coordinator.async_request_refresh = AsyncMock()
-    switch = SpanPanelCircuitsSwitch(coordinator, snapshot, circuit.circuit_id, PANEL_NAME)
+    switch = SpanPanelCircuitsSwitch(coordinator, snapshot, circuit.circuit_id)
     await add_through_platform(hass, entry, "switch", switch)
     return coordinator, switch
 

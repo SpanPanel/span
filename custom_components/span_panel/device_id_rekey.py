@@ -131,6 +131,7 @@ from .runtime import SpanPanelConfigEntry
 from .util import (
     bess_unit_device_identifier,
     circuit_device,
+    device_display_name,
     evse_device_identifier,
     pv_inverter_device_identifier,
 )
@@ -612,7 +613,7 @@ class _CardMove:
         if card is not None:
             holder = _fed_card(device_registry, entry_id, new_identifier)
             if holder is not None:
-                holders.append(holder.name_by_user or holder.name or holder.id)
+                holders.append(device_display_name(holder) or holder.id)
         rows: list[tuple[str, str]] = []
         unique_ids = _UniqueIds.of(serial, {old_key: new_key}, kind.families, kind.extension_kinds)
         for domain, old_unique_id, new_unique_id in unique_ids.in_entry(entity_registry, entry_id):

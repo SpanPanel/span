@@ -1,0 +1,1066 @@
+{
+  "cards": [
+    [
+      "span_panel:nt-9874-s7rxt_bess",
+      "Garage Panel Battery"
+    ],
+    [
+      "span_panel:nt-9874-s7rxt_mid",
+      "Garage Panel Microgrid Interconnect"
+    ],
+    [
+      "span_panel:nt-9874-s7rxt_pv",
+      "Garage Panel Solar"
+    ],
+    [
+      "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "Garage Panel Solar Inverter (Commissioned PV System)"
+    ],
+    [
+      "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "Garage Panel Solar Inverter (Water-Heater)"
+    ]
+  ],
+  "devices": {
+    "span_panel:nt-9874-s7rxt": {
+      "name": "Garage Panel",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_bess": {
+      "name": "Garage Panel Battery",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7": {
+      "name": "Attic-Back-Outlet",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c": {
+      "name": "HVAC-Air-Handler",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f": {
+      "name": "Clothes-Dryer",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be": {
+      "name": "Espresso-Machine",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a": {
+      "name": "Shed-240VAC-Outlet",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f": {
+      "name": "Future-240VAC-1",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983": {
+      "name": "Commissioned PV System",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e": {
+      "name": "Cooktop/Stove",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c": {
+      "name": "HVAC-Heat-Pump",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544": {
+      "name": "Ovens",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865": {
+      "name": "Studio-HVAC",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808": {
+      "name": "Future-240VAC-2",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38": {
+      "name": "Kitchen-Outlets-1 & Outlets-2",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a": {
+      "name": "Wine Refrigerator",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd": {
+      "name": "HVAC-Heating-Coil",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2": {
+      "name": "Water-Heater",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_mid": {
+      "name": "Garage Panel Microgrid Interconnect",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_pv": {
+      "name": "Garage Panel Solar",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983": {
+      "name": "Garage Panel Solar Inverter (Commissioned PV System)",
+      "name_by_user": null
+    },
+    "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2": {
+      "name": "Garage Panel Solar Inverter (Water-Heater)",
+      "name_by_user": null
+    }
+  },
+  "entities": {
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_266eb903e50116147fb212879e812cd7_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "sensor.garage_panel_attic_back_outlet_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_31f1d56b0926276e04c84360b1a31a6c_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "sensor.garage_panel_hvac_air_handler_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_390351d21af25d6409aba2b210928f7f_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "sensor.garage_panel_clothes_dryer_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_48c572b0051eaddaf85e1c26ef0f52be_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "sensor.garage_panel_espresso_machine_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_56def60d3bbd177fc8856cca8713c05a_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "sensor.garage_panel_shed_240vac_outlet_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_704b457f76e9451eb44fbc8287e67f9f_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "sensor.garage_panel_future_240vac_1_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_8a562bd10fb843842670080af2bbb983_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_commissioned_pv_system_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_8a562bd10fb843842670080af2bbb983_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_commissioned_pv_system_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_8a562bd10fb843842670080af2bbb983_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_commissioned_pv_system_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_8a562bd10fb843842670080af2bbb983_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_commissioned_pv_system_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_8a562bd10fb843842670080af2bbb983_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_commissioned_pv_system_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_9498a44c930374d2ea1e9508c3def44e_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "sensor.garage_panel_cooktop_stove_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_a6f39ecc6a8bf3453b9487dba9581b2c_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "sensor.garage_panel_hvac_heat_pump_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_aa47c5f799def01ce9ed945a4200b544_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "sensor.garage_panel_ovens_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_battery_power": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_battery_power",
+      "original_name": "Battery Power"
+    },
+    "span_nt-9874-s7rxt_battery_power_flow": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_battery_power_flow",
+      "original_name": "Battery Power Flow"
+    },
+    "span_nt-9874-s7rxt_bess_communication_state": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_communication_state",
+      "original_name": "Communication State"
+    },
+    "span_nt-9874-s7rxt_bess_connected": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "binary_sensor.garage_panel_battery_bess_connected",
+      "original_name": "BESS Connected"
+    },
+    "span_nt-9874-s7rxt_bess_firmware_version": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_firmware_version",
+      "original_name": "Firmware Version"
+    },
+    "span_nt-9874-s7rxt_bess_meter_power": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_meter_power",
+      "original_name": "Meter Power"
+    },
+    "span_nt-9874-s7rxt_bess_model": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_model",
+      "original_name": "Model"
+    },
+    "span_nt-9874-s7rxt_bess_nameplate_capacity": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_nameplate_capacity",
+      "original_name": "Nameplate Capacity"
+    },
+    "span_nt-9874-s7rxt_bess_part_number": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_part_number",
+      "original_name": "Part Number"
+    },
+    "span_nt-9874-s7rxt_bess_serial_number": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_serial_number",
+      "original_name": "Serial Number"
+    },
+    "span_nt-9874-s7rxt_bess_soe_kwh": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_state_of_energy",
+      "original_name": "State of Energy"
+    },
+    "span_nt-9874-s7rxt_bess_vendor": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_vendor",
+      "original_name": "Vendor"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_c00a7e2e5d468da627d084071177d865_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "sensor.garage_panel_studio_hvac_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_c0161381e50e069b9fd063a0ca1df808_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "sensor.garage_panel_future_240vac_2_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_caff3023f569495b2a36bf9354a8cd38_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "sensor.garage_panel_kitchen_outlets_1_outlets_2_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_cb26f4260adebb7b71de48682618db0a_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "sensor.garage_panel_wine_refrigerator_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_current_power": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_current_power",
+      "original_name": "Current Power"
+    },
+    "span_nt-9874-s7rxt_current_run_config": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_current_run_config",
+      "original_name": "Current Run Config"
+    },
+    "span_nt-9874-s7rxt_doorState": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_door_state",
+      "original_name": "Door State"
+    },
+    "span_nt-9874-s7rxt_downstream_l1_current": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_downstream_l1_current",
+      "original_name": "Downstream L1 Current"
+    },
+    "span_nt-9874-s7rxt_downstream_l2_current": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_downstream_l2_current",
+      "original_name": "Downstream L2 Current"
+    },
+    "span_nt-9874-s7rxt_dsm_grid_state": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_dsm_grid_state",
+      "original_name": "DSM Grid State"
+    },
+    "span_nt-9874-s7rxt_dsm_state": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_dsm_state",
+      "original_name": "DSM State"
+    },
+    "span_nt-9874-s7rxt_eth0Link": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_ethernet_link",
+      "original_name": "Ethernet Link"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_f66769009923287a83be6740bd0bbfbd_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "sensor.garage_panel_hvac_heating_coil_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_breaker_rating",
+      "original_name": "Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_current": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_current",
+      "original_name": "Current"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_energy_consumed": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_consumed_energy",
+      "original_name": "Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_energy_net": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_net_energy",
+      "original_name": "Net Energy"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_energy_produced": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_produced_energy",
+      "original_name": "Produced Energy"
+    },
+    "span_nt-9874-s7rxt_f84ad966ee15cec0c359d151af8157e2_power": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_water_heater_power",
+      "original_name": "Power"
+    },
+    "span_nt-9874-s7rxt_feed_through_consumed_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_feed_through_consumed_energy",
+      "original_name": "Feed Through Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_feed_through_net_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_feed_through_net_energy",
+      "original_name": "Feed Through Net Energy"
+    },
+    "span_nt-9874-s7rxt_feed_through_power": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_feed_through_power",
+      "original_name": "Feed Through Power"
+    },
+    "span_nt-9874-s7rxt_feed_through_produced_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_feed_through_produced_energy",
+      "original_name": "Feed Through Produced Energy"
+    },
+    "span_nt-9874-s7rxt_gfe_override": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "button.garage_panel_gfe_override_grid_connected",
+      "original_name": "GFE Override: Grid Connected"
+    },
+    "span_nt-9874-s7rxt_grid_forming_entity": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_grid_forming_entity",
+      "original_name": "Grid Forming Entity"
+    },
+    "span_nt-9874-s7rxt_grid_islandable": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_grid_islandable",
+      "original_name": "Grid Islandable"
+    },
+    "span_nt-9874-s7rxt_grid_power_flow": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_grid_power",
+      "original_name": "Grid Power"
+    },
+    "span_nt-9874-s7rxt_l1_voltage": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_l1_voltage",
+      "original_name": "L1 Voltage"
+    },
+    "span_nt-9874-s7rxt_l2_voltage": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_l2_voltage",
+      "original_name": "L2 Voltage"
+    },
+    "span_nt-9874-s7rxt_main_breaker_rating": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_main_breaker_rating",
+      "original_name": "Main Breaker Rating"
+    },
+    "span_nt-9874-s7rxt_main_meter_consumed_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_main_meter_consumed_energy",
+      "original_name": "Main Meter Consumed Energy"
+    },
+    "span_nt-9874-s7rxt_main_meter_net_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_main_meter_net_energy",
+      "original_name": "Main Meter Net Energy"
+    },
+    "span_nt-9874-s7rxt_main_meter_produced_energy": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_main_meter_produced_energy",
+      "original_name": "Main Meter Produced Energy"
+    },
+    "span_nt-9874-s7rxt_main_relay_state": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_main_relay_state",
+      "original_name": "Main Relay State"
+    },
+    "span_nt-9874-s7rxt_mid_mid_grid_state": {
+      "device": "span_panel:nt-9874-s7rxt_mid",
+      "entity_id": "sensor.garage_panel_microgrid_interconnect_grid_state",
+      "original_name": "Grid State"
+    },
+    "span_nt-9874-s7rxt_panel_status": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_panel_status",
+      "original_name": "Panel Status"
+    },
+    "span_nt-9874-s7rxt_pcs_active": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_pcs_active",
+      "original_name": "PCS Active"
+    },
+    "span_nt-9874-s7rxt_pcs_binding_constraint": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_binding_constraint",
+      "original_name": "Binding Constraint"
+    },
+    "span_nt-9874-s7rxt_pcs_import_limit": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_import_limit",
+      "original_name": "Import Limit"
+    },
+    "span_nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983_pv_nameplate_capacity": {
+      "device": "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_solar_inverter_commissioned_pv_system_pv_nameplate_capacity",
+      "original_name": "PV Nameplate Capacity"
+    },
+    "span_nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983_pv_panel_link": {
+      "device": "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "binary_sensor.garage_panel_solar_inverter_commissioned_pv_system_pv_panel_link",
+      "original_name": "PV Panel Link"
+    },
+    "span_nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983_pv_power": {
+      "device": "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_solar_inverter_commissioned_pv_system_pv_power",
+      "original_name": "PV Power"
+    },
+    "span_nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983_pv_product": {
+      "device": "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_solar_inverter_commissioned_pv_system_pv_product",
+      "original_name": "PV Product"
+    },
+    "span_nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983_pv_vendor": {
+      "device": "span_panel:nt-9874-s7rxt_pv_8a562bd10fb843842670080af2bbb983",
+      "entity_id": "sensor.garage_panel_solar_inverter_commissioned_pv_system_pv_vendor",
+      "original_name": "PV Vendor"
+    },
+    "span_nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2_pv_nameplate_capacity": {
+      "device": "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_solar_inverter_water_heater_pv_nameplate_capacity",
+      "original_name": "PV Nameplate Capacity"
+    },
+    "span_nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2_pv_panel_link": {
+      "device": "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "binary_sensor.garage_panel_solar_inverter_water_heater_pv_panel_link",
+      "original_name": "PV Panel Link"
+    },
+    "span_nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2_pv_power": {
+      "device": "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_solar_inverter_water_heater_pv_power",
+      "original_name": "PV Power"
+    },
+    "span_nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2_pv_product": {
+      "device": "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_solar_inverter_water_heater_pv_product",
+      "original_name": "PV Product"
+    },
+    "span_nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2_pv_vendor": {
+      "device": "span_panel:nt-9874-s7rxt_pv_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "sensor.garage_panel_solar_inverter_water_heater_pv_vendor",
+      "original_name": "PV Vendor"
+    },
+    "span_nt-9874-s7rxt_pv_nameplate_capacity": {
+      "device": "span_panel:nt-9874-s7rxt_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_nameplate_capacity",
+      "original_name": "PV Nameplate Capacity"
+    },
+    "span_nt-9874-s7rxt_pv_panel_link": {
+      "device": "span_panel:nt-9874-s7rxt_pv",
+      "entity_id": "binary_sensor.garage_panel_solar_pv_panel_link",
+      "original_name": "PV Panel Link"
+    },
+    "span_nt-9874-s7rxt_pv_power": {
+      "device": "span_panel:nt-9874-s7rxt_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_power",
+      "original_name": "PV Power"
+    },
+    "span_nt-9874-s7rxt_pv_power_flow": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_pv_power_flow",
+      "original_name": "PV Power Flow"
+    },
+    "span_nt-9874-s7rxt_pv_product": {
+      "device": "span_panel:nt-9874-s7rxt_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_product",
+      "original_name": "PV Product"
+    },
+    "span_nt-9874-s7rxt_pv_vendor": {
+      "device": "span_panel:nt-9874-s7rxt_pv",
+      "entity_id": "sensor.garage_panel_solar_pv_vendor",
+      "original_name": "PV Vendor"
+    },
+    "span_nt-9874-s7rxt_relay_266eb903e50116147fb212879e812cd7": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "switch.garage_panel_attic_back_outlet_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_31f1d56b0926276e04c84360b1a31a6c": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "switch.garage_panel_hvac_air_handler_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_390351d21af25d6409aba2b210928f7f": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "switch.garage_panel_clothes_dryer_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_48c572b0051eaddaf85e1c26ef0f52be": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "switch.garage_panel_espresso_machine_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_56def60d3bbd177fc8856cca8713c05a": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "switch.garage_panel_shed_240vac_outlet_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_704b457f76e9451eb44fbc8287e67f9f": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "switch.garage_panel_future_240vac_1_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_9498a44c930374d2ea1e9508c3def44e": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "switch.garage_panel_cooktop_stove_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_a6f39ecc6a8bf3453b9487dba9581b2c": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "switch.garage_panel_hvac_heat_pump_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_aa47c5f799def01ce9ed945a4200b544": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "switch.garage_panel_ovens_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_c00a7e2e5d468da627d084071177d865": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "switch.garage_panel_studio_hvac_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_c0161381e50e069b9fd063a0ca1df808": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "switch.garage_panel_future_240vac_2_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_caff3023f569495b2a36bf9354a8cd38": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "switch.garage_panel_kitchen_outlets_1_outlets_2_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_cb26f4260adebb7b71de48682618db0a": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "switch.garage_panel_wine_refrigerator_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_f66769009923287a83be6740bd0bbfbd": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "switch.garage_panel_hvac_heating_coil_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_relay_f84ad966ee15cec0c359d151af8157e2": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "switch.garage_panel_water_heater_breaker",
+      "original_name": "Breaker"
+    },
+    "span_nt-9874-s7rxt_select_266eb903e50116147fb212879e812cd7": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_266eb903e50116147fb212879e812cd7",
+      "entity_id": "select.garage_panel_attic_back_outlet_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_31f1d56b0926276e04c84360b1a31a6c": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_31f1d56b0926276e04c84360b1a31a6c",
+      "entity_id": "select.garage_panel_hvac_air_handler_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_390351d21af25d6409aba2b210928f7f": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_390351d21af25d6409aba2b210928f7f",
+      "entity_id": "select.garage_panel_clothes_dryer_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_48c572b0051eaddaf85e1c26ef0f52be": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_48c572b0051eaddaf85e1c26ef0f52be",
+      "entity_id": "select.garage_panel_espresso_machine_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_56def60d3bbd177fc8856cca8713c05a": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_56def60d3bbd177fc8856cca8713c05a",
+      "entity_id": "select.garage_panel_shed_240vac_outlet_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_704b457f76e9451eb44fbc8287e67f9f": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_704b457f76e9451eb44fbc8287e67f9f",
+      "entity_id": "select.garage_panel_future_240vac_1_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_9498a44c930374d2ea1e9508c3def44e": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_9498a44c930374d2ea1e9508c3def44e",
+      "entity_id": "select.garage_panel_cooktop_stove_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_a6f39ecc6a8bf3453b9487dba9581b2c": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_a6f39ecc6a8bf3453b9487dba9581b2c",
+      "entity_id": "select.garage_panel_hvac_heat_pump_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_aa47c5f799def01ce9ed945a4200b544": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_aa47c5f799def01ce9ed945a4200b544",
+      "entity_id": "select.garage_panel_ovens_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_c00a7e2e5d468da627d084071177d865": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c00a7e2e5d468da627d084071177d865",
+      "entity_id": "select.garage_panel_studio_hvac_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_c0161381e50e069b9fd063a0ca1df808": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_c0161381e50e069b9fd063a0ca1df808",
+      "entity_id": "select.garage_panel_future_240vac_2_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_caff3023f569495b2a36bf9354a8cd38": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_caff3023f569495b2a36bf9354a8cd38",
+      "entity_id": "select.garage_panel_kitchen_outlets_1_outlets_2_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_cb26f4260adebb7b71de48682618db0a": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_cb26f4260adebb7b71de48682618db0a",
+      "entity_id": "select.garage_panel_wine_refrigerator_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_f66769009923287a83be6740bd0bbfbd": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f66769009923287a83be6740bd0bbfbd",
+      "entity_id": "select.garage_panel_hvac_heating_coil_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_select_f84ad966ee15cec0c359d151af8157e2": {
+      "device": "span_panel:nt-9874-s7rxt_circuit_f84ad966ee15cec0c359d151af8157e2",
+      "entity_id": "select.garage_panel_water_heater_circuit_priority",
+      "original_name": "Circuit Priority"
+    },
+    "span_nt-9874-s7rxt_shed_total_time_remaining": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_backup_time_remaining",
+      "original_name": "Backup Time Remaining"
+    },
+    "span_nt-9874-s7rxt_site_power": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_site_power",
+      "original_name": "Site Power"
+    },
+    "span_nt-9874-s7rxt_software_version": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_software_version",
+      "original_name": "Software Version"
+    },
+    "span_nt-9874-s7rxt_storage_battery_percentage": {
+      "device": "span_panel:nt-9874-s7rxt_bess",
+      "entity_id": "sensor.garage_panel_battery_battery_level",
+      "original_name": "Battery Level"
+    },
+    "span_nt-9874-s7rxt_time_to_priority_shed": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_time_to_priority_shed",
+      "original_name": "Time to Priority Shed"
+    },
+    "span_nt-9874-s7rxt_upstream_l1_current": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_upstream_l1_current",
+      "original_name": "Upstream L1 Current"
+    },
+    "span_nt-9874-s7rxt_upstream_l2_current": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_upstream_l2_current",
+      "original_name": "Upstream L2 Current"
+    },
+    "span_nt-9874-s7rxt_vendor_cloud": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "sensor.garage_panel_vendor_cloud",
+      "original_name": "Vendor Cloud"
+    },
+    "span_nt-9874-s7rxt_wlanLink": {
+      "device": "span_panel:nt-9874-s7rxt",
+      "entity_id": "binary_sensor.garage_panel_wi_fi_link",
+      "original_name": "Wi-Fi Link"
+    }
+  }
+}

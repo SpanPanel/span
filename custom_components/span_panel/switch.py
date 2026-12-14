@@ -84,7 +84,6 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
         coordinator: SpanPanelCoordinator,
         snapshot: SpanPanelSnapshot,
         circuit_id: str,
-        device_name: str,
     ) -> None:
         """Initialize the values.
 
@@ -101,7 +100,6 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
             raise ValueError(f"Circuit {circuit_id} not found")
 
         self._circuit_id: str = circuit_id
-        self._device_name = device_name
         self._attr_unique_id = self._construct_switch_unique_id(coordinator, snapshot, circuit_id)
 
         # On the circuit's own device, which carries the circuit's name. A
@@ -351,9 +349,7 @@ class SpanPanelCircuitsSwitch(SpanPanelEntity, SwitchEntity):
         circuit_id: str,
     ) -> str:
         """Construct unique ID for switch entities."""
-        return build_switch_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, self._device_name
-        )
+        return build_switch_unique_id_for_entry(coordinator, snapshot, circuit_id)
 
 
 class SpanPanelControlLockSwitch(SpanPanelEntity, SwitchEntity, RestoreEntity):
@@ -594,9 +590,6 @@ async def async_setup_entry(
     if policy.mode is ControlMode.DISABLED:
         return
 
-    # Get device name from config entry data
-    _device_name = config_entry.data.get("device_name", config_entry.title)
-
     entities: list[SpanPanelCircuitsSwitch | AdoptedSwitch | SpanPanelControlLockSwitch] = []
 
     if policy.lock_enabled:
@@ -614,15 +607,13 @@ async def async_setup_entry(
         "switch",
         snapshot.circuits,
         circuit_has_a_breaker_switch,
-        lambda circuit_id: build_switch_unique_id_for_entry(
-            coordinator, snapshot, circuit_id, _device_name
-        ),
+        lambda circuit_id: build_switch_unique_id_for_entry(coordinator, snapshot, circuit_id),
     )
 
     for circuit_id, circuit_data in snapshot.circuits.items():
         if not circuit_has_a_breaker_switch(circuit_data):
             continue
-        entities.append(SpanPanelCircuitsSwitch(coordinator, snapshot, circuit_id, _device_name))
+        entities.append(SpanPanelCircuitsSwitch(coordinator, snapshot, circuit_id))
 
     # Settable properties on devices this integration models nothing for.
     # Disabled and diagnostic like every adopted entity: the panel authorises the

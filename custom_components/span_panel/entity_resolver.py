@@ -102,7 +102,6 @@ def resolve_evse_display_suffix(
 def _get_device_identifier_for_unique_ids(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
-    device_name: str | None = None,
 ) -> str:
     """Return the panel serial used as the device segment in unique_ids."""
     serial: str = snapshot.serial_number
@@ -113,10 +112,9 @@ def construct_panel_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build panel unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_panel_unique_id(identifier, description_key)
 
 
@@ -125,10 +123,9 @@ def construct_circuit_unique_id_for_entry(
     snapshot: SpanPanelSnapshot,
     circuit_id: str,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build circuit unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_circuit_unique_id(identifier, circuit_id, description_key)
 
 
@@ -136,10 +133,9 @@ def build_switch_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     circuit_id: str,
-    device_name: str | None = None,
 ) -> str:
     """Build switch unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_switch_unique_id(identifier, circuit_id)
 
 
@@ -147,10 +143,9 @@ def build_select_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     select_id: str,
-    device_name: str | None = None,
 ) -> str:
     """Build select unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_select_unique_id(identifier, select_id)
 
 
@@ -158,10 +153,9 @@ def build_binary_sensor_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build binary_sensor unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_binary_sensor_unique_id(identifier, description_key)
 
 
@@ -169,10 +163,9 @@ def construct_synthetic_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     sensor_name: str,
-    device_name: str | None = None,
 ) -> str:
     """Build synthetic sensor unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return construct_synthetic_unique_id(identifier, sensor_name)
 
 
@@ -181,10 +174,9 @@ def build_evse_unique_id_for_entry(
     snapshot: SpanPanelSnapshot,
     evse_id: str,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build EVSE unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_evse_unique_id(identifier, evse_id, description_key)
 
 
@@ -193,10 +185,9 @@ def build_pv_inverter_unique_id_for_entry(
     snapshot: SpanPanelSnapshot,
     inverter_key: str,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build one inverter's unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_pv_inverter_unique_id(identifier, inverter_key, description_key)
 
 
@@ -204,10 +195,9 @@ def build_bess_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build BESS unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_bess_unique_id(identifier, description_key)
 
 
@@ -216,10 +206,9 @@ def build_bess_unit_unique_id_for_entry(
     snapshot: SpanPanelSnapshot,
     key: str,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build the unique_id of an entity on battery `key`'s own card, using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_bess_unit_unique_id(identifier, key, description_key)
 
 
@@ -227,17 +216,7 @@ def build_mid_unique_id_for_entry(
     coordinator: SpanPanelCoordinator,
     snapshot: SpanPanelSnapshot,
     description_key: str,
-    device_name: str | None = None,
 ) -> str:
     """Build MID unique_id using the panel serial from the snapshot."""
-    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
+    identifier = _get_device_identifier_for_unique_ids(coordinator, snapshot)
     return build_mid_unique_id(identifier, description_key)
-
-
-def get_device_identifier_for_entry(
-    coordinator: SpanPanelCoordinator,
-    snapshot: SpanPanelSnapshot,
-    device_name: str | None = None,
-) -> str:
-    """Public helper to get the per-entry device identifier used in unique_ids and storage."""
-    return _get_device_identifier_for_unique_ids(coordinator, snapshot, device_name)
