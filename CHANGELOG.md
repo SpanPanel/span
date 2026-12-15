@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [2.4.0] - Unreleased
+## [2.4.0] - 12/2026
 
 - **Upgrading keeps the entity ID, device and name of each entity you have.**
 
