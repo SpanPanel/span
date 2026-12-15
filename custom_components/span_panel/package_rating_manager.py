@@ -64,8 +64,16 @@ _STORAGE_KEY_PREFIX: Final = "span_panel_package_ratings"
 
 _NOTICE_ID: Final = "package_ratings_changed"
 
-_NOTICE_TITLE_FALLBACK: Final = "{panel}: ratings copied from the SPAN app removed"
-"""The notice's English title, used when a translation cannot be read, as `additions._FALLBACK` is."""
+_NOTICE_FALLBACK: Final[dict[str, str]] = {
+    "title": "{panel}: ratings copied from the SPAN app removed",
+    "intro": (
+        "{panel} changed something that ratings you copied from the SPAN app depend on, so "
+        "those ratings were removed. To review a circuit, open it in the Span Panel dashboard: "
+        "the ratings are in the circuit's **Monitoring** section, shown while monitoring is on "
+        "for that circuit."
+    ),
+}
+"""The notice's English title and opening, used when a translation cannot be read, as `extension._OVERFLOW_FALLBACK` is."""
 
 type FieldMetadataSource = Callable[[], Mapping[str, FieldMetadata] | None]
 """Reads the adapter's field metadata: the client's `field_metadata`, read on demand."""
@@ -505,13 +513,13 @@ class PackageRatingManager:
             for change in self._unacknowledged.values()
         ]
         panel = panel_label(self._hass, self._entry)
-        intro = text.get("intro", "").format(panel=panel)
-        message = "\n\n".join(filter(None, [intro, "\n".join(lines)]))
+        intro = (text.get("intro") or _NOTICE_FALLBACK["intro"]).format(panel=panel)
+        message = "\n\n".join([intro, "\n".join(lines)])
         notices.async_raise(
             self._hass,
             self._entry,
             _NOTICE_ID,
-            title=(text.get("title") or _NOTICE_TITLE_FALLBACK).format(panel=panel),
+            title=(text.get("title") or _NOTICE_FALLBACK["title"]).format(panel=panel),
             message=message,
         )
 

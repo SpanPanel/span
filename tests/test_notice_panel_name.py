@@ -19,8 +19,10 @@ import pytest
 from custom_components.span_panel.additions import _FALLBACK
 from custom_components.span_panel.extension import _OVERFLOW_FALLBACK
 from custom_components.span_panel.notices import read_translations
-from custom_components.span_panel.package_rating_manager import _NOTICE_TITLE_FALLBACK
-from custom_components.span_panel.solar_migration import _NOTICE_FALLBACK
+from custom_components.span_panel.package_rating_manager import (
+    _NOTICE_FALLBACK as _RATINGS_FALLBACK,
+)
+from custom_components.span_panel.solar_migration import _NOTICE_FALLBACK as _SOLAR_FALLBACK
 
 from .language_files import COMPONENT, TRANSLATED, placeholders, texts
 
@@ -83,8 +85,8 @@ def test_every_notice_s_opening_sentence_names_its_panel(
     [
         ("new_entities", {key: _FALLBACK[key] for key in ("title", "intro_one", "intro_many")}),
         ("extension_overflow", _OVERFLOW_FALLBACK),
-        ("package_ratings_changed", {"title": _NOTICE_TITLE_FALLBACK}),
-        ("solar_migration", _NOTICE_FALLBACK),
+        ("package_ratings_changed", _RATINGS_FALLBACK),
+        ("solar_migration", _SOLAR_FALLBACK),
     ],
     ids=lambda value: value if isinstance(value, str) else "",
 )
