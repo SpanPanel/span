@@ -70,6 +70,9 @@ See the README.md for an explanation of the new attributes.
   Battery or Solar device whose unit was replaced, while a device the panel still reports can't be deleted, since it would return at the next restart.
 - **A panel you add after renaming another panel's entry no longer takes that panel's name, which gave its entity IDs a `_2` ending.**
 - **The dashboard, the SPAN Panel card and its editor name each panel as you named it, and the dashboard and card show a rename without a reload.**
+- **Notifications and Repairs now name the panel they are about in their title**, by the name you gave the panel's device in Home Assistant, else its entry's
+  title, so the notices of several panels can be told apart.
+- **Downloading a panel's diagnostics no longer makes Home Assistant log warnings about blocking calls in the event loop.**
 
 ## [2.3.4] - 11/2026
 
