@@ -1385,6 +1385,29 @@ async def test_setup_refuses_a_flat_panel_and_raises_the_repair(
     assert issue.is_persistent is False
 
 
+async def test_the_refusal_names_the_panel_as_its_repair_does(
+    hass: HomeAssistant, panel_schema: AsyncMock
+) -> None:
+    """The entry's reason and the Repair, side by side in the UI, name the panel alike.
+
+    By its label: here the user's name for the panel's device, over the title.
+    """
+    entry = _installed_entry()
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "sp3-setup-001")}, name="SPAN Panel"
+    )
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Garage Panel")
+    panel_schema.return_value = FLAT_PANEL_SCHEMA
+
+    assert await _boot(hass, entry, _panel_with_model("MAIN_32")) is False
+
+    issue = _flat_firmware_issue(hass)
+    assert issue is not None
+    assert entry.error_reason_translation_placeholders == {"panel": "Garage Panel"}
+    assert issue.translation_placeholders == {"panel": "Garage Panel"}
+
+
 async def test_a_refused_panel_recovers_on_its_own(
     hass: HomeAssistant, panel_schema: AsyncMock
 ) -> None:

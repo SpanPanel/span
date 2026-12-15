@@ -143,7 +143,7 @@ from .hardware_repairs import (
 from .http_client import async_get_http_client
 from .leaf_repairs import async_clear_leaf_name_mismatch, async_raise_leaf_name_mismatch
 from .migrations import CURRENT_CONFIG_VERSION, async_migrate_entry  # noqa: F401
-from .naming import is_blank_name, panel_device_name, unused_panel_name
+from .naming import is_blank_name, panel_device_name, panel_label, unused_panel_name
 from .notices import async_forget, async_restore
 from .options import SNAPSHOT_UPDATE_INTERVAL
 from .package_rating_manager import async_forget_package_ratings
@@ -383,12 +383,14 @@ def _async_refuse_flat_firmware(
     firmware update on the panel, and the retry is what notices it, clearing the
     Repair as it sets up. Returned rather than raised, so each place that finds
     a flat panel raises it itself, chained to the error it caught where it has one.
+    The reason names the panel as the Repair beside it does (`panel_label`):
+    the title alone is blank before setup retitles a blank one.
     """
     async_raise_flat_firmware(hass, entry)
     return ConfigEntryNotReady(
         translation_domain=DOMAIN,
         translation_key=FLAT_FIRMWARE_TRANSLATION_KEY,
-        translation_placeholders={"panel": entry.title},
+        translation_placeholders={"panel": panel_label(hass, entry)},
     )
 
 
