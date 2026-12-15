@@ -11,6 +11,7 @@ cannot render a placeholder it was not given.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -18,11 +19,14 @@ import pytest
 
 from .language_files import COMPONENT, TRANSLATED, placeholders, texts
 
-_LEGACY_ISSUES: Final = frozenset({"breaker_switch_in_area"})
+_LEGACY_ISSUES: Final[Mapping[str, frozenset[str]]] = {
+    "breaker_switch_in_area": frozenset({"switch", "area"}),
+}
 """Issue texts kept only for Repairs an earlier release raised, which stand without `{panel}`.
 
-Persistent, so Home Assistant restores each with the placeholders it was
-raised with. Nothing raises them any more.
+Each with the placeholders the earlier release raised it with. Persistent,
+so Home Assistant restores each with those, and the frontend cannot render a
+placeholder it was not given. Nothing raises them any more.
 """
 
 _LANGUAGE_FILES: Final = (
@@ -49,6 +53,25 @@ def test_every_issue_raised_names_its_panel_in_its_title(language_file: Path) ->
     assert sorted(key for key, title in titles.items() if "{panel}" not in title) == sorted(
         _LEGACY_ISSUES
     )
+
+
+@pytest.mark.parametrize("language_file", _LANGUAGE_FILES, ids=lambda path: path.name)
+def test_every_legacy_text_names_only_what_its_standing_repairs_carry(
+    language_file: Path,
+) -> None:
+    """A standing legacy Repair renders every text of its key, title and description alike."""
+    legacy_texts = {
+        location: text
+        for location, text in _issue_texts(language_file).items()
+        if location[1] in _LEGACY_ISSUES
+    }
+
+    assert {location[1] for location in legacy_texts} == set(_LEGACY_ISSUES)
+    assert [
+        location
+        for location, text in legacy_texts.items()
+        if not set(placeholders(text)) <= _LEGACY_ISSUES[location[1]]
+    ] == []
 
 
 @pytest.mark.parametrize("language_file", _LANGUAGE_FILES, ids=lambda path: path.name)

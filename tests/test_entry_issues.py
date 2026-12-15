@@ -75,6 +75,7 @@ from custom_components.span_panel.schema_validation import SchemaFindings, UnitM
 
 from .conftest import recording_unlinked_issues
 from .factories import SpanPanelSnapshotFactory
+from .language_files import COMPONENT, TRANSLATED, placeholders, texts
 
 _PACKAGE: Final = Path(__file__).resolve().parent.parent / "custom_components" / "span_panel"
 _STRINGS: Final = _PACKAGE / "strings.json"
@@ -305,6 +306,43 @@ async def test_two_panels_issues_of_one_kind_name_each_its_own_panel(
         EntryIssue.FLAT_FIRMWARE.issue_id("entry-first"): "SPAN Panel entry-first",
         EntryIssue.FLAT_FIRMWARE.issue_id("entry-second"): "SPAN Panel entry-second",
     }
+
+
+_ISSUE_LANGUAGE_FILES: Final = (
+    COMPONENT / "strings.json",
+    *(COMPONENT / "translations" / f"{language}.json" for language in TRANSLATED),
+)
+
+
+async def test_every_kind_raised_is_given_each_placeholder_its_text_names(
+    hass: HomeAssistant,
+) -> None:
+    """The frontend renders a placeholder it was not given as a translation error.
+
+    Each issue's title and description, in every language, against the
+    placeholders it is raised with. A text that names one its raiser does not
+    supply, `{panel}` added to a key whose standing issues were raised without
+    it among them, fails here.
+    """
+    entry = _entry(hass, "entry-placeholders")
+    named = {
+        (language_file.name, location[1]): set(placeholders(text))
+        for language_file in _ISSUE_LANGUAGE_FILES
+        for location, text in texts(language_file).items()
+        if location[0] == "issues" and location[2:] in {("title",), ("description",)}
+    }
+
+    unsupplied: dict[tuple[str, str], set[str]] = {}
+    for raise_one in _raisers(hass, entry):
+        raise_one()
+        for issue in _issues(hass):
+            assert issue.translation_key is not None
+            supplied = (issue.translation_placeholders or {}).keys()
+            for (language, key), names in named.items():
+                if key == issue.translation_key and names - supplied:
+                    unsupplied[language, key] = names - supplied
+
+    assert unsupplied == {}
 
 
 _ISSUE_REGISTRY: Final = "homeassistant.helpers.issue_registry"
