@@ -103,12 +103,22 @@ from .const import DOMAIN
 from .entity_resolver import entity_id_in_entry
 from .entry_issues import EntryIssue, EntryIssueFamily, async_create_entry_issue
 from .id_builder import build_switch_unique_id
-from .notice_text import area_name, distinct, lines_kept, markdown_list, one_line, panel_name
+from .notice_text import area_name, distinct, lines_kept, markdown_list, one_line
 from .runtime import SpanPanelConfigEntry
 
 _TRANSLATION_KEY: Final = "circuit_devices_converted"
 
-_BREAKER_SWITCH_AREA_TRANSLATION_KEY: Final = "breaker_switch_in_area"
+_BREAKER_SWITCH_AREA_TRANSLATION_KEY: Final = "breaker_switch_in_area_on_panel"
+"""The text a breaker switch notice is raised with, whose title names the panel.
+
+Not `breaker_switch_in_area`, the text releases before 2.4.0 raised it with:
+the notice is persistent, so Home Assistant restores one standing from then
+with the placeholders it was raised with, which hold no `panel`, and the
+frontend cannot render a placeholder it was not given. That text stays in
+`strings.json` for those, worded as it was; nothing raises it, and one
+moved to its switch's new id is raised again under this text
+(`async_rekey_circuit_ids`).
+"""
 
 _RENAMED: Final = "renamed"
 _AREA_CHANGES: Final = "area_changes"
@@ -139,7 +149,9 @@ def async_rekey_circuit_ids(
     A notice's id carries the switch's unique id, which the device-id migration
     re-keys. A notice follows its switch: where the switch now carries the new
     unique id, re-keyed from the old one, the same notice is raised again
-    under the new id -- its severity, persistence, text and data copied --
+    under the new id -- its severity, persistence, placeholders and data
+    copied, under the text that names the panel, since raising it supplies
+    one, though 2.3.x raised it under the text that does not --
     ignored again if the user had ignored it, and the old one deleted. Its
     `created` becomes now, and an ignored one's `dismissed_version` the
     running Home Assistant version. Read from the registry as it stands, so a
@@ -164,12 +176,7 @@ def async_rekey_circuit_ids(
         old_switch = build_switch_unique_id(serial, old_id)
         old_issue_id = breaker_switch_area_issue_id(entry.entry_id, old_switch)
         issue = registry.async_get_issue(DOMAIN, old_issue_id)
-        if (
-            issue is None
-            or issue.is_fixable is None
-            or issue.severity is None
-            or issue.translation_key is None
-        ):
+        if issue is None or issue.is_fixable is None or issue.severity is None:
             # None, or one Home Assistant restored without what raising it
             # again needs: a notice is persistent, so it always has it.
             continue
@@ -188,7 +195,7 @@ def async_rekey_circuit_ids(
             is_fixable=issue.is_fixable,
             is_persistent=issue.is_persistent,
             severity=issue.severity,
-            translation_key=issue.translation_key,
+            translation_key=_BREAKER_SWITCH_AREA_TRANSLATION_KEY,
             translation_placeholders=issue.translation_placeholders,
             data=issue.data,
         )
@@ -280,10 +287,7 @@ def async_raise_conversion_notice(
         is_persistent=True,
         severity=ir.IssueSeverity.WARNING,
         translation_key=_TRANSLATION_KEY,
-        translation_placeholders={
-            "panel": panel_name(hass, entry),
-            **{listed: markdown_list(lines) for listed, lines in lists.items()},
-        },
+        translation_placeholders={listed: markdown_list(lines) for listed, lines in lists.items()},
         data={
             "entry_id": entry.entry_id,
             **{listed: "\n".join(lines) for listed, lines in lists.items()},

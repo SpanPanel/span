@@ -94,11 +94,7 @@ def async_raise_leaf_name_mismatch(
             is_persistent=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key=_NAMED_TRANSLATION_KEY,
-            translation_placeholders={
-                "panel": entry.title,
-                "host": mismatch.host,
-                "leaf_names": leaf_names,
-            },
+            translation_placeholders={"host": mismatch.host, "leaf_names": leaf_names},
         )
         return
 
@@ -117,10 +113,7 @@ def async_raise_leaf_name_mismatch(
         is_persistent=False,
         severity=ir.IssueSeverity.WARNING,
         translation_key=_UNNAMED_TRANSLATION_KEY,
-        translation_placeholders={
-            "panel": entry.title,
-            "host": mismatch.host,
-        },
+        translation_placeholders={"host": mismatch.host},
     )
 
 

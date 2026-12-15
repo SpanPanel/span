@@ -36,8 +36,11 @@ _TRANSLATED = [language for language in _LANGUAGE_FILES if language != "en"]
 
 _CONVERTED_TITLE = ("issues", "circuit_devices_converted", "title")
 _CONVERTED = ("issues", "circuit_devices_converted", "description")
-_SWITCH_TITLE = ("issues", "breaker_switch_in_area", "title")
-_SWITCH = ("issues", "breaker_switch_in_area", "description")
+_SWITCH_TITLE = ("issues", "breaker_switch_in_area_on_panel", "title")
+_SWITCH = ("issues", "breaker_switch_in_area_on_panel", "description")
+_LEGACY_SWITCH_TITLE = ("issues", "breaker_switch_in_area", "title")
+_LEGACY_SWITCH = ("issues", "breaker_switch_in_area", "description")
+"""The text releases before 2.4.0 raised the breaker switch notice with, kept for the ones standing."""
 
 _NAMING_HELP = (
     "config",
@@ -51,7 +54,7 @@ _CIRCUIT_NAMES = ("selector", "entity_naming_pattern", "options", "friendly_name
 _CIRCUIT_NUMBERS = ("selector", "entity_naming_pattern", "options", "circuit_numbers")
 
 _APPROVED_ENGLISH: dict[tuple[str, ...], str] = {
-    _CONVERTED_TITLE: "SPAN Panel circuits now have their own devices",
+    _CONVERTED_TITLE: "{panel}: circuits now have their own devices",
     _CONVERTED: (
         "Each circuit of {panel} is now a device of its own under the panel, named by the"
         " circuit's name in the SPAN app, and its entities are named by what they measure,"
@@ -71,8 +74,16 @@ _APPROVED_ENGLISH: dict[tuple[str, ...], str] = {
         " `device_entities`, now see the circuit's device instead of the panel. Dismiss this"
         " notice once you have read it."
     ),
-    _SWITCH_TITLE: "SPAN Panel breaker switch joined an area",
+    _SWITCH_TITLE: "{panel}: a breaker switch joined an area",
     _SWITCH: (
+        "{switch} is a new breaker switch on a circuit whose device is in {area}, so the"
+        " switch is in {area} too. An area-wide action, such as turning off everything in"
+        " {area}, now turns this breaker off. To keep it out of such actions, give the switch"
+        " a different area of its own or remove the area from its circuit's device. Dismiss"
+        " this notice once you have read it."
+    ),
+    _LEGACY_SWITCH_TITLE: "SPAN Panel breaker switch joined an area",
+    _LEGACY_SWITCH: (
         "{switch} is a new breaker switch on a circuit whose device is in {area}, so the"
         " switch is in {area} too. An area-wide action, such as turning off everything in"
         " {area}, now turns this breaker off. To keep it out of such actions, give the switch"
@@ -89,7 +100,14 @@ _APPROVED_ENGLISH: dict[tuple[str, ...], str] = {
     _CIRCUIT_NUMBERS: "Circuit numbers (e.g., span_panel_circuit_15_power)",
 }
 
-_NOTICE_TEXTS = [_CONVERTED_TITLE, _CONVERTED, _SWITCH_TITLE, _SWITCH]
+_NOTICE_TEXTS = [
+    _CONVERTED_TITLE,
+    _CONVERTED,
+    _SWITCH_TITLE,
+    _SWITCH,
+    _LEGACY_SWITCH_TITLE,
+    _LEGACY_SWITCH,
+]
 _NAMING_TEXTS = [_NAMING_HELP, _NAMING_STEP, _CIRCUIT_NAMES, _CIRCUIT_NUMBERS]
 
 _HOW_TO_ENABLE = (

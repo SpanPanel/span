@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable
 import itertools
+import json
 import logging
 from pathlib import Path
 import re
@@ -20,7 +21,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from homeassistant.config_entries import ConfigEntryDisabler
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers import (
+    device_registry as dr,
+    entity_registry as er,
+    issue_registry as ir,
+)
 from homeassistant.setup import async_setup_component
 from homeassistant.util.ulid import ulid_now
 from homeassistant.util.uuid import random_uuid_hex
@@ -70,8 +75,10 @@ from custom_components.span_panel.schema_validation import SchemaFindings, UnitM
 
 from .conftest import recording_unlinked_issues
 from .factories import SpanPanelSnapshotFactory
+from .language_files import COMPONENT, TRANSLATED, placeholders, texts
 
 _PACKAGE: Final = Path(__file__).resolve().parent.parent / "custom_components" / "span_panel"
+_STRINGS: Final = _PACKAGE / "strings.json"
 
 _RETIRED: Final[frozenset[EntryIssue | EntryIssueFamily]] = frozenset(
     {EntryIssue.RETIRED_EBUS_UPGRADE, EntryIssueFamily.RETIRED_NEW_ENTITIES}
@@ -195,13 +202,11 @@ def test_an_entry_id_holding_an_underscore_would_share_another_entry_s_family_id
 # ---------- raising ----------
 
 
-async def test_every_kind_raised_is_linked_to_its_entry(hass: HomeAssistant) -> None:
-    """Each place an issue is raised links it, so Home Assistant owns its lifetime.
+def _raisers(hass: HomeAssistant, entry: MockConfigEntry) -> tuple[Callable[[], None], ...]:
+    """Each place the integration raises an issue, for one entry, in an order every one is left standing.
 
-    Every kind is raised the way the integration raises it, and every kind not
-    retired must be among them: a new kind has to be added here to pass.
+    Every kind not retired is among them: a new kind has to be added here.
     """
-    entry = _entry(hass, "entry-linked")
     row = er.async_get(hass).async_get_or_create(
         "sensor", DOMAIN, "uid-new", config_entry=entry, original_name="New"
     )
@@ -213,7 +218,7 @@ async def test_every_kind_raised_is_linked_to_its_entry(hass: HomeAssistant) -> 
     affected = {"circuit.instant_power_w": ["sensor.a"], "panel.l1_voltage": ["sensor.v"]}
     # The name mismatch is raised after the CA-changed and untrusted-TLS Repairs,
     # because each of those takes a standing one down.
-    raisers: tuple[Callable[[], None], ...] = (
+    return (
         lambda: async_raise_unvalidated_hardware(
             hass, entry, RefusedHardware(version="9.9", model="OTHER_MODEL")
         ),
@@ -233,20 +238,111 @@ async def test_every_kind_raised_is_linked_to_its_entry(hass: HomeAssistant) -> 
             hass,
             entry,
             switch_entity_id="switch.kitchen_breaker",
-            switch_unique_id="span_sp3-entry-linked_relay_1",
+            switch_unique_id=f"span_{entry.unique_id}_relay_1",
             area_name="Kitchen",
         ),
         lambda: async_sync_schema_issues(hass, entry, findings, affected),
     )
 
+
+async def test_every_kind_raised_is_linked_to_its_entry(hass: HomeAssistant) -> None:
+    """Each place an issue is raised links it, so Home Assistant owns its lifetime.
+
+    Every kind is raised the way the integration raises it, and every kind not
+    retired must be among them: a new kind has to be added to `_raisers` to pass.
+    """
+    entry = _entry(hass, "entry-linked")
+
     raised: set[EntryIssue | EntryIssueFamily | None] = set()
-    for raise_one in raisers:
+    for raise_one in _raisers(hass, entry):
         raise_one()
         for issue in _issues(hass):
             assert issue.config_entry_id == entry.entry_id, issue.issue_id
             raised.add(_kind_of(issue.issue_id, entry.entry_id))
 
     assert raised == {*EntryIssue, *EntryIssueFamily} - _RETIRED
+
+
+def _issue_title(translation_key: str) -> str:
+    strings = json.loads(_STRINGS.read_text(encoding="utf-8"))
+    title = strings["issues"][translation_key]["title"]
+    assert isinstance(title, str)
+    return title
+
+
+async def test_every_kind_raised_names_its_panel_in_its_title(hass: HomeAssistant) -> None:
+    """Fourteen panels raising one kind each list fourteen titles, so each title names its panel.
+
+    By the panel's label (`panel_label`): here the user's name for the panel's
+    device, which wins over the entry's title. Supplied by
+    `async_create_entry_issue` for every kind, so no raiser can leave it out.
+    """
+    entry = _entry(hass, "entry-named")
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.unique_id)}, name="SPAN Panel"
+    )
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Garage Panel")
+
+    for raise_one in _raisers(hass, entry):
+        raise_one()
+        for issue in _issues(hass):
+            assert issue.translation_key is not None
+            assert issue.translation_placeholders is not None
+            assert issue.translation_placeholders["panel"] == "Garage Panel", issue.issue_id
+            assert "{panel}" in _issue_title(issue.translation_key), issue.translation_key
+
+
+async def test_two_panels_issues_of_one_kind_name_each_its_own_panel(
+    hass: HomeAssistant,
+) -> None:
+    first, second = _entry(hass, "entry-first"), _entry(hass, "entry-second")
+
+    async_raise_flat_firmware(hass, first)
+    async_raise_flat_firmware(hass, second)
+
+    assert {
+        issue.issue_id: (issue.translation_placeholders or {})["panel"] for issue in _issues(hass)
+    } == {
+        EntryIssue.FLAT_FIRMWARE.issue_id("entry-first"): "SPAN Panel entry-first",
+        EntryIssue.FLAT_FIRMWARE.issue_id("entry-second"): "SPAN Panel entry-second",
+    }
+
+
+_ISSUE_LANGUAGE_FILES: Final = (
+    COMPONENT / "strings.json",
+    *(COMPONENT / "translations" / f"{language}.json" for language in TRANSLATED),
+)
+
+
+async def test_every_kind_raised_is_given_each_placeholder_its_text_names(
+    hass: HomeAssistant,
+) -> None:
+    """The frontend renders a placeholder it was not given as a translation error.
+
+    Each issue's title and description, in every language, against the
+    placeholders it is raised with. A text that names one its raiser does not
+    supply, `{panel}` added to a key whose standing issues were raised without
+    it among them, fails here.
+    """
+    entry = _entry(hass, "entry-placeholders")
+    named = {
+        (language_file.name, location[1]): set(placeholders(text))
+        for language_file in _ISSUE_LANGUAGE_FILES
+        for location, text in texts(language_file).items()
+        if location[0] == "issues" and location[2:] in {("title",), ("description",)}
+    }
+
+    unsupplied: dict[tuple[str, str], set[str]] = {}
+    for raise_one in _raisers(hass, entry):
+        raise_one()
+        for issue in _issues(hass):
+            assert issue.translation_key is not None
+            supplied = (issue.translation_placeholders or {}).keys()
+            for (language, key), names in named.items():
+                if key == issue.translation_key and names - supplied:
+                    unsupplied[language, key] = names - supplied
+
+    assert unsupplied == {}
 
 
 _ISSUE_REGISTRY: Final = "homeassistant.helpers.issue_registry"

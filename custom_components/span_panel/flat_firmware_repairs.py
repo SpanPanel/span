@@ -55,7 +55,7 @@ def flat_firmware_issue_id(entry_id: str) -> str:
 
 @callback
 def async_raise_flat_firmware(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Raise the Repair, naming the panel by its entry's title."""
+    """Raise the Repair, which names the panel (`async_create_entry_issue`)."""
     async_create_entry_issue(
         hass,
         entry,
@@ -64,7 +64,6 @@ def async_raise_flat_firmware(hass: HomeAssistant, entry: ConfigEntry) -> None:
         is_persistent=False,
         severity=ir.IssueSeverity.ERROR,
         translation_key=FLAT_FIRMWARE_TRANSLATION_KEY,
-        translation_placeholders={"panel": entry.title},
         data={"entry_id": entry.entry_id},
     )
 

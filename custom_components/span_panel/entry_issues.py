@@ -15,7 +15,8 @@ while its entry is disabled.
   rather than an id, builds the id from the entry it is given, and links the
   issue to that entry. So every id carries its entry's, and no issue is raised
   unlinked: Home Assistant writes the link it is given each time an issue is
-  raised again, so a single call without it would unlink the issue.
+  raised again, so a single call without it would unlink the issue. It also
+  names the panel, so every issue's title can say which panel it is about.
 - **Swept at removal for what an older release raised.** Issues from before
   they were linked stand unlinked until they are raised again, and Home
   Assistant never deletes an unlinked issue; `async_clear_unlinked_issues`
@@ -32,6 +33,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
+from .naming import panel_label
 
 
 class EntryIssue(StrEnum):
@@ -135,6 +137,12 @@ def async_create_entry_issue(
     `issue` is the kind, or a family's issue for one key
     (`EntryIssueFamily.for_key`); its id is built here from the entry's.
 
+    The `panel` placeholder is supplied here, the panel's label
+    (`naming.panel_label`), over any the caller passes: several panels raise
+    the same kinds, and each issue's title names its own. It is read as the
+    issue is raised, and an issue raised again takes the label then. The id
+    never carries it, so renaming a panel revives no dismissed issue.
+
     Home Assistant refuses to link an issue to an entry it does not know, so a
     caller that can outlive its entry asks `entry_removed` first.
     """
@@ -148,7 +156,10 @@ def async_create_entry_issue(
         is_persistent=is_persistent,
         severity=severity,
         translation_key=translation_key,
-        translation_placeholders=translation_placeholders,
+        translation_placeholders={
+            **(translation_placeholders or {}),
+            "panel": panel_label(hass, entry),
+        },
     )
 
 

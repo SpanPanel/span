@@ -190,6 +190,7 @@ async def test_unit_mismatch_raises_its_own_issue(hass, entry) -> None:
         "schema_unit": "kV",
         "count": "1",
         "examples": "sensor.voltage",
+        "panel": "Mock Title",
     }
 
 
@@ -628,9 +629,7 @@ async def test_the_retired_upgrade_repair_is_cleared_from_an_upgraded_install(ha
 
 
 @pytest.mark.unlinked_issues_allowed
-async def test_clearing_the_retired_upgrade_repair_leaves_another_panels_alone(
-    hass, entry
-) -> None:
+async def test_clearing_the_retired_upgrade_repair_leaves_another_panels_alone(hass, entry) -> None:
     """Two panels share the domain, and one being cleared is not both."""
     other = MockConfigEntry(domain=DOMAIN, data={}, unique_id="abc456")
     other.add_to_hass(hass)

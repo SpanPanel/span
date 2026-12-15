@@ -1101,7 +1101,11 @@ async def test_unknown_with_another_model_is_refused(hass: HomeAssistant, panel_
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
     assert issue.translation_key == "unvalidated_hardware"
-    assert issue.translation_placeholders == {"version": "UNKNOWN", "model": "OTHER_MODEL"}
+    assert issue.translation_placeholders == {
+        "version": "UNKNOWN",
+        "model": "OTHER_MODEL",
+        "panel": "sp3-setup-001",
+    }
     assert issue.severity is ir.IssueSeverity.ERROR
     assert issue.is_fixable is False
 
@@ -1140,7 +1144,11 @@ async def test_an_unlisted_hardware_version_is_refused(
     panel.forward.assert_not_awaited()
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
-    assert issue.translation_placeholders == {"version": version, "model": "OTHER_MODEL"}
+    assert issue.translation_placeholders == {
+        "version": version,
+        "model": "OTHER_MODEL",
+        "panel": "sp3-setup-001",
+    }
 
 
 async def test_a_later_successful_setup_clears_the_repair(hass: HomeAssistant, panel_status: AsyncMock) -> None:
@@ -1250,7 +1258,7 @@ async def test_a_refused_panel_with_no_model_is_named_without_one(
     issue = _unvalidated_hardware_issue(hass)
     assert issue is not None
     assert issue.translation_key == "unvalidated_hardware_no_model"
-    assert issue.translation_placeholders == {"version": "9.9"}
+    assert issue.translation_placeholders == {"version": "9.9", "panel": "sp3-setup-001"}
 
 
 async def test_a_refused_setup_logs_one_error_naming_the_hardware(
@@ -1375,6 +1383,59 @@ async def test_setup_refuses_a_flat_panel_and_raises_the_repair(
     assert issue.severity is ir.IssueSeverity.ERROR
     assert issue.is_fixable is False
     assert issue.is_persistent is False
+
+
+async def test_the_refusal_names_the_panel_as_its_repair_does(
+    hass: HomeAssistant, panel_schema: AsyncMock
+) -> None:
+    """The entry's reason and the Repair, side by side in the UI, name the panel alike.
+
+    By its label: here the user's name for the panel's device, over the title.
+    """
+    entry = _installed_entry()
+    entry.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, "sp3-setup-001")}, name="SPAN Panel"
+    )
+    dr.async_get(hass).async_update_device(device.id, name_by_user="Garage Panel")
+    panel_schema.return_value = FLAT_PANEL_SCHEMA
+
+    assert await _boot(hass, entry, _panel_with_model("MAIN_32")) is False
+
+    issue = _flat_firmware_issue(hass)
+    assert issue is not None
+    assert entry.error_reason_translation_placeholders == {"panel": "Garage Panel"}
+    assert issue.translation_placeholders == {"panel": "Garage Panel"}
+
+
+@pytest.mark.parametrize(
+    ("title", "named"),
+    [("", "Span Panel"), ("   ", "Span Panel"), ("sp3-setup-001", "SPAN Panel")],
+    ids=["empty", "spaces", "serial"],
+)
+async def test_a_panel_refused_at_its_first_setup_is_named_in_its_repair(
+    hass: HomeAssistant, panel_schema: AsyncMock, title: str, named: str
+) -> None:
+    """Setup names an untitled entry before anything it refuses raises a Repair.
+
+    Refused before its device is registered, so the title is all that names
+    the panel: blank, a Repair's title would read ": firmware needs an update".
+    """
+    entry = _installed_entry()
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, title=title)
+    panel_schema.return_value = FLAT_PANEL_SCHEMA
+
+    assert await _boot(hass, entry, _panel_with_model("MAIN_32")) is False
+
+    issue = _flat_firmware_issue(hass)
+    assert issue is not None
+    assert dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, "sp3-setup-001"), entry.entry_id
+    ) is None
+    assert entry.title == named
+    assert issue.translation_placeholders == {"panel": named}
+    assert entry.error_reason_translation_placeholders == {"panel": named}
 
 
 async def test_a_refused_panel_recovers_on_its_own(

@@ -329,10 +329,11 @@ async def test_new_switch_under_a_device_area_raises_the_notice(hass: HomeAssist
         assert switch.device_id == panel.circuit_device(KITCHEN).id
         assert switch.area_id is None
         notice = panel.notices()[panel.notice_id(KITCHEN)]
-        assert notice.translation_key == "breaker_switch_in_area"
+        assert notice.translation_key == "breaker_switch_in_area_on_panel"
         assert notice.translation_placeholders == {
             "switch": panel.switch_as_noticed(KITCHEN, KITCHEN_BREAKER),
             "area": "Kitchen",
+            "panel": PANEL_NAME,
         }
         assert notice.is_persistent
         assert not notice.is_fixable
@@ -357,10 +358,12 @@ async def test_each_new_switch_in_an_area_has_a_notice_of_its_own(hass: HomeAssi
             panel.notice_id(KITCHEN): {
                 "switch": panel.switch_as_noticed(KITCHEN, KITCHEN_BREAKER),
                 "area": "Kitchen",
+                "panel": PANEL_NAME,
             },
             panel.notice_id(LIGHTS): {
                 "switch": panel.switch_as_noticed(LIGHTS, LIGHTS_BREAKER),
                 "area": "Hallway",
+                "panel": PANEL_NAME,
             },
         }
 
@@ -580,6 +583,7 @@ async def test_a_switch_converted_onto_a_device_in_an_area_raises_the_notice(
             panel.notice_id(KITCHEN): {
                 "switch": panel.switch_as_noticed(KITCHEN, KITCHEN_BREAKER),
                 "area": "Kitchen",
+                "panel": PANEL_NAME,
             }
         }
 
@@ -680,7 +684,11 @@ async def test_a_notice_names_a_switch_with_no_name_by_its_entity_id(hass: HomeA
     )
 
     (notice,) = _notices(hass, entry.entry_id).values()
-    assert notice.translation_placeholders == {"switch": "`switch.gone`", "area": "Kitchen"}
+    assert notice.translation_placeholders == {
+        "switch": "`switch.gone`",
+        "area": "Kitchen",
+        "panel": PANEL_NAME,
+    }
 
 
 async def test_removing_the_entry_clears_its_notices(hass: HomeAssistant) -> None:

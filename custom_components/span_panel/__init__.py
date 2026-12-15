@@ -143,7 +143,7 @@ from .hardware_repairs import (
 from .http_client import async_get_http_client
 from .leaf_repairs import async_clear_leaf_name_mismatch, async_raise_leaf_name_mismatch
 from .migrations import CURRENT_CONFIG_VERSION, async_migrate_entry  # noqa: F401
-from .naming import is_blank_name, panel_device_name, unused_panel_name
+from .naming import is_blank_name, panel_device_name, panel_label, unused_panel_name
 from .notices import async_forget, async_restore
 from .options import SNAPSHOT_UPDATE_INTERVAL
 from .package_rating_manager import async_forget_package_ratings
@@ -374,6 +374,35 @@ def _async_enforce_hardware_verdict(
 
 
 @callback
+def _async_title_untitled_entry(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, serial_number: str
+) -> None:
+    """Retitle an entry still titled with its serial, or whose title is blank.
+
+    To a name no other entry holds, by the rule a new panel is named by.
+    Applied by this setup, before anything it refuses raises a Repair, whose
+    title names the panel (`panel_label`): a panel refused before its first
+    setup registers its device is named by its title alone. So also before
+    anything reads the panel's name (`panel_device_name`), which so never sees
+    a blank title, and before the platforms read the title. A blank title is
+    numbered from "Span Panel", the name the panel device took while an
+    emptied title named it, so an entry named by its title keeps that name
+    where no other panel has it.
+
+    `serial_number` is the entry's unique id, the serial the client and so
+    every snapshot carry.
+    """
+    if entry.title == serial_number:
+        async_update_entry_title_applied(
+            hass, entry, unused_panel_name(hass, "SPAN Panel", besides=entry)
+        )
+    elif is_blank_name(entry.title):
+        async_update_entry_title_applied(
+            hass, entry, unused_panel_name(hass, "Span Panel", besides=entry)
+        )
+
+
+@callback
 def _async_refuse_flat_firmware(
     hass: HomeAssistant, entry: SpanPanelConfigEntry
 ) -> ConfigEntryNotReady:
@@ -383,12 +412,14 @@ def _async_refuse_flat_firmware(
     firmware update on the panel, and the retry is what notices it, clearing the
     Repair as it sets up. Returned rather than raised, so each place that finds
     a flat panel raises it itself, chained to the error it caught where it has one.
+    The reason names the panel as the Repair beside it does (`panel_label`):
+    the title alone is blank before setup retitles a blank one.
     """
     async_raise_flat_firmware(hass, entry)
     return ConfigEntryNotReady(
         translation_domain=DOMAIN,
         translation_key=FLAT_FIRMWARE_TRANSLATION_KEY,
-        translation_placeholders={"panel": entry.title},
+        translation_placeholders={"panel": panel_label(hass, entry)},
     )
 
 
@@ -644,6 +675,7 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
                 raise ConfigEntryNotReady(  # noqa: TRY301
                     "Config entry has no unique_id (serial number)"
                 )
+            _async_title_untitled_entry(hass, entry, serial_number)
 
             # The MQTT broker runs on the panel itself. The panel advertises
             # its own mDNS hostname (.local) as ebusBrokerHost, but mDNS
@@ -937,23 +969,6 @@ async def _async_setup_entry(hass: HomeAssistant, entry: SpanPanelConfigEntry) -
 
         snapshot: SpanPanelSnapshot = coordinator.data
         serial_number = snapshot.serial_number
-
-        # Retitle an entry still titled with its serial, or whose title is
-        # blank, to a name no other entry holds, by the rule a new panel is named
-        # by. Applied by this setup, whose platforms read the title only after
-        # this line, and before anything reads the panel's name
-        # (`panel_device_name`), which so never sees a blank title. A blank title
-        # is numbered from "Span Panel", the name the panel device took while an
-        # emptied title named it, so an entry named by its title keeps that name
-        # where no other panel has it.
-        if entry.title == serial_number:
-            async_update_entry_title_applied(
-                hass, entry, unused_panel_name(hass, "SPAN Panel", besides=entry)
-            )
-        elif is_blank_name(entry.title):
-            async_update_entry_title_applied(
-                hass, entry, unused_panel_name(hass, "Span Panel", besides=entry)
-            )
 
         # Before the platforms: which inverter the Solar card's PV entities read,
         # recorded once. Nothing is re-keyed. See `pv_binding`.

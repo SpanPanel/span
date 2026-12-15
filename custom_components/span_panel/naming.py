@@ -574,6 +574,9 @@ def panel_device_name(entry: ConfigEntry) -> str:
     every reader runs in setup after it retitles an entry whose title is blank
     (`is_blank_name`), or in a platform setup that follows, and a title emptied
     while the entry is loaded reloads it before anything reads the name again.
+    The one reader that can see a blank title is `panel_label`, for a panel
+    refused before its device was registered whose title the user emptied
+    after; it falls back to this from the title and skips it if blank.
     A name is returned as it is, spaces around it included: a device holds the
     name it was given, and trimming it would rename a device whose title was
     never emptied.
@@ -631,12 +634,57 @@ def _panel_names(hass: HomeAssistant, besides: ConfigEntry | None) -> Iterator[s
         stored = entry.data.get(CONF_DEVICE_NAME)
         if isinstance(stored, str):
             yield stored
-        if entry.unique_id is None:
-            continue
-        device = registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)
+        device = _panel_device(registry, entry)
         if device is None:
             continue
         if device.name is not None:
             yield device.name
         if device.name_by_user is not None:
             yield device.name_by_user
+
+
+def panel_label(hass: HomeAssistant, entry: ConfigEntry) -> str:
+    """Name the panel to a person: the user's name for its device, else the entry's title.
+
+    The rule the dashboard and the card name a panel by, so a notice or a
+    Repair calls a panel what they call it. The user renames a panel in one of
+    two places: its device, which sets `name_by_user`, or its entry, which sets
+    the title and leaves the device's `name` as it was. So the device's own
+    name comes last, for a title that is blank: Home Assistant takes any
+    string as one. Setup retitles a blank title before it raises anything, so
+    a blank one is read only where the user emptied it after a setup was
+    refused, which leaves the entry unloaded and so not retitled: the
+    certificate authority fix flow, opened on such an entry, reads the label
+    then. Where the device is not registered, a panel refused before its
+    first setup registered it, its name is the one setup registers it under
+    (`panel_device_name`). A blank part, empty or spaces alone
+    (`is_blank_name`), is absent, and the label is the first part present,
+    trimmed.
+
+    Read from the device registry rather than runtime data, because Repairs
+    are raised before setup holds any, and some for an entry that never loads.
+
+    Never an identity: a notice's or a Repair's id is the entry's, so a rename
+    changes no id and revives nothing the user dismissed.
+    """
+    device = _panel_device(dr.async_get(hass), entry)
+    parts = (
+        (entry.title, panel_device_name(entry))
+        if device is None
+        else (device.name_by_user, entry.title, device.name)
+    )
+    return next(
+        (part.strip() for part in parts if part is not None and not is_blank_name(part)), ""
+    )
+
+
+def _panel_device(registry: dr.DeviceRegistry, entry: ConfigEntry) -> dr.DeviceEntry | None:
+    """Return the entry's panel device, found by its identifier, the panel's serial, as setup registers it.
+
+    None where it is not registered, and for an entry with no unique id: the
+    first release's user step created one, which recorded no serial to find
+    the device by.
+    """
+    if entry.unique_id is None:
+        return None
+    return registry.async_get_device_by_identifier((DOMAIN, entry.unique_id), entry.entry_id)

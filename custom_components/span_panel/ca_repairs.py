@@ -88,7 +88,6 @@ def async_raise_ca_changed(
         severity=ir.IssueSeverity.ERROR,
         translation_key="panel_ca_changed",
         translation_placeholders={
-            "panel": entry.title,
             "expected_fingerprint": expected_fingerprint,
             "observed_fingerprint": observed_fingerprint,
         },
@@ -136,7 +135,6 @@ def async_raise_ca_unusable(hass: HomeAssistant, entry: ConfigEntry, reason: str
         is_persistent=True,
         severity=ir.IssueSeverity.ERROR,
         translation_key="panel_ca_unusable",
-        translation_placeholders={"panel": entry.title},
         data={"entry_id": entry.entry_id},
     )
 
@@ -199,7 +197,6 @@ def async_raise_rest_tls_untrusted(
         severity=ir.IssueSeverity.ERROR,
         translation_key="panel_rest_tls_untrusted",
         translation_placeholders={
-            "panel": entry.title,
             "host": host,
             "https_port": str(https_port),
             "fingerprint": fingerprint,

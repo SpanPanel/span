@@ -1,20 +1,20 @@
 {
   "new_entities": {
-    "title": "Le Panneau SPAN a ajouté de nouvelles entités",
-    "intro_one": "Cette mise à jour a ajouté 1 nouvelle entité à votre Panneau SPAN.",
-    "intro_many": "Cette mise à jour a ajouté {count} nouvelles entités à votre Panneau SPAN.",
+    "title": "{panel} a ajouté de nouvelles entités",
+    "intro_one": "Cette mise à jour a ajouté 1 nouvelle entité à {panel}.",
+    "intro_many": "Cette mise à jour a ajouté {count} nouvelles entités à {panel}.",
     "enabled_heading": "Ajoutées et prêtes à l'emploi",
     "disabled_heading": "Ajoutées mais désactivées",
     "how_to_enable": "Les entités désactivées n'enregistrent rien tant que vous ne les activez pas. Ouvrez la page de l'appareil du circuit auquel elles appartiennent, ou celle du panneau pour les mesures de l'ensemble du panneau, affichez ses entités désactivées et activez celles que vous souhaitez.",
     "nothing_broken": "Rien n'est cassé et aucune action n'est requise. Des entités apparaissent pour plusieurs raisons : une mise à jour qui expose davantage de ce que votre panneau rapporte, un circuit ajouté au panneau, ou du matériel tel qu'une batterie, du solaire ou un chargeur qui se met en ligne."
   },
   "extension_overflow": {
-    "title": "Panneau SPAN : certaines mesures du fabricant n'ont pas été ajoutées",
-    "body": "Un appareil de votre panneau déclare plus de mesures du fabricant que cette intégration n'en ajoute pour un seul appareil ({limit}). Les autres ont été laissées de côté : {devices}.\n\nRien de ce que vous avez déjà n'est affecté et rien n'est cassé. Les mesures laissées de côté figurent toujours dans le téléchargement des diagnostics de cette intégration, qu'il convient de joindre si vous souhaitez les voir apparaître."
+    "title": "{panel} : certaines mesures du fabricant n'ont pas été ajoutées",
+    "body": "Un appareil de {panel} déclare plus de mesures du fabricant que cette intégration n'en ajoute pour un seul appareil ({limit}). Les autres ont été laissées de côté : {devices}.\n\nRien de ce que vous avez déjà n'est affecté et rien n'est cassé. Les mesures laissées de côté figurent toujours dans le téléchargement des diagnostics de cette intégration, qu'il convient de joindre si vous souhaitez les voir apparaître."
   },
   "package_ratings_changed": {
-    "title": "Calibres copiés depuis l'application SPAN supprimés du panneau SPAN",
-    "intro": "Le panneau a modifié un élément dont dépendent des calibres que vous avez copiés depuis l'application SPAN ; ces calibres ont donc été supprimés. Pour examiner un circuit, ouvrez-le dans le tableau de bord Span Panel : ses calibres se trouvent dans la section **Surveillance** du circuit, affichée tant que la surveillance est activée pour ce circuit.",
+    "title": "{panel} : calibres copiés depuis l'application SPAN supprimés",
+    "intro": "{panel} a modifié un élément dont dépendent des calibres que vous avez copiés depuis l'application SPAN ; ces calibres ont donc été supprimés. Pour examiner un circuit, ouvrez-le dans le tableau de bord Span Panel : ses calibres se trouvent dans la section **Surveillance** du circuit, affichée tant que la surveillance est activée pour ce circuit.",
     "panel_rating_changed": "**{circuit}** : le calibre que votre panneau publie pour ce circuit est passé de {before} A à {after} A ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés.",
     "spaces_changed": "**{circuit}** : les emplacements de disjoncteur de ce circuit ont changé ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés.",
     "rating_undeclared": "**{circuit}** : le panneau n'indique plus de calibre pour ce circuit ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés.",
@@ -24,8 +24,8 @@
     "panel_describes_breakers": "**{circuit}** : le panneau publie désormais chaque circuit d'un disjoncteur multicharge avec son propre calibre, que la surveillance du courant utilise ; les calibres {package} que vous avez copiés depuis l'application SPAN ont donc été supprimés."
   },
   "solar_migration": {
-    "title": "Panneau SPAN : les entités solaires d'une version précédente ont été laissées telles quelles",
-    "circuit_taken": "Les entités solaires créées par une version précédente de cette intégration n'ont pas pu être déplacées vers les capteurs de votre circuit solaire, car ce circuit a déjà ses propres capteurs, qui portent ses mesures. Les anciennes entités solaires restent telles quelles, avec leur historique. Aucune action n'est nécessaire.",
-    "several_inverters": "Les entités solaires créées par une version précédente de cette intégration n'ont pas été déplacées vers les capteurs d'un circuit, car plusieurs circuits alimentent des onduleurs solaires et rien n'indique lequel ces entités mesuraient. Les anciennes entités solaires restent telles quelles, avec leur historique, et les capteurs propres à chaque circuit portent ses mesures. Aucune action n'est nécessaire : l'intégration réessaie à chaque démarrage."
+    "title": "{panel} : les entités solaires d'une version précédente ont été laissées telles quelles",
+    "circuit_taken": "Les entités solaires créées par une version précédente de cette intégration pour {panel} n'ont pas pu être déplacées vers les capteurs de votre circuit solaire, car ce circuit a déjà ses propres capteurs, qui portent ses mesures. Les anciennes entités solaires restent telles quelles, avec leur historique. Aucune action n'est nécessaire.",
+    "several_inverters": "Les entités solaires créées par une version précédente de cette intégration pour {panel} n'ont pas été déplacées vers les capteurs d'un circuit, car plusieurs circuits alimentent des onduleurs solaires et rien n'indique lequel ces entités mesuraient. Les anciennes entités solaires restent telles quelles, avec leur historique, et les capteurs propres à chaque circuit portent ses mesures. Aucune action n'est nécessaire : l'intégration réessaie à chaque démarrage."
   }
 }

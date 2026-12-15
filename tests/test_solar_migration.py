@@ -35,6 +35,7 @@ from custom_components.span_panel.migrations import (
     CURRENT_CONFIG_VERSION,
     async_migrate_entry,
 )
+from custom_components.span_panel.naming import panel_label
 from custom_components.span_panel.notices import read_translations
 
 from .captures_replay import RetainedTree, capture, description, devices_of_type, snapshot
@@ -254,7 +255,12 @@ def notice(hass: HomeAssistant, panel: Panel) -> tuple[str, str]:
 def assert_says_nothing_needs_doing(hass: HomeAssistant, panel: Panel, case: str) -> None:
     """Assert the notice says what happened in `case`, in English, and asks for nothing."""
     english = read_translations("en", NOTICE_SECTION)
-    assert notice(hass, panel) == (english["title"], english[case])
+    label = panel_label(hass, panel.entry)
+    assert notice(hass, panel) == (
+        english["title"].format(panel=label),
+        english[case].format(panel=label),
+    )
+    assert label in notice(hass, panel)[0]
     assert "Nothing needs doing" in english[case]
     assert "reconfigure" not in english[case].lower()
 
@@ -414,7 +420,11 @@ async def test_the_notice_is_in_the_user_s_language(
     await set_up(hass, panel)
 
     spanish = read_translations("es", NOTICE_SECTION)
-    assert notice(hass, panel) == (spanish["title"], spanish["several_inverters"])
+    label = panel_label(hass, panel.entry)
+    assert notice(hass, panel) == (
+        spanish["title"].format(panel=label),
+        spanish["several_inverters"].format(panel=label),
+    )
     assert spanish["title"] != read_translations("en", NOTICE_SECTION)["title"]
 
 

@@ -401,7 +401,7 @@ def test_every_line_names_the_circuit_the_copy_and_what_changed(language: str) -
 def test_the_notice_points_to_the_cards_monitoring_section(language: str) -> None:
     intro = read_translations(language, _NOTICE)["intro"]
     assert _MONITORING_SECTION[language] in intro
-    assert _placeholders(intro) == set()
+    assert _placeholders(intro) == {"panel"}
 
 
 @pytest.mark.parametrize("language", _LANGUAGES)
@@ -933,7 +933,28 @@ async def test_a_changed_panel_rating_raises_one_notice_naming_the_circuit(
         "so the 20-30 ratings you copied from the SPAN app were removed."
     ) in _message(hass, entry)
     notification = hass.data["persistent_notification"][_notification_id(entry)]
-    assert notification["title"] == "SPAN Panel ratings copied from the SPAN app removed"
+    assert notification["title"] == "Mock Title: ratings copied from the SPAN app removed"
+
+
+async def test_a_notice_whose_text_cannot_be_read_still_names_its_panel(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """In English, opening with the sentence that names the panel, as the file does."""
+    manager = await _begun(hass, entry)
+    manager.set_package_ratings("circuit-2", _snapshot(), [20, 30])
+
+    with patch(
+        "custom_components.span_panel.package_rating_manager.notices.read_translations",
+        return_value={},
+    ):
+        manager.reconcile(_snapshot({"circuit-2": 30.0}), _declared)
+        await hass.async_block_till_done()
+
+    notification = hass.data["persistent_notification"][_notification_id(entry)]
+    assert notification["title"] == "Mock Title: ratings copied from the SPAN app removed"
+    assert _message(hass, entry).startswith(
+        "Mock Title changed something that ratings you copied from the SPAN app depend on"
+    )
 
 
 async def test_a_circuit_in_another_space_loses_its_copy_and_is_told(

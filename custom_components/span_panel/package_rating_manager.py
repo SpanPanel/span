@@ -25,6 +25,7 @@ from . import notices
 from .const import DOMAIN, EVENT_PACKAGE_RATINGS_CHANGED
 from .device_id_migration import rekeyed
 from .helpers import construct_circuit_label
+from .naming import panel_label
 from .package_ratings import (
     ChangeReason,
     Declaration,
@@ -62,6 +63,17 @@ migration, cannot read a higher major version.
 _STORAGE_KEY_PREFIX: Final = "span_panel_package_ratings"
 
 _NOTICE_ID: Final = "package_ratings_changed"
+
+_NOTICE_FALLBACK: Final[dict[str, str]] = {
+    "title": "{panel}: ratings copied from the SPAN app removed",
+    "intro": (
+        "{panel} changed something that ratings you copied from the SPAN app depend on, so "
+        "those ratings were removed. To review a circuit, open it in the Span Panel dashboard: "
+        "the ratings are in the circuit's **Monitoring** section, shown while monitoring is on "
+        "for that circuit."
+    ),
+}
+"""The notice's English title and opening, used when a translation cannot be read, as `extension._OVERFLOW_FALLBACK` is."""
 
 type FieldMetadataSource = Callable[[], Mapping[str, FieldMetadata] | None]
 """Reads the adapter's field metadata: the client's `field_metadata`, read on demand."""
@@ -500,12 +512,14 @@ class PackageRatingManager:
             )
             for change in self._unacknowledged.values()
         ]
-        message = "\n\n".join(filter(None, [text.get("intro", ""), "\n".join(lines)]))
+        panel = panel_label(self._hass, self._entry)
+        intro = (text.get("intro") or _NOTICE_FALLBACK["intro"]).format(panel=panel)
+        message = "\n\n".join([intro, "\n".join(lines)])
         notices.async_raise(
             self._hass,
             self._entry,
             _NOTICE_ID,
-            title=text.get("title") or "SPAN Panel ratings copied from the SPAN app removed",
+            title=(text.get("title") or _NOTICE_FALLBACK["title"]).format(panel=panel),
             message=message,
         )
 
