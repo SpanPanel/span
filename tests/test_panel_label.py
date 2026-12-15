@@ -86,10 +86,11 @@ async def test_an_entry_whose_device_is_not_registered_is_named_by_its_title(
 async def test_a_refused_panel_with_a_blank_title_is_named_by_its_stored_device_name(
     hass: HomeAssistant, blank: str
 ) -> None:
-    """Refused before its first setup registered its device and retitled it.
+    """Refused before its first setup registered its device, and its title emptied after.
 
-    The device's name is still known: the `device_name` the entry stored,
-    which setup registers the device under.
+    No setup runs to retitle it, and the certificate authority fix flow reads
+    the label then. The device's name is still known: the `device_name` the
+    entry stored, which setup registers the device under.
     """
     entry = add_panel_entry(hass, "entry-refused", _SERIAL)
     hass.config_entries.async_update_entry(

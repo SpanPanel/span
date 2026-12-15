@@ -35,6 +35,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.span_panel import _async_pinned_ca
 from custom_components.span_panel.const import (
     CONF_API_VERSION,
+    CONF_DEVICE_NAME,
     CONF_EBUS_BROKER_PORT,
     CONF_HTTP_PORT,
     CONF_HTTPS_PORT,
@@ -342,3 +343,30 @@ async def test_the_repair_names_the_panel_as_the_user_named_its_device(
     assert shown["type"] == "form"
     assert shown["description_placeholders"] is not None
     assert shown["description_placeholders"]["panel"] == "Garage Panel"
+
+
+@pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.asyncio
+async def test_the_repair_names_a_refused_panel_whose_title_was_emptied_after(
+    hass: HomeAssistant, panel: Panel
+) -> None:
+    """Refused before its device was registered, then its title emptied: no setup retitles it.
+
+    The dialog names the panel by the name setup registers its device under.
+    """
+    entry = _entry(
+        hass, panel, **{CONF_PANEL_CA_PEM: unrelated_ca_pem(), CONF_DEVICE_NAME: "Span Panel 13"}
+    )
+    hass.config_entries.async_update_entry(entry, title="   ")
+    flow = PanelCAChangedRepairFlow(entry.entry_id)
+    flow.hass = hass
+
+    with patch(
+        "custom_components.span_panel.repairs.async_fetch_panel_ca",
+        new=AsyncMock(return_value=panel.ca_pem),
+    ):
+        shown = await flow.async_step_init()
+
+    assert shown["type"] == "form"
+    assert shown["description_placeholders"] is not None
+    assert shown["description_placeholders"]["panel"] == "Span Panel 13"

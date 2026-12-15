@@ -574,8 +574,9 @@ def panel_device_name(entry: ConfigEntry) -> str:
     every reader runs in setup after it retitles an entry whose title is blank
     (`is_blank_name`), or in a platform setup that follows, and a title emptied
     while the entry is loaded reloads it before anything reads the name again.
-    The one reader before that retitle, `panel_label` for a panel whose device
-    is not registered, falls back to it from a title and skips it if blank.
+    The one reader that can see a blank title is `panel_label`, for a panel
+    refused before its device was registered whose title the user emptied
+    after; it falls back to this from the title and skips it if blank.
     A name is returned as it is, spaces around it included: a device holds the
     name it was given, and trimming it would rename a device whose title was
     never emptied.
@@ -650,12 +651,15 @@ def panel_label(hass: HomeAssistant, entry: ConfigEntry) -> str:
     two places: its device, which sets `name_by_user`, or its entry, which sets
     the title and leaves the device's `name` as it was. So the device's own
     name comes last, for a title that is blank: Home Assistant takes any
-    string as one, and a Repair raised before setup retitles it
-    (`async_setup_entry`) would name nothing. Where the device is not
-    registered, a panel refused before its first setup registered it, its
-    name is the one setup registers it under (`panel_device_name`). A blank
-    part, empty or spaces alone (`is_blank_name`), is absent, and the label is
-    the first part present, trimmed.
+    string as one. Setup retitles a blank title before it raises anything, so
+    a blank one is read only where the user emptied it after a setup was
+    refused, which leaves the entry unloaded and so not retitled: the
+    certificate authority fix flow, opened on such an entry, reads the label
+    then. Where the device is not registered, a panel refused before its
+    first setup registered it, its name is the one setup registers it under
+    (`panel_device_name`). A blank part, empty or spaces alone
+    (`is_blank_name`), is absent, and the label is the first part present,
+    trimmed.
 
     Read from the device registry rather than runtime data, because Repairs
     are raised before setup holds any, and some for an entry that never loads.
