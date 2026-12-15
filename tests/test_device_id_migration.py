@@ -75,6 +75,7 @@ from custom_components.span_panel.id_builder import (
     build_switch_unique_id,
     circuit_entity_unique_ids,
 )
+from custom_components.span_panel.naming import panel_label
 from custom_components.span_panel.notices import async_raise as raise_notice, is_standing
 from custom_components.span_panel.util import (
     bess_unit_device_identifier,
@@ -1933,6 +1934,50 @@ async def test_a_switchs_notice_moves_only_with_its_switch(panels: Callable[...,
         )
         is not None
     )
+
+
+async def test_a_moved_notice_from_before_2_4_names_its_panel(
+    panels: Callable[..., Panel],
+) -> None:
+    """A switch's notice raised by 2.3.x, with its text and no panel, takes the text that names one.
+
+    Moving it raises it again, which supplies the panel, so it no longer needs
+    the text kept for notices standing without one. Fails when the move keeps
+    the notice's old text.
+    """
+    panel = panels(capture(BEFORE).tree())
+    await panel.set_up(capture(BEFORE).tree())
+    original_switch = build_switch_unique_id(panel.serial, HVAC)
+    switch_entity_id = panel.entity_id("switch", original_switch)
+    ir.async_create_issue(
+        panel.hass,
+        DOMAIN,
+        breaker_switch_area_issue_id(panel.entry.entry_id, original_switch),
+        config_entry_id=panel.entry.entry_id,
+        data={"entry_id": panel.entry.entry_id},
+        is_fixable=False,
+        is_persistent=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="breaker_switch_in_area",
+        translation_placeholders={"switch": f"`{switch_entity_id}`", "area": "Garage"},
+    )
+    await panel.unload()
+
+    await panel.restart_on(capture(AFTER).tree())
+
+    moved = ir.async_get(panel.hass).async_get_issue(
+        DOMAIN,
+        breaker_switch_area_issue_id(
+            panel.entry.entry_id, build_switch_unique_id(panel.serial, new_id_e(HVAC))
+        ),
+    )
+    assert moved is not None
+    assert moved.translation_key == "breaker_switch_in_area_on_panel"
+    assert moved.translation_placeholders == {
+        "switch": f"`{switch_entity_id}`",
+        "area": "Garage",
+        "panel": panel_label(panel.hass, panel.entry),
+    }
 
 
 # ---------------------------------------------------------------------------
