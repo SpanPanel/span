@@ -89,6 +89,10 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
     confirmed_dip_baseline: float | None = None
     confirmed_dip_delta: float | None = None
     confirmed_dip_ticks_left: int | None = None
+    # Settled dips an impossible climb could still disprove, oldest first, each
+    # its `baseline` and `delta`. None in a record written before they were
+    # kept, whose settled offsets are final.
+    settled_dips: list[dict[str, float]] | None = None
     # A reading beyond what the circuit's breaker could ever have passed, and
     # when it was first seen. Kept so the flag outlives a restart; records
     # written before it existed restore both as None, which is what they were.
@@ -124,6 +128,7 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
             "confirmed_dip_baseline": self.confirmed_dip_baseline,
             "confirmed_dip_delta": self.confirmed_dip_delta,
             "confirmed_dip_ticks_left": self.confirmed_dip_ticks_left,
+            "settled_dips": self.settled_dips,
             "implausible_reading": self.implausible_reading,
             "implausible_since": self.implausible_since,
             "last_panel_reading_at": self.last_panel_reading_at,
@@ -154,6 +159,7 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
                 confirmed_dip_baseline=restored.get("confirmed_dip_baseline"),
                 confirmed_dip_delta=restored.get("confirmed_dip_delta"),
                 confirmed_dip_ticks_left=restored.get("confirmed_dip_ticks_left"),
+                settled_dips=restored.get("settled_dips"),
                 implausible_reading=restored.get("implausible_reading"),
                 implausible_since=restored.get("implausible_since"),
                 last_panel_reading_at=restored.get("last_panel_reading_at"),

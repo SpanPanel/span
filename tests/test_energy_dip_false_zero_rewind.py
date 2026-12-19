@@ -374,6 +374,110 @@ def test_a_circuit_with_no_rating_of_its_own_is_bounded_by_the_mains(
     assert solar.sensor.energy_offset == _wh(REWIND)
 
 
+# ---------------------------------------------------------------------------
+# A false low reading that outlasts the window its dip settles in
+# ---------------------------------------------------------------------------
+
+STEP: Final = timedelta(seconds=5)
+"""The default snapshot interval, at which the window closes in seconds."""
+
+COUNTING_UP: Final = [0.0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4]
+"""A counter started from zero at 40 W, before the panel loads the totals it saved."""
+
+
+def test_a_false_low_that_settled_is_still_re_measured_when_the_counter_resumes(
+    counter: Counter,
+) -> None:
+    counter.read(*COUNTING_UP, every=STEP)
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
+
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(REWIND)
+
+
+def test_a_false_low_that_settled_leaves_nothing_when_the_counter_returns_in_full(
+    counter: Counter,
+) -> None:
+    counter.read(*COUNTING_UP, every=STEP)
+
+    shown = counter.read(BASELINE + 1.0, every=STEP)
+
+    assert shown == _wh([BASELINE + 1.0])
+    assert counter.sensor.energy_offset == _wh(0.0)
+
+
+def test_the_shortfall_is_reported_after_the_false_total_was(counter: Counter) -> None:
+    """Each panel has one notification, so the second report replaces the first."""
+    back = BASELINE - REWIND
+    counter.read(*COUNTING_UP, every=STEP)
+
+    counter.read(back, back + 0.1, back + 0.2, back + 0.3, back + 0.4, every=STEP)
+
+    assert counter.reported == [_wh((BASELINE, BASELINE)), _wh((REWIND, REWIND))]
+
+
+def test_a_settled_false_low_is_re_measured_after_a_restart(counter: Counter) -> None:
+    counter.read(*COUNTING_UP, every=STEP)
+    counter.restart()
+
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(REWIND)
+
+
+@pytest.mark.parametrize(
+    "lows",
+    [
+        [*COUNTING_UP, 5.0, 6.0, *COUNTING_UP],
+        [0.0, 5.0, 2.0, 3.0],
+        [0.0, 2.0, 2.0, 2.0, 0.0],
+    ],
+    ids=["both-settled", "first-superseded", "first-settled-by-the-second-fall"],
+)
+def test_two_falls_before_the_counter_resumes_are_undone_together(
+    counter: Counter, lows: list[float]
+) -> None:
+    """The panel starts from zero twice before it loads its totals."""
+    counter.read(*lows, every=STEP)
+
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(REWIND)
+
+
+@pytest.mark.parametrize("lows", [[0.0, 0.1], COUNTING_UP], ids=["corroborated", "settled"])
+@pytest.mark.parametrize(("short", "kept"), [(REWIND, REWIND), (-1.0, 0.0)], ids=["short", "full"])
+def test_a_genuine_reset_stands_when_a_later_false_low_is_undone(
+    counter: Counter, lows: list[float], short: float, kept: float
+) -> None:
+    """The counter resumes where the false low began, far below what the reset began from."""
+    counter.read(*COUNTING_UP, every=STEP)
+    counter.read(9000.0, every=timedelta(hours=10))
+    counter.read(*lows, every=STEP)
+
+    shown = counter.read(9000.0 - short, every=STEP)
+
+    assert shown == _wh([BASELINE + 9000.0 - short + kept])
+    assert counter.sensor.energy_offset == _wh(BASELINE + kept)
+
+
+def test_a_reset_the_counter_has_since_outgrown_is_final(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Past its old total by its own use, the counter has nowhere left to return to."""
+    counter = Counter(hass, freezer)
+    counter.read(50.0, *COUNTING_UP, 20.0, 60.0)
+
+    shown = counter.read(9000.0)
+
+    assert shown == _wh([9050.0])
+    assert counter.sensor.energy_offset == _wh(50.0)
+
+
 @pytest.mark.parametrize(
     ("mains_a", "outside"), [(None, False), (200, True)], ids=["no-ratings", "outside-the-panel"]
 )

@@ -33,6 +33,7 @@ from .energy_dip import (
     DipEvent,
     DipOutcome,
     PendingDip,
+    SettledDip,
     build_dip_attributes,
     process_energy_dip,
 )
@@ -634,6 +635,8 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         # the window in which that evidence could still be an artefact.
         self._pending_dip: PendingDip | None = None
         self._recently_confirmed_dip: PendingDip | None = None
+        # Settled dips an impossible climb could still disprove, oldest first.
+        self._settled_dips: tuple[SettledDip, ...] = ()
         # The reading this counter last published beyond what its breaker could
         # ever have passed, and when that first happened; both None while it
         # reads plausibly. Such a reading is never the dip baseline.
@@ -764,11 +767,13 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 self._pending_dip,
                 self._recently_confirmed_dip,
                 self._possible_climb(now),
+                self._settled_dips,
             )
             self._apply_dip_event(outcome)
             self._energy_offset = outcome.offset
             self._pending_dip = outcome.pending
             self._recently_confirmed_dip = outcome.recently_confirmed
+            self._settled_dips = outcome.settled_dips
             if raw_float != self._last_panel_reading:
                 self._last_panel_reading = raw_float
                 self._last_panel_reading_at = now
@@ -789,17 +794,18 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         self._implausible_reading = reading
 
     def _apply_dip_event(self, outcome: DipOutcome) -> None:
-        """Record the diagnostic, and tell the coordinator once a dip is final.
+        """Record the diagnostic, and tell the coordinator once a dip settles.
 
         The notification waits for the dip to *settle* rather than firing when
         it is first seen, or even when it is first corroborated. Reporting on
         sight is what made `SpanPanel/span#259` so loud — a notification naming
         essentially every circuit on the panel, for an event that had not
         happened. Reporting on corroboration would be quieter but still
-        premature, because the reading after it can take the offset back; a
-        persistent notification cannot be taken back, so it is held until
-        nothing can undo what it describes. A dip that gets retracted produces
-        no notification at all, because nothing happened.
+        premature, because the reading after it can take the offset back, so it
+        is held until only proof can undo what it describes. A dip retracted
+        before that produces no notification at all, because nothing happened.
+        A settled dip later re-measured is reported again as its shortfall,
+        which replaces the first notification.
 
         `last_dip_delta` is set when the dip is booked or re-measured, since it
         describes what the counter did and the compensation is applied from that
@@ -874,6 +880,9 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 delta=restored.confirmed_dip_delta,
                 confirmed_ticks_left=restored.confirmed_dip_ticks_left,
             )
+        self._settled_dips = tuple(
+            SettledDip(dip["baseline"], dip["delta"]) for dip in restored.settled_dips or ()
+        )
         _LOGGER.debug(
             "Restored energy dip compensation for %s: offset=%s, last_reading=%s, last_dip=%s",
             self.entity_id or self._attr_unique_id,
@@ -1035,6 +1044,7 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 if self._recently_confirmed_dip
                 else None
             ),
+            settled_dips=[dip._asdict() for dip in self._settled_dips] or None,
             implausible_reading=self._implausible_reading,
             implausible_since=(
                 self._implausible_since.isoformat() if self._implausible_since else None

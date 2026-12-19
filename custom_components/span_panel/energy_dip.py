@@ -17,7 +17,8 @@ higher low reading before the true value arrives, which looks exactly like a
 counter starting to climb from a fresh base. A corroborated dip is therefore
 kept for `CONFIRMED_RETRACTION_WINDOW` further readings, during which a return
 to its baseline still retracts it. When the window closes the dip *settles*:
-only then is the offset final, and only then is the user told a reset happened.
+only then is the user told a reset happened, and from then on only proof undoes
+it. See `SettledDip`.
 
 The two records are kept apart. A dip that occurs inside another dip's window is
 its own dip, with its own baseline — the reading it fell from, not the older
@@ -59,8 +60,9 @@ a circuit consuming its entire recorded history in a few polling intervals, so
 the exchange is a physically implausible mis-retraction for a plausible
 mis-confirmation. A small rewind is the exception, re-measured or not: the
 circuit's own use can carry the counter back over a baseline a few Wh away, and
-the sensor then steps back by at most that rewind. Longer would be safer against replays and costlier here; the
-bound exists so the offset does become final rather than staying open forever.
+the sensor then steps back by at most that rewind. Longer would be safer against
+replays and costlier here; the bound exists so a counter's own growth cannot
+undo a reset it really made.
 """
 
 
@@ -75,12 +77,29 @@ class PendingDip(NamedTuple):
     `confirmed_ticks_left` is `None` for an unsettled dip, which waits
     open-endedly for evidence either way. On a corroborated dip it holds how
     many further readings may still retract it; when that runs out the dip
-    settles and its offset is final.
+    settles, and only an impossible climb can still undo it.
     """
 
     baseline: float
     delta: float
     confirmed_ticks_left: int | None = None
+
+
+class SettledDip(NamedTuple):
+    """A dip that ran out of window, kept for as long as it could still be disproved.
+
+    The window is for evidence that could go either way: a return to the
+    baseline that the circuit's own use might explain. A climb no use explains
+    is proof whenever it comes, and it can come late: a counter that starts from
+    zero and counts up until the panel loads its saved totals settles its dip in
+    three readings, which is seconds at a short snapshot interval.
+
+    Once the counter passes `baseline` by its own use there is nothing left for
+    it to return to, and the record is dropped with its offset final.
+    """
+
+    baseline: float
+    delta: float
 
 
 def _count_down(record: PendingDip | None) -> PendingDip | None:
@@ -98,11 +117,20 @@ def _count_down(record: PendingDip | None) -> PendingDip | None:
 
 
 def _settled_by(before: PendingDip | None, after: PendingDip | None) -> float | None:
-    """Return what a record made final by running out of window, if it did."""
+    """Return what a record settled by running out of window, if it did."""
     return before.delta if before is not None and after is None else None
 
 
-def _has_returned(raw_value: float, record: PendingDip) -> bool:
+def _with_settled(
+    settled_dips: tuple[SettledDip, ...], record: PendingDip | None
+) -> tuple[SettledDip, ...]:
+    """Return the settled dips with a record that has just settled added, if one has."""
+    if record is None:
+        return settled_dips
+    return (*settled_dips, SettledDip(record.baseline, record.delta))
+
+
+def _has_returned(raw_value: float, record: PendingDip | SettledDip) -> bool:
     """Whether a reading is back at a record's own baseline, within tolerance."""
     return raw_value >= record.baseline - DIP_THRESHOLD_WH
 
@@ -132,10 +160,9 @@ class DipEvent(StrEnum):
     """
 
     SETTLED = "settled"
-    """A corroborated dip ran out of window, so its offset is now final.
+    """A corroborated dip ran out of window, so only proof can now undo it.
 
-    This is the point at which the reset is worth telling the user about,
-    because it is the first point at which nothing can take it back.
+    This is the point at which the reset is worth telling the user about.
     """
 
 
@@ -160,6 +187,13 @@ class DipOutcome(NamedTuple):
     either way.
     """
 
+    settled_dips: tuple[SettledDip, ...] = ()
+    """The settled dips that could still be disproved, oldest first.
+
+    Each fell from below the baseline of the one before it, so the newest has
+    the lowest baseline and is the first a climb reaches.
+    """
+
 
 def _book(
     raw_value: float,
@@ -167,6 +201,7 @@ def _book(
     current_offset: float,
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None,
+    settled_dips: tuple[SettledDip, ...],
 ) -> DipOutcome:
     """Compensate a fall, and age whatever was already provisional.
 
@@ -192,6 +227,7 @@ def _book(
         dip,
         aged,
         _settled_by(recently_confirmed, aged),
+        _with_settled(settled_dips, recently_confirmed if aged is None else None),
     )
 
 
@@ -206,6 +242,39 @@ def _climbed_impossibly(
     )
 
 
+def _judge_settled(
+    raw_value: float,
+    climbed_from: float | None,
+    possible_climb: float | None,
+    settled_dips: tuple[SettledDip, ...],
+) -> tuple[tuple[SettledDip, ...], float, SettledDip | None]:
+    """Judge the settled dips by a reading above the baseline of every dip still open.
+
+    Newest first, each from the baseline of the one below it. A dip whose
+    baseline the reading reached is dropped, and its offset removed only where
+    the climb to it was impossible. The first it did not reach is disproved if
+    the climb was impossible, and stands with all the older ones if not.
+
+    Returns the dips left standing, the offset to remove, and the dip to
+    re-measure, if there is one.
+    """
+    removed = 0.0
+    while settled_dips:
+        newest = settled_dips[-1]
+        impossible = _climbed_impossibly(raw_value, climbed_from, possible_climb)
+        if not _has_returned(raw_value, newest):
+            return (
+                (settled_dips[:-1], removed, newest)
+                if impossible
+                else (settled_dips, removed, None)
+            )
+        if impossible:
+            removed += newest.delta
+        climbed_from = newest.baseline
+        settled_dips = settled_dips[:-1]
+    return settled_dips, removed, None
+
+
 def process_energy_dip(
     raw_value: float,
     last_panel_reading: float | None,
@@ -213,6 +282,7 @@ def process_energy_dip(
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None = None,
     possible_climb: float | None = None,
+    settled_dips: tuple[SettledDip, ...] = (),
 ) -> DipOutcome:
     """Advance dip compensation by one reading.
 
@@ -237,13 +307,14 @@ def process_energy_dip(
       explains. The low reading was false and the counter resumed short of its
       baseline, so the dip is re-measured as that shortfall: the rest of the
       offset is removed, and the shortfall is booked as a dip still to settle.
-      A dip already corroborated is re-measured the same way inside its window.
+      A dip already corroborated, or settled, is re-measured the same way, and
+      an impossible climb all the way to its baseline retracts it.
     - **A repeat of the dipped reading** settles nothing and is held.
     - **A return to the baseline in the `CONFIRMED_RETRACTION_WINDOW` readings
       after that** retracts it after all, because a replayed burst can produce
       corroborating progress out of two stale samples.
-    - **The reading that closes the window** settles the dip. The offset is
-      final and the reset is reported.
+    - **The reading that closes the window** settles the dip. The reset is
+      reported, and the offset stands unless an impossible climb disproves it.
 
     That repeat is why corroboration needs *progress* rather than just a
     second low reading. Snapshots are dispatched on a debounce, so one replay
@@ -279,16 +350,24 @@ def process_energy_dip(
             window, if there is one.
         possible_climb: The most energy this meter can have passed since the
             counter came to `last_panel_reading`, or None where nothing bounds it.
+        settled_dips: The settled dips that could still be disproved, oldest first.
 
     Returns:
         A `DipOutcome`. `event` names what happened, if anything; `delta` is the
-        amount it concerns; `settled` is what became final on this reading;
-        `pending` and `recently_confirmed` are the state to carry into the next
-        call.
+        amount it concerns; `settled` is what settled on this reading;
+        `pending`, `recently_confirmed` and `settled_dips` are the state to
+        carry into the next call.
 
     """
     if last_panel_reading is not None and last_panel_reading - raw_value >= DIP_THRESHOLD_WH:
-        return _book(raw_value, last_panel_reading, current_offset, pending, recently_confirmed)
+        return _book(
+            raw_value,
+            last_panel_reading,
+            current_offset,
+            pending,
+            recently_confirmed,
+            settled_dips,
+        )
 
     confirmed = recently_confirmed
     settled: float | None = None
@@ -304,7 +383,7 @@ def process_energy_dip(
 
     # An impossible climb disproves the low reading it started from, which is
     # the unsettled dip's where there is one.
-    disproved: PendingDip | None = None
+    disproved: PendingDip | SettledDip | None = None
     if _climbed_impossibly(raw_value, climbed_from, possible_climb):
         disproved = pending if pending is not None else confirmed
 
@@ -312,15 +391,23 @@ def process_energy_dip(
         if _has_returned(raw_value, confirmed):
             # A corroborated dip's baseline is the higher of the two, so a
             # reading that reached it has reached the other as well: both come
-            # off together, and nothing is left to re-measure.
+            # off together, and neither is left to re-measure.
             removed += confirmed.delta
+            climbed_from = confirmed.baseline
             confirmed = disproved = None
         elif disproved is confirmed:
             confirmed = None
         else:
             aged = _count_down(confirmed)
             settled = _settled_by(confirmed, aged)
+            settled_dips = _with_settled(settled_dips, confirmed if aged is None else None)
             confirmed = aged
+
+    if pending is None and confirmed is None and disproved is None:
+        settled_dips, undone, disproved = _judge_settled(
+            raw_value, climbed_from, possible_climb, settled_dips
+        )
+        removed += undone
 
     if disproved is not None:
         shortfall = disproved.baseline - raw_value
@@ -333,12 +420,20 @@ def process_energy_dip(
             shortfall,
             confirmed,
             settled,
+            settled_dips,
         )
 
     if removed:
         offset = current_offset - removed
         return DipOutcome(
-            offset, pending, raw_value + offset, DipEvent.RETRACTED, removed, confirmed, settled
+            offset,
+            pending,
+            raw_value + offset,
+            DipEvent.RETRACTED,
+            removed,
+            confirmed,
+            settled,
+            settled_dips,
         )
 
     if pending is not None and last_panel_reading is not None and raw_value > last_panel_reading:
@@ -354,8 +449,9 @@ def process_energy_dip(
                 confirmed_ticks_left=CONFIRMED_RETRACTION_WINDOW,
             ),
             # An older corroborated dip is superseded rather than merged, so it
-            # is final as of now.
+            # settles as of now.
             confirmed.delta if confirmed is not None else settled,
+            _with_settled(settled_dips, confirmed),
         )
 
     return DipOutcome(
@@ -366,6 +462,7 @@ def process_energy_dip(
         settled,
         confirmed,
         settled,
+        settled_dips,
     )
 
 
