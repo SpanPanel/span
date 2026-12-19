@@ -643,7 +643,7 @@ This release requires Home Assistant 2026.8 to avoid a deprecated API — the ol
 ### Changed
 
 - **Simulation moved to dedicated add-on** — Panel cloning and simulation are no longer part of the integration's options flow. A new `export_circuit_manifest`
-  service provides panel parameters to the standalone [SPAN Panel Simulator](https://github.com/SpanPanel/simulator) add-on, which now supports upgrade modeling
+  service provides panel parameters to the standalone SPAN Panel Simulator add-on, which now supports upgrade modeling
   (evaluate firmware or integration upgrades in a sandbox before applying them to your real panel) and panel clone (replicate your panel's circuit layout for
   testing).
 
@@ -715,7 +715,7 @@ below applied while panels were still being updated to `spanos2/r202603/05`; the
 - **Grid Forming Entity (GFE) sensor** — shows the panel's current grid-forming power source (GRID, BATTERY, PV, GENERATOR, NONE, UNKNOWN). Identifies which
   source provides the frequency and voltage reference.
 - **GFE Override button** — publishes a temporary `GRID` override when the battery system (BESS) loses communication and the GFE value becomes stale. The BESS
-  automatically reclaims control when communication is restored. See [Grid Forming Entity](README.md#grid-forming-entity) for details
+  automatically reclaims control when communication is restored. See [Grid Forming Entity](entities.md#grid-forming-entity) for details
 - `Site Power` sensor (grid + PV + battery from power-flows node)
 - **Panel diagnostic sensors**: L1/L2 Voltage, Upstream/Downstream L1/L2 Current, Main Breaker Rating — promoted from attributes to dedicated diagnostic
   entities
@@ -878,8 +878,6 @@ we've implemented migration logic to preserve your existing entities and automat
 
 - **Virtual Panel Templates**: Support for adding configuration entries for virtual panels based on templates that produce typical power and energy
 - **Import/Export Profiles**: You can import or export the simulation profile and even clone your existing panel
-- **Custom Profile Building**: See the simulation [guide](https://github.com/SpanPanel/span-panel-api/blob/main/docs/simulation.md) on how to build your own
-  profile
 
 ### Network Configuration
 

@@ -1,7 +1,9 @@
 # BESS & Grid Management Deep Dive
 
+[Back to the README](README.md)
+
 This document provides detailed technical context for how the SPAN panel manages grid status, load shedding, and battery system interaction. It supplements the
-[BESS & Grid Management](README.md#bess--grid-management) section in the README.
+[BESS & Grid Management](entities.md#bess--grid-management) section of the Entity Reference.
 
 ## What You Should Know
 
@@ -165,3 +167,7 @@ backup power but no panel awareness.
 - [Can I install SPAN with a standby generator?](https://support.span.io/hc/en-us/articles/6064757711255-Can-I-install-SPAN-with-a-standby-generator)
 - [SPAN API Scope & Responsibility Model](https://github.com/spanio/SPAN-API-Client-Docs#span-api-scope--responsibility-model)
 - [GitHub Discussion: Migration Guide — v1 dsmState to v2 dominant-power-source](https://github.com/spanio/SPAN-API-Client-Docs/discussions/8)
+
+---
+
+[Back to the README](README.md)
