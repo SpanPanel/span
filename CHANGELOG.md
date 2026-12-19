@@ -878,8 +878,6 @@ we've implemented migration logic to preserve your existing entities and automat
 
 - **Virtual Panel Templates**: Support for adding configuration entries for virtual panels based on templates that produce typical power and energy
 - **Import/Export Profiles**: You can import or export the simulation profile and even clone your existing panel
-- **Custom Profile Building**: See the simulation [guide](https://github.com/SpanPanel/span-panel-api/blob/v2.2.4/docs/simulation.md) on how to build your own
-  profile
 
 ### Network Configuration
 
