@@ -437,6 +437,18 @@ def test_only_the_shortfall_is_reported_when_a_false_low_counted_up(counter: Cou
     assert counter.reported == [_wh((REWIND, REWIND))]
 
 
+def test_the_proof_window_runs_from_the_latest_fall(counter: Counter) -> None:
+    """A small rewind on an idle circuit is still unsettled a day later, when a false low comes."""
+    counter.read(BASELINE - 50.0)
+    counter.read(0.0, every=timedelta(days=1))
+    counter.read(*COUNTING_UP[1:], every=STEP)
+
+    shown = counter.read(BASELINE - 50.0, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(50.0)
+
+
 def test_a_low_that_lasts_past_the_proof_window_is_believed(counter: Counter) -> None:
     """Even by the first reading after it, which is then too late to disprove anything."""
     counter.read(*COUNTING_UP, every=STEP)

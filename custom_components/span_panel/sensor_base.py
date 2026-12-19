@@ -634,13 +634,14 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         self._last_panel_reading_at: datetime | None = None
         self._last_dip_delta: float | None = None
         # A dip that has been compensated but not yet settled — see
-        # `process_energy_dip`. Either being non-None means part of
+        # `process_energy_dip`. Any of these being set means part of
         # `_energy_offset` is provisional and may still be taken back: the
         # first is waiting on evidence, the second has it and is waiting out
-        # the window in which that evidence could still be an artefact.
+        # the window in which that evidence could still be an artefact, and the
+        # last are past that window but could still be disproved by a climb no
+        # use explains.
         self._pending_dip: PendingDip | None = None
         self._recently_confirmed_dip: PendingDip | None = None
-        # Dips past that window which an impossible climb could still disprove.
         self._disprovable_dips: tuple[PendingDip, ...] = ()
         # The reading this counter last published beyond what its breaker could
         # ever have passed, and when that first happened; both None while it

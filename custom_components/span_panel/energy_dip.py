@@ -68,7 +68,10 @@ rather than staying open forever.
 """
 
 PROOF_WINDOW = timedelta(minutes=10)
-"""How long after the fall an impossible climb can still disprove a corroborated dip.
+"""How long after its fall a dip past its retraction window stays open to proof.
+
+Proof is an impossible climb, which disproves a dip still inside that window, or
+not yet corroborated, whatever its age.
 
 A counter that starts from zero and counts up until the panel loads its saved
 totals corroborates its own dip, and three readings pass in seconds at a short
@@ -77,8 +80,8 @@ this bounds what proof may.
 
 It is short because a climb can be misjudged: a clock that lost an outage, or a
 false zero straight after one, makes real use look impossible. Disproving a
-genuine reset takes back all that was used since, so a dip is open to it only
-while there is little to lose.
+genuine reset takes back all that was used since, so the time is kept short to
+keep that small.
 """
 
 
@@ -95,7 +98,7 @@ class PendingDip(NamedTuple):
     many further readings may still retract it; at 0 only proof can, for the
     rest of `PROOF_WINDOW`. After that the dip settles and its offset is final.
 
-    `booked_at` is when the fall was seen, or `None` where that is not known, as
+    `booked_at` is when its latest fall was seen, or `None` where that is not known, as
     in a record an earlier release stored.
     """
 
@@ -249,7 +252,7 @@ def _book(
     booked = (
         PendingDip(baseline=last_panel_reading, delta=dip, booked_at=now)
         if pending is None
-        else pending._replace(delta=pending.delta + dip)
+        else pending._replace(delta=pending.delta + dip, booked_at=now)
     )
     aged, disprovable, closed = _age(recently_confirmed, disprovable, now, possible_climb)
     return DipOutcome(
@@ -351,7 +354,8 @@ def process_energy_dip(
       explains. The low reading was false and the counter resumed short of its
       baseline, so the dip is re-measured as that shortfall: the rest of the
       offset is removed, and the shortfall is booked as a dip still to settle.
-      A dip already corroborated is re-measured the same way, for
+      A dip already corroborated is re-measured the same way, in the
+      `CONFIRMED_RETRACTION_WINDOW` readings after that and for as long as
       `PROOF_WINDOW` after its fall.
     - **A repeat of the dipped reading** settles nothing and is held.
     - **A return to the baseline in the `CONFIRMED_RETRACTION_WINDOW` readings
