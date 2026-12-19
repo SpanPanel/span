@@ -23,14 +23,18 @@ from unittest.mock import MagicMock
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 import pytest
+from span_panel_api import SpanPanelSnapshot
 
 from custom_components.span_panel.const import ENABLE_ENERGY_DIP_COMPENSATION
+from custom_components.span_panel.counter_plausibility import possible_climb_wh
 from custom_components.span_panel.grace_period import SpanEnergyExtraStoredData
+from custom_components.span_panel.package_ratings import mains_rated_power_w
 from custom_components.span_panel.sensor_circuit import SpanCircuitEnergySensor
 from custom_components.span_panel.sensor_definitions import CIRCUIT_SENSORS, PANEL_ENERGY_SENSORS
 from custom_components.span_panel.sensor_panel import SpanPanelEnergySensor
 
 from .factories import SpanCircuitSnapshotFactory, SpanPanelSnapshotFactory
+from .test_net_energy_fanout import LOAD, _built, _reading, _snapshot
 
 BASELINE: Final = 500_000.0
 """An illustrative lifetime counter."""
@@ -133,6 +137,12 @@ class Counter:
         return [call.args[1:] for call in self.coordinator.report_energy_dip.call_args_list]
 
 
+@pytest.fixture(autouse=True)
+def expected_lingering_timers() -> bool:
+    """Allow the real coordinator's fallback poll, which it schedules on every pushed update."""
+    return True
+
+
 @pytest.fixture(params=[False, True], ids=["circuit", "main-meter"])
 def counter(
     request: pytest.FixtureRequest, hass: HomeAssistant, freezer: FrozenDateTimeFactory
@@ -214,6 +224,122 @@ def test_a_large_climb_the_breaker_had_time_for_is_still_a_reset(counter: Counte
 
     assert shown == _wh([BASELINE + 1000.0])
     assert counter.sensor.energy_offset == _wh(BASELINE)
+
+
+def test_a_step_after_unchanged_readings_is_timed_from_when_the_counter_last_moved(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Any message from the panel re-reads every counter, so most readings repeat the last one.
+
+    The energy in a step was used since the counter last moved, not since the
+    last repeat: here 1800 W for ten minutes after a genuine reset.
+    """
+    counter = Counter(hass, freezer)
+    counter.read(BASELINE)
+    counter.read(*[0.0] * 120, every=timedelta(seconds=5))
+
+    shown = counter.read(300.0, every=timedelta(seconds=5))
+
+    assert shown == _wh([BASELINE + 300.0])
+
+
+def _panel(reading: float) -> SpanPanelSnapshot:
+    """Build a panel whose load circuit, on a 15 A breaker, has consumed `reading`."""
+    snapshot = _snapshot(pv=(0.0, 0.0), load=(3.0, reading), main=(0.0, 0.0), feed=(0.0, 0.0))
+    load = replace(snapshot.circuits[LOAD], breaker_rating_a=15.0)
+    return replace(snapshot, circuits={**snapshot.circuits, LOAD: load})
+
+
+async def test_a_reset_before_a_broker_outage_keeps_what_was_used_during_it(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A reconnect re-reads the snapshot from before the outage, which is no new reading."""
+    coordinator, energy = await _built(hass)
+    consumed = f"{LOAD}:circuit_energy_consumed"
+    coordinator.async_set_updated_data(_panel(BASELINE))
+    freezer.tick(INTERVAL)
+    coordinator.async_set_updated_data(_panel(0.0))
+
+    coordinator._on_connection_change(False)
+    freezer.tick(timedelta(hours=2))
+    coordinator._on_connection_change(True)
+    freezer.tick(INTERVAL)
+    coordinator.async_set_updated_data(_panel(1000.0))
+
+    assert _reading(energy, consumed) == _wh(BASELINE + 1000.0)
+
+
+async def test_net_stays_on_its_siblings_when_a_dip_is_re_measured(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    coordinator, energy = await _built(hass)
+
+    for reading in (BASELINE, 0.0, BASELINE - REWIND):
+        freezer.tick(INTERVAL)
+        coordinator.async_set_updated_data(_panel(reading))
+
+    assert energy[f"{LOAD}:circuit_energy_consumed"].energy_offset == _wh(REWIND)
+    assert _reading(energy, f"{LOAD}:circuit_energy_net") == _wh(BASELINE - 3.0)
+
+
+def test_a_false_low_reading_that_crept_up_and_returned_in_full_leaves_nothing(
+    counter: Counter,
+) -> None:
+    """The impossible climb finds no shortfall to keep."""
+    shown = counter.read(0.0, 2.0, BASELINE + 1.0, BASELINE + 2.0, BASELINE + 3.0, BASELINE + 4.0)
+
+    assert shown[2:] == _wh([BASELINE + 1.0, BASELINE + 2.0, BASELINE + 3.0, BASELINE + 4.0])
+    assert counter.sensor.energy_offset == _wh(0.0)
+    assert counter.reported == []
+
+
+def test_a_false_zero_in_a_real_rewinds_window_is_the_one_re_measured(counter: Counter) -> None:
+    """Both dips are open and the counter is short of both baselines.
+
+    The zero belongs to the newer dip, so that one becomes its shortfall. The
+    older one settles on the same reading, and is still reported.
+    """
+    rewound = BASELINE - 700.0
+    counter.read(rewound, rewound + 1.0, rewound + 2.0, 0.0)
+
+    shown = counter.read(rewound + 2.0 - 50.0)
+
+    assert shown == _wh([BASELINE + 2.0])
+    assert counter.sensor.energy_offset == _wh(750.0)
+    assert counter.reported == [_wh((700.0, 750.0))]
+
+
+@pytest.mark.parametrize("gap", [timedelta(seconds=n) for n in (1, 15, 120, 7200)], ids=str)
+def test_a_full_breaker_package_stays_within_its_first_breakers_bound(gap: timedelta) -> None:
+    """A 15/50/50/15 package published as one 15 A two-pole circuit can draw 65 A on each leg."""
+    sampled_over = gap + timedelta(seconds=20)
+    drawn = 65.0 * 240.0 * (sampled_over / timedelta(hours=1))
+
+    assert drawn <= possible_climb_wh(15.0 * 240.0, gap)
+
+
+def test_a_reading_taken_up_to_a_minute_late_stays_within_the_bound() -> None:
+    """A minute's use at the full rating, in a reading that arrives right after the last."""
+    assert possible_climb_wh(3600.0, timedelta(0)) >= 60.0
+
+
+def test_a_clock_set_back_still_bounds_the_climb(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """No bound would book a false zero's lifetime total, so the gap counts as nothing instead."""
+    counter = Counter(hass, freezer)
+    counter.read(BASELINE, 0.0)
+
+    shown = counter.read(BASELINE - REWIND, every=timedelta(hours=-1))
+
+    assert shown == _wh([BASELINE])
+    assert possible_climb_wh(3600.0, timedelta(hours=-1)) == possible_climb_wh(3600.0, timedelta(0))
+
+
+def test_the_mains_pass_their_rating_on_both_legs() -> None:
+    snapshot = SpanPanelSnapshotFactory.create(main_breaker_rating_a=200)
+
+    assert mains_rated_power_w(snapshot) == 200.0 * 240.0
 
 
 def test_a_second_fall_among_the_false_readings_leaves_only_the_shortfall(

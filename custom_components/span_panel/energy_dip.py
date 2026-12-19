@@ -57,7 +57,9 @@ lands. What it costs is a genuine reset that, within its next three readings,
 climbs the whole way back to the counter's old lifetime total — which would mean
 a circuit consuming its entire recorded history in a few polling intervals, so
 the exchange is a physically implausible mis-retraction for a plausible
-mis-confirmation. Longer would be safer against replays and costlier here; the
+mis-confirmation. A small rewind is the exception, re-measured or not: the
+circuit's own use can carry the counter back over a baseline a few Wh away, and
+the sensor then steps back by at most that rewind. Longer would be safer against replays and costlier here; the
 bound exists so the offset does become final rather than staying open forever.
 """
 
@@ -276,7 +278,7 @@ def process_energy_dip(
         recently_confirmed: A corroborated dip still inside its retraction
             window, if there is one.
         possible_climb: The most energy this meter can have passed since the
-            previous reading, or None where nothing bounds it.
+            counter came to `last_panel_reading`, or None where nothing bounds it.
 
     Returns:
         A `DipOutcome`. `event` names what happened, if anything; `delta` is the

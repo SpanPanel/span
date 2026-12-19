@@ -621,7 +621,10 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         # Energy dip compensation state
         self._energy_offset: float = 0.0
         self._last_panel_reading: float | None = None
-        # When it was read, which bounds how far the next one can have climbed.
+        # When the counter came to read that, which bounds how far the next
+        # reading can have climbed. A repeat does not move it: any message from
+        # the panel re-reads every counter, and so does a reconnect, from the
+        # snapshot before the outage.
         self._last_panel_reading_at: datetime | None = None
         self._last_dip_delta: float | None = None
         # A dip that has been compensated but not yet settled — see
@@ -723,7 +726,7 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         return None
 
     def _possible_climb(self, now: datetime) -> float | None:
-        """Return the most this counter can have climbed since its last reading, in Wh.
+        """Return the most this counter can have climbed since it last moved, in Wh.
 
         None where nothing bounds it: an unrated meter, or a last reading whose
         time is not known, as one an earlier release stored.
@@ -766,8 +769,9 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
             self._energy_offset = outcome.offset
             self._pending_dip = outcome.pending
             self._recently_confirmed_dip = outcome.recently_confirmed
-            self._last_panel_reading = raw_float
-            self._last_panel_reading_at = now
+            if raw_float != self._last_panel_reading:
+                self._last_panel_reading = raw_float
+                self._last_panel_reading_at = now
             super()._process_raw_value(outcome.compensated)
         else:
             super()._process_raw_value(raw_value)

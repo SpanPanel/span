@@ -9,7 +9,7 @@ a dip of that size and be booked as a permanent offset in long-term statistics.
 
 The reading itself is still reported as published: only its use as a baseline
 is refused. Counters with no rating behind them (the lugs, a meter outside the
-panel, the panel's own meters) have no bound and are never judged.
+panel, the panel's own meters) have no lifetime bound and are never judged by it.
 
 The same rating bounds how far a counter can climb between two readings, which
 tells a counter that reset and is counting up from one whose low reading was
@@ -32,21 +32,22 @@ LIFETIME_HOURS: Final = 24 * 365 * 30
 LEG_VOLTAGE_V: Final = 120.0
 """The voltage of one leg, for a circuit that declares no nominal voltage of its own."""
 
-CLIMB_OVERLOAD: Final = 2.0
-"""How far past its rating a meter may run between two readings.
+CLIMB_OVERLOAD: Final = 5.0
+"""How far past its published rating a meter may run between two readings.
 
-A breaker passes more than its rating for a while before it trips, and a tandem
-published as one circuit carries its first breaker's rating while its meter
-reads both.
+MAIN 32 publishes a multi-load breaker as one circuit with its first breaker's
+rating while the meter reads them all: a 15/50/50/15 package, published as 15 A,
+can draw 65 A on each leg. A breaker also passes more than its rating for a while
+before it trips.
 """
 
 CLIMB_SAMPLE_LAG: Final = timedelta(seconds=60)
 """Time allowed beyond the gap between two readings.
 
 A reading is timed when it arrives, and the panel may have taken it earlier.
-Both allowances err towards a larger bound: one too large leaves a false low
-reading standing only on a counter that small, while one too small would undo
-the compensation of a real reset.
+Both allowances err towards a larger bound. One too large lets a false low
+reading stand on a counter whose whole total is within it. One too small loses
+what a circuit used after a real reset, though never the reset's own offset.
 """
 
 
@@ -71,7 +72,8 @@ def rated_power_w(circuit: SpanCircuitSnapshot) -> float | None:
 def possible_climb_wh(rated_w: float, elapsed: timedelta) -> float:
     """Return the most energy a meter rated at `rated_w` can have passed in `elapsed`, in Wh.
 
-    A clock set back between the readings counts as no time elapsed.
+    A clock set back between the readings counts as no time elapsed rather than
+    as no bound: without one, a false zero would book the whole lifetime total.
     """
     allowed = max(elapsed, timedelta()) + CLIMB_SAMPLE_LAG
     return rated_w * CLIMB_OVERLOAD * (allowed / timedelta(hours=1))
