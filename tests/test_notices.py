@@ -23,6 +23,7 @@ from custom_components.span_panel.notices import (
     _STORE_VERSION,
     async_forget,
     async_raise,
+    async_raise_list,
     async_restore,
     async_withdraw,
     is_standing,
@@ -449,3 +450,19 @@ async def test_a_queued_write_records_the_set_as_it_was_when_raised(
 def test_a_translation_file_of_the_wrong_shape_falls_through_to_english() -> None:
     """Same class as the store: our own files are fine, and the disk is not ours."""
     assert read_translations("xx", "new_entities")["title"]
+
+
+async def test_a_list_goes_on_growing_after_a_restart(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """Its items are stored with it, so one raised after a restart joins those from before."""
+    await async_restore(hass, entry)
+    async_raise_list(hass, entry, _NOTICE, title="Dips", preamble="Seen:", items={"a": "- a 1"})
+    await _flush(hass)
+
+    await _restart(hass, entry)
+    async_raise_list(
+        hass, entry, _NOTICE, title="Dips", preamble="Seen:", items={"b": "- b 1", "a": "- a 2"}
+    )
+
+    assert _standing(hass)[_id(entry)]["message"] == "Seen:\n\n- a 2\n- b 1"

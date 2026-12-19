@@ -34,13 +34,13 @@ what was announced, so the notice returns only when what it says changes.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 import json
 import logging
 from pathlib import Path
-from typing import TYPE_CHECKING, Final, TypedDict
+from typing import TYPE_CHECKING, Final, NotRequired, TypedDict
 
 from homeassistant.components.persistent_notification import (
     Notification,
@@ -84,6 +84,8 @@ class StandingNotice(TypedDict):
 
     title: str
     message: str
+    items: NotRequired[dict[str, str]]
+    """The lines of a notice that lists things, by what each is about; see `async_raise_list`."""
 
 
 class StoredNotices(TypedDict):
@@ -207,6 +209,10 @@ def _load(stored: object, entry: ConfigEntry) -> dict[str, StandingNotice]:
             and isinstance(notice.get("message"), str)
         ):
             kept[str(notice_id)] = StandingNotice(title=notice["title"], message=notice["message"])
+            if isinstance(items := notice.get("items"), dict):
+                kept[str(notice_id)]["items"] = {
+                    str(about): line for about, line in items.items() if isinstance(line, str)
+                }
         else:
             _LOGGER.warning(
                 "Dropping malformed notice %s for %s: a notice needs a title and a "
@@ -256,7 +262,13 @@ def _load_announced(stored: object, entry: ConfigEntry) -> dict[str, str]:
 
 @callback
 def async_raise(
-    hass: HomeAssistant, entry: ConfigEntry, notice_id: str, *, title: str, message: str
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    notice_id: str,
+    *,
+    title: str,
+    message: str,
+    items: dict[str, str] | None = None,
 ) -> None:
     """Show a notice, and keep showing it until the user dismisses it.
 
@@ -266,6 +278,8 @@ def async_raise(
 
     Re-raising the same notice id replaces the text in place, which is what makes
     the restore above a no-op when it lands on a notice already on screen.
+
+    `items` are the lines of a notice that lists things, for `async_raise_list`.
     """
     async_create(hass, message, title=title, notification_id=_notification_id(entry, notice_id))
     notices = hass.data.get(_DATA, {}).get(entry.entry_id)
@@ -281,7 +295,40 @@ def async_raise(
         )
         return
     notices.standing[notice_id] = StandingNotice(title=title, message=message)
+    if items is not None:
+        notices.standing[notice_id]["items"] = items
     _persist(notices)
+
+
+@callback
+def async_raise_list(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    notice_id: str,
+    *,
+    title: str,
+    preamble: str,
+    items: Mapping[str, str],
+) -> None:
+    """Raise a notice that lists things, adding to the list still standing under its id.
+
+    For news that arrives piecemeal. Raised through `async_raise`, each piece
+    would replace the one before it, and the user would be left with the last.
+    Each item is a line, keyed by what it is about, and a newer line about the
+    same thing replaces the older, so a list nobody dismisses stays as long as
+    the things it can name. Dismissal ends the list, and the next starts empty.
+    """
+    notices = hass.data.get(_DATA, {}).get(entry.entry_id)
+    standing = None if notices is None else notices.standing.get(notice_id)
+    listed = {**(standing.get("items", {}) if standing is not None else {}), **items}
+    async_raise(
+        hass,
+        entry,
+        notice_id,
+        title=title,
+        message=preamble + "\n\n" + "\n".join(listed.values()),
+        items=listed,
+    )
 
 
 @callback
