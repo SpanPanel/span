@@ -1,5 +1,7 @@
 # WebSocket API
 
+[Back to the README](README.md)
+
 The integration exposes WebSocket commands for programmatic access to panel topology and entity mappings. These commands are available to custom cards,
 AppDaemon scripts, or any WebSocket client connected to Home Assistant.
 
@@ -698,3 +700,7 @@ Warnings are never refusals. They name effects the stored record does not show o
 
 The first five are the codes `adopted/list` answers, from the same resolution: a consumer that learned them for one command does not meet a second set on the
 next.
+
+---
+
+[Back to the README](README.md)

@@ -715,7 +715,7 @@ below applied while panels were still being updated to `spanos2/r202603/05`; the
 - **Grid Forming Entity (GFE) sensor** — shows the panel's current grid-forming power source (GRID, BATTERY, PV, GENERATOR, NONE, UNKNOWN). Identifies which
   source provides the frequency and voltage reference.
 - **GFE Override button** — publishes a temporary `GRID` override when the battery system (BESS) loses communication and the GFE value becomes stale. The BESS
-  automatically reclaims control when communication is restored. See [Grid Forming Entity](README.md#grid-forming-entity) for details
+  automatically reclaims control when communication is restored. See [Grid Forming Entity](entities.md#grid-forming-entity) for details
 - `Site Power` sensor (grid + PV + battery from power-flows node)
 - **Panel diagnostic sensors**: L1/L2 Voltage, Upstream/Downstream L1/L2 Current, Main Breaker Rating — promoted from attributes to dedicated diagnostic
   entities

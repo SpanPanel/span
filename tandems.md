@@ -1,5 +1,7 @@
 # Tandem and Multi-Load Breakers
 
+[Back to the README](README.md)
+
 A multi-load breaker puts more than one breaker where a standard breaker would go. There are three types:
 
 - **Tandem:** two single-pole breakers in one space, both on that space's leg. For example, a 20 A and a 30 A circuit side by side, which the SPAN app shows as
@@ -159,7 +161,7 @@ The circuits on one multi-load breaker share its one meter and its one relay, an
 ### What you see in Home Assistant
 
 - **Entities:** each circuit keeps its own entities. Its `meter_shared_with` and `relay_shared_with` attributes name the circuits it shares with, and they also
-  appear on its Breaker switch (see [Circuit Power Sensor Attributes](README.md#circuit-power-sensor-attributes)).
+  appear on its Breaker switch (see [Circuit Power Sensor Attributes](entities.md#circuit-power-sensor-attributes)).
 - **Power and energy:** every circuit on the breaker reports the same meter, so each shows the breaker's combined reading. Do not add them together, in the
   Energy dashboard or in a template: count one of them.
 - **Breaker switch and shed priority:** the circuits share one relay, so switching one circuit or changing its shed priority changes them all. The others follow
@@ -189,3 +191,7 @@ If it does, it would address these gaps:
 
 It would not change a **tandem in one space on a MAIN 32**: both breakers sit on the same leg behind one sensor, so there is no second leg to report. Copying
 its second rating from the SPAN app remains the fix there.
+
+---
+
+[Back to the README](README.md)

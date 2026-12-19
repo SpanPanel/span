@@ -1,5 +1,7 @@
 # Frontend Dashboard
 
+[Back to the README](README.md)
+
 The SPAN Panel integration includes a built-in frontend dashboard accessible from the Home Assistant sidebar. The dashboard provides real-time visualization of
 your panel's electrical activity, circuit-level monitoring configuration, and integration settings — all without requiring a separate Lovelace card.
 
@@ -163,7 +165,7 @@ and the unit the panel publishes, so a text reading is never offered a class tha
 first, because that choice is written into recorded history and correcting the class afterwards does not repair what was already recorded. Saving reloads the
 integration, which is how the setting takes effect — the reload rebuilds the entity already carrying what you asserted.
 
-See [The Adopted Tab](README.md#the-adopted-tab) in the README for the fuller account of what gets adopted and why.
+See [The Adopted Tab](entities.md#the-adopted-tab) in the Entity Reference for the fuller account of what gets adopted and why.
 
 ## Favorites View
 
@@ -215,3 +217,7 @@ The favorites map is also exposed as services for automations and scripts:
 - `span_panel.get_favorites` — Returns the current map.
 - `span_panel.add_favorite` / `span_panel.remove_favorite` — Take a single `entity_id` (any sensor on the circuit or sub-device — current, power, SoC, etc.).
   The integration resolves the entity to its panel and target, so you never need to know internal circuit UUIDs or HA device IDs.
+
+---
+
+[Back to the README](README.md)
