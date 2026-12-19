@@ -422,6 +422,8 @@ class SpanCircuitEnergySensor(
         `entity_description` later, which `SensorEntity` annotates as the base
         description, as `SpanShedForecastSensor` explains.
         """
+        # The last rating the panel gave this circuit's own breaker.
+        self._breaker_rated_power_w: float | None = None
         self._bind_energy(
             EnergyBinding(
                 meter=CircuitMeter(circuit_id),
@@ -447,16 +449,19 @@ class SpanCircuitEnergySensor(
 
         A circuit whose rating the panel gives no value for, as MAIN 32 does its
         solar, still cannot pass more than the mains. They do not bound a meter
-        outside the panel.
+        outside the panel. They do not stand in for a rating the panel gave
+        before either: one missing from a single snapshot has not changed.
         """
         snapshot = self.coordinator.data
         circuit = snapshot.circuits.get(self.circuit_id)
         if circuit is None:
             return None
         rated = rated_power_w(circuit)
-        if rated is None and not circuit.measures_outside_panel:
+        if rated is not None:
+            self._breaker_rated_power_w = rated
+        if self._breaker_rated_power_w is None and not circuit.measures_outside_panel:
             return mains_rated_power_w(snapshot)
-        return rated
+        return self._breaker_rated_power_w
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

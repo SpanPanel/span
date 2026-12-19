@@ -18,16 +18,23 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 from typing import Final
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.core import HomeAssistant
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 from span_panel_api import SpanPanelSnapshot
 
-from custom_components.span_panel.const import ENABLE_ENERGY_DIP_COMPENSATION
+from custom_components.span_panel.const import DOMAIN, ENABLE_ENERGY_DIP_COMPENSATION
+from custom_components.span_panel.coordinator import SpanPanelCoordinator
 from custom_components.span_panel.counter_plausibility import possible_climb_wh
-from custom_components.span_panel.energy_dip import PROOF_WINDOW
+from custom_components.span_panel.energy_dip import (
+    PROOF_WINDOW,
+    DipEvent,
+    PendingDip,
+    process_energy_dip,
+)
 from custom_components.span_panel.grace_period import SpanEnergyExtraStoredData
 from custom_components.span_panel.package_ratings import mains_rated_power_w
 from custom_components.span_panel.sensor_circuit import SpanCircuitEnergySensor
@@ -127,6 +134,15 @@ class Counter:
             assert isinstance(value, float)
             shown.append(value)
         return shown
+
+    def rate(self, breaker_a: float | None) -> None:
+        """Publish this breaker rating for the circuit from the next reading on."""
+        self._breaker_a = breaker_a
+
+    def attach(self, coordinator: SpanPanelCoordinator) -> None:
+        """Feed the sensor through a real coordinator from here on."""
+        self.coordinator = coordinator
+        self.sensor.coordinator = coordinator
 
     def restart(self) -> None:
         """Store the sensor's record and restore it into a new sensor, as Home Assistant does."""
@@ -318,7 +334,7 @@ def test_a_false_zero_in_a_real_rewinds_window_is_the_one_re_measured(counter: C
     assert shown == _wh([BASELINE + 2.0])
     assert counter.sensor.energy_offset == _wh(750.0)
 
-    counter.read(rewound + 2.0 - 50.0, every=ONCE_SETTLED)
+    counter.read(rewound + 2.0 - 49.0, every=ONCE_SETTLED)
 
     assert counter.reported == [_wh((700.0, 750.0))]
 
@@ -470,6 +486,43 @@ def test_the_first_reading_after_an_outage_can_still_disprove_a_low(counter: Cou
     assert counter.sensor.energy_offset == _wh(REWIND)
 
 
+@pytest.mark.parametrize("before", [2, 3, 4, len(COUNTING_UP)])
+async def test_a_reconnect_does_not_use_up_the_first_reading_after_an_outage(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, before: int
+) -> None:
+    """Both connection edges have every sensor read the snapshot from before the outage again."""
+    counter = Counter(hass, freezer)
+    entry = MockConfigEntry(domain=DOMAIN, options={ENABLE_ENERGY_DIP_COMPENSATION: True})
+    entry.add_to_hass(hass)
+    client = MagicMock(stop_streaming=AsyncMock(), close=AsyncMock())
+    coordinator = SpanPanelCoordinator(hass, client, entry)
+    counter.attach(coordinator)
+    coordinator.async_add_listener(counter.sensor._update_native_value)
+    counter.read(BASELINE, *COUNTING_UP[:before], every=STEP)
+
+    coordinator._on_connection_change(False)
+    freezer.tick(ONCE_SETTLED)
+    coordinator._on_connection_change(True)
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(REWIND)
+    await coordinator.async_shutdown()
+
+
+def test_a_circuits_own_rating_outlives_a_reading_without_it(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """The mains would allow a climb the circuit's breaker does not."""
+    counter = Counter(hass, freezer)
+    counter.read(3000.0, 0.0)
+    counter.rate(None)
+
+    shown = counter.read(2900.0)
+
+    assert shown == _wh([3000.0])
+
+
 def test_a_rating_missing_from_one_reading_does_not_settle_a_low(
     counter: Counter, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -495,7 +548,7 @@ def test_an_older_reset_is_still_reported_after_a_newer_low_is_re_measured(
     counter.read(*COUNTING_UP, used - REWIND, every=STEP)
     assert counter.reported == []
 
-    counter.read(used - REWIND, every=ONCE_SETTLED)
+    counter.read(used - REWIND + 0.1, every=ONCE_SETTLED)
 
     assert counter.reported == [_wh((BASELINE, BASELINE + REWIND))]
 
@@ -521,6 +574,33 @@ def test_a_re_measured_shortfall_gets_its_own_ten_minutes(counter: Counter) -> N
 
     counter.read(short + 0.6, every=ONCE_SETTLED)
     assert counter.reported == [_wh((5000.0, 5000.0))]
+
+
+def test_a_repeated_reading_settles_nothing(counter: Counter) -> None:
+    """It is no evidence, so an idle circuit's reset is reported once its counter moves."""
+    counter.read(*COUNTING_UP, every=STEP)
+
+    counter.read(COUNTING_UP[-1], every=ONCE_SETTLED)
+    assert counter.reported == []
+
+    counter.read(COUNTING_UP[-1] + 0.1, every=STEP)
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
+
+
+@pytest.mark.parametrize(
+    ("reading", "event"), [(1.0, DipEvent.BOOKED), (450.0, DipEvent.REMEASURED)]
+)
+def test_a_dip_stored_without_its_time_settles_whatever_else_the_reading_does(
+    reading: float, event: DipEvent
+) -> None:
+    """An earlier release stored no time, so once its window closes nothing holds it open."""
+    older = PendingDip(baseline=BASELINE, delta=BASELINE, confirmed_ticks_left=1)
+    newer = PendingDip(baseline=500.0, delta=490.0)
+
+    outcome = process_energy_dip(reading, 10.0, BASELINE + 490.0, newer, older, 100.0)
+
+    assert outcome.event is event
+    assert outcome.settled == BASELINE
 
 
 def test_the_proof_window_runs_on_across_a_restart(counter: Counter) -> None:
