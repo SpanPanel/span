@@ -94,6 +94,9 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
     # written before it existed restore both as None, which is what they were.
     implausible_reading: float | None = None
     implausible_since: str | None = None  # ISO format datetime string
+    # When `last_panel_reading` was read, which bounds how far the next one can
+    # have climbed. None in a record written before it existed, and so unbounded.
+    last_panel_reading_at: str | None = None  # ISO format datetime string
 
     def as_dict(self) -> dict[str, Any]:
         """Return a dict representation of the extra data.
@@ -122,6 +125,7 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
             "confirmed_dip_ticks_left": self.confirmed_dip_ticks_left,
             "implausible_reading": self.implausible_reading,
             "implausible_since": self.implausible_since,
+            "last_panel_reading_at": self.last_panel_reading_at,
         }
 
     @classmethod
@@ -151,6 +155,7 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
                 confirmed_dip_ticks_left=restored.get("confirmed_dip_ticks_left"),
                 implausible_reading=restored.get("implausible_reading"),
                 implausible_since=restored.get("implausible_since"),
+                last_panel_reading_at=restored.get("last_panel_reading_at"),
             )
         except (AttributeError, KeyError, TypeError):
             return None
