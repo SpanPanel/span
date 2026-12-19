@@ -643,7 +643,7 @@ This release requires Home Assistant 2026.8 to avoid a deprecated API — the ol
 ### Changed
 
 - **Simulation moved to dedicated add-on** — Panel cloning and simulation are no longer part of the integration's options flow. A new `export_circuit_manifest`
-  service provides panel parameters to the standalone [SPAN Panel Simulator](https://github.com/SpanPanel/simulator) add-on, which now supports upgrade modeling
+  service provides panel parameters to the standalone SPAN Panel Simulator add-on, which now supports upgrade modeling
   (evaluate firmware or integration upgrades in a sandbox before applying them to your real panel) and panel clone (replicate your panel's circuit layout for
   testing).
 
@@ -878,7 +878,7 @@ we've implemented migration logic to preserve your existing entities and automat
 
 - **Virtual Panel Templates**: Support for adding configuration entries for virtual panels based on templates that produce typical power and energy
 - **Import/Export Profiles**: You can import or export the simulation profile and even clone your existing panel
-- **Custom Profile Building**: See the simulation [guide](https://github.com/SpanPanel/span-panel-api/blob/main/docs/simulation.md) on how to build your own
+- **Custom Profile Building**: See the simulation [guide](https://github.com/SpanPanel/span-panel-api/blob/v2.2.4/docs/simulation.md) on how to build your own
   profile
 
 ### Network Configuration

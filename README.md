@@ -341,7 +341,7 @@ This repository is set up as part of an organization so a single committer is no
 or may not be stable (from newer to older):
 
 - SpanPanel/span (current GitHub organization, current repository, currently listed in the Home Assistant Marketplace)
-- SpanPanel/Span (was moved to [SpanPanel/SpanCustom](https://github.com/SpanPanel/SpanCustom))
+- SpanPanel/Span (was moved to SpanPanel/SpanCustom)
 - cayossarian/span
 - haext/span
 - gdgib/span
