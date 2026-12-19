@@ -27,7 +27,6 @@ from .helpers import (
     has_mid,
     has_pcs,
 )
-from .package_ratings import mains_rated_power_w
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import (
     UNIT_COUNT_ATTRIBUTE,
@@ -744,10 +743,6 @@ class SpanPanelEnergySensor(
     def get_data_source(self, snapshot: SpanPanelSnapshot) -> SpanPanelSnapshot:
         """Get the data source for the panel energy sensor."""
         return snapshot
-
-    def _rated_power_w(self) -> float | None:
-        """Return the power the mains are rated to pass, in W; None where the panel reports no rating."""
-        return mains_rated_power_w(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from datetime import timedelta
 import logging
-from time import time as _epoch_time
+from time import monotonic, time as _epoch_time
 from typing import TYPE_CHECKING, Final, Protocol
 
 if TYPE_CHECKING:
@@ -27,6 +27,7 @@ from span_panel_api.exceptions import (
 from .const import DOMAIN
 from .device_id_migration import DeviceIdGuard, HoldsOldIds
 from .energy_orientation import EnergyCounter, EnergyMeter
+from .energy_readings import EnergyReadings
 from .entry_issues import entry_removed
 from .entry_reloads import async_request_rebuild
 from .helpers import (
@@ -99,6 +100,11 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         self._shut_down = False
         # Flag to track if panel is offline/unreachable
         self._panel_offline = False
+        # Which counters have counted, and whether the latest snapshot was refused
+        # for reading them as zero. Kept apart from `_panel_offline`, which a broker
+        # reconnect clears: the panel answering does not mean its totals are loaded.
+        self._energy_readings = EnergyReadings()
+        self._totals_missing = False
         # Flag to track a transport that has stopped for good. Distinct from
         # offline on purpose; see `transport_dead`.
         self._transport_dead = False
@@ -191,7 +197,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
     @property
     def panel_offline(self) -> bool:
         """Return True if the panel is currently offline/unreachable."""
-        return self._panel_offline
+        return self._panel_offline or self._totals_missing
 
     @property
     def transport_dead(self) -> bool:
@@ -284,6 +290,29 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         if self._shut_down:
             return
         async_request_rebuild(self.hass, self.config_entry.entry_id)
+
+    def mark_counted(self, meter: EnergyMeter, counter: EnergyCounter) -> None:
+        """Record that a counter had counted before a restart, to judge the next snapshot by."""
+        self._energy_readings.mark_counted(meter, counter)
+
+    def _totals_not_loaded(self, snapshot: SpanPanelSnapshot) -> bool:
+        """Whether the panel published before it loaded its energy totals, which takes it offline.
+
+        The snapshot is then dropped whole, as `_device_ids_changed` drops one:
+        a panel that has not loaded its totals has not loaded anything else
+        either. Logged once each way.
+        """
+        was_missing = self._totals_missing
+        self._totals_missing = not self._energy_readings.are_loaded(snapshot, monotonic())
+        if self._totals_missing != was_missing:
+            _LOGGER.info(
+                "%s %s",
+                self.config_entry.title or "SPAN Panel",
+                "is unavailable: it reads zero for energy it had already counted"
+                if self._totals_missing
+                else "has its energy totals again",
+            )
+        return self._totals_missing
 
     def _mark_panel_online(self) -> None:
         """Mark the panel online and log a recovery transition once."""
@@ -492,9 +521,16 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         A snapshot that carries, by new device ids, circuits this entry holds
         under old ones is dropped before anything reads it, and the entry is
         rebuilt (`_device_ids_changed`): no reconcile, no baseline moved,
-        nothing published, no post-update task.
+        nothing published, no post-update task. One published
+        before the panel loaded its totals is dropped too, and takes the panel
+        offline (`_totals_not_loaded`).
         """
         if self._device_ids_changed(snapshot):
+            return
+        was_offline = self.panel_offline
+        if self._totals_not_loaded(snapshot):
+            if not was_offline:
+                self.async_update_listeners()
             return
         self._mark_panel_online()
         # Before the snapshot is published: the current monitor and the panel
@@ -864,7 +900,8 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         under old ones is not read, and the entry is rebuilt
         (`_device_ids_changed`); the data already held is returned, as the
         offline branch returns it, so the entities keep their last values for
-        the seconds the reload takes.
+        the seconds the reload takes. So is one published before the panel loaded its
+        totals (`_totals_not_loaded`).
         """
         try:
             # Performance timing
@@ -875,7 +912,7 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
             snapshot = await self._client.get_snapshot()
             fetch_duration = _epoch_time() - fetch_start
 
-            if self._device_ids_changed(snapshot):
+            if self._device_ids_changed(snapshot) or self._totals_not_loaded(snapshot):
                 return self.data
 
             cycle_total = _epoch_time() - cycle_start
