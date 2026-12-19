@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 import logging
-from typing import Any, Self
+from typing import Any, Self, TypedDict
 
 from homeassistant.components.sensor import SensorExtraStoredData
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -46,6 +46,14 @@ def _parse_numeric_state(state: State | None) -> tuple[float | None, datetime | 
             else state.last_changed.astimezone(UTC)
         )
     return value, last_changed
+
+
+class StoredDip(TypedDict):
+    """One energy dip as it is stored."""
+
+    baseline: float
+    delta: float
+    booked_at: str | None  # ISO format datetime string
 
 
 @dataclass
@@ -89,10 +97,13 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
     confirmed_dip_baseline: float | None = None
     confirmed_dip_delta: float | None = None
     confirmed_dip_ticks_left: int | None = None
-    # Settled dips an impossible climb could still disprove, oldest first, each
-    # its `baseline` and `delta`. None in a record written before they were
-    # kept, whose settled offsets are final.
-    settled_dips: list[dict[str, float]] | None = None
+    # When each was booked, which bounds how long proof can still undo it. None
+    # in a record written before they were stored, which is then not held open.
+    pending_dip_booked_at: str | None = None  # ISO format datetime string
+    confirmed_dip_booked_at: str | None = None  # ISO format datetime string
+    # Corroborated dips past their retraction window but still open to proof,
+    # oldest first. None in a record written before they were kept.
+    disprovable_dips: list[StoredDip] | None = None
     # A reading beyond what the circuit's breaker could ever have passed, and
     # when it was first seen. Kept so the flag outlives a restart; records
     # written before it existed restore both as None, which is what they were.
@@ -128,7 +139,9 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
             "confirmed_dip_baseline": self.confirmed_dip_baseline,
             "confirmed_dip_delta": self.confirmed_dip_delta,
             "confirmed_dip_ticks_left": self.confirmed_dip_ticks_left,
-            "settled_dips": self.settled_dips,
+            "pending_dip_booked_at": self.pending_dip_booked_at,
+            "confirmed_dip_booked_at": self.confirmed_dip_booked_at,
+            "disprovable_dips": self.disprovable_dips,
             "implausible_reading": self.implausible_reading,
             "implausible_since": self.implausible_since,
             "last_panel_reading_at": self.last_panel_reading_at,
@@ -159,7 +172,9 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
                 confirmed_dip_baseline=restored.get("confirmed_dip_baseline"),
                 confirmed_dip_delta=restored.get("confirmed_dip_delta"),
                 confirmed_dip_ticks_left=restored.get("confirmed_dip_ticks_left"),
-                settled_dips=restored.get("settled_dips"),
+                pending_dip_booked_at=restored.get("pending_dip_booked_at"),
+                confirmed_dip_booked_at=restored.get("confirmed_dip_booked_at"),
+                disprovable_dips=restored.get("disprovable_dips"),
                 implausible_reading=restored.get("implausible_reading"),
                 implausible_since=restored.get("implausible_since"),
                 last_panel_reading_at=restored.get("last_panel_reading_at"),

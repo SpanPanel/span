@@ -27,6 +27,7 @@ from span_panel_api import SpanPanelSnapshot
 
 from custom_components.span_panel.const import ENABLE_ENERGY_DIP_COMPENSATION
 from custom_components.span_panel.counter_plausibility import possible_climb_wh
+from custom_components.span_panel.energy_dip import PROOF_WINDOW
 from custom_components.span_panel.grace_period import SpanEnergyExtraStoredData
 from custom_components.span_panel.package_ratings import mains_rated_power_w
 from custom_components.span_panel.sensor_circuit import SpanCircuitEnergySensor
@@ -44,6 +45,9 @@ REWIND: Final = 1.9
 
 INTERVAL: Final = timedelta(seconds=15)
 """The gap between two readings."""
+
+ONCE_SETTLED: Final = PROOF_WINDOW + timedelta(minutes=1)
+"""Long enough after a fall that nothing can undo its dip."""
 
 CIRCUIT: Final = "c-1"
 
@@ -165,9 +169,12 @@ def test_a_counter_back_just_short_of_its_baseline_keeps_only_the_shortfall(
 def test_only_the_shortfall_is_reported_once_it_settles(counter: Counter) -> None:
     back = BASELINE - REWIND
 
-    shown = counter.read(0.0, back, back + 0.3, back + 0.4, back + 0.6, back + 0.8)
+    counter.read(0.0, back, back + 0.3, back + 0.4, back + 0.6, back + 0.8)
+    assert counter.reported == []
 
-    assert shown[-1] == _wh(BASELINE + 0.8)
+    shown = counter.read(back + 0.9, every=ONCE_SETTLED)
+
+    assert shown == _wh([BASELINE + 0.9])
     assert counter.reported == [_wh((REWIND, REWIND))]
 
 
@@ -211,8 +218,12 @@ def test_an_offset_from_an_earlier_reset_is_kept(counter: Counter) -> None:
 
 def test_a_genuine_reset_is_still_compensated(counter: Counter) -> None:
     shown = counter.read(0.0, 1.0, 2.0, 3.0, 4.0)
-
     assert shown[-1] == _wh(BASELINE + 4.0)
+    assert counter.reported == []
+
+    shown = counter.read(5.0, every=ONCE_SETTLED)
+
+    assert shown == _wh([BASELINE + 5.0])
     assert counter.reported == [_wh((BASELINE, BASELINE))]
 
 
@@ -297,7 +308,7 @@ def test_a_false_zero_in_a_real_rewinds_window_is_the_one_re_measured(counter: C
     """Both dips are open and the counter is short of both baselines.
 
     The zero belongs to the newer dip, so that one becomes its shortfall. The
-    older one settles on the same reading, and is still reported.
+    older one keeps ageing, and is still reported when it settles.
     """
     rewound = BASELINE - 700.0
     counter.read(rewound, rewound + 1.0, rewound + 2.0, 0.0)
@@ -306,6 +317,9 @@ def test_a_false_zero_in_a_real_rewinds_window_is_the_one_re_measured(counter: C
 
     assert shown == _wh([BASELINE + 2.0])
     assert counter.sensor.energy_offset == _wh(750.0)
+
+    counter.read(rewound + 2.0 - 50.0, every=ONCE_SETTLED)
+
     assert counter.reported == [_wh((700.0, 750.0))]
 
 
@@ -361,6 +375,9 @@ def test_a_false_zero_after_a_real_rewind_does_not_reopen_the_rewind(counter: Co
 
     assert shown[-1] == _wh(BASELINE + 3.0)
     assert counter.sensor.energy_offset == _wh(700.0)
+
+    counter.read(rewound + 4.0, every=ONCE_SETTLED)
+
     assert counter.reported == [_wh((700.0, 700.0))]
 
 
@@ -375,21 +392,20 @@ def test_a_circuit_with_no_rating_of_its_own_is_bounded_by_the_mains(
 
 
 # ---------------------------------------------------------------------------
-# A false low reading that outlasts the window its dip settles in
+# A false low reading that corroborates itself and outlasts three readings
 # ---------------------------------------------------------------------------
 
 STEP: Final = timedelta(seconds=5)
-"""The default snapshot interval, at which the window closes in seconds."""
+"""The default snapshot interval, at which three readings pass in seconds."""
 
 COUNTING_UP: Final = [0.0, 0.1, 0.1, 0.2, 0.2, 0.3, 0.3, 0.4]
 """A counter started from zero at 40 W, before the panel loads the totals it saved."""
 
 
-def test_a_false_low_that_settled_is_still_re_measured_when_the_counter_resumes(
+def test_a_false_low_that_counted_up_is_re_measured_when_the_counter_resumes(
     counter: Counter,
 ) -> None:
     counter.read(*COUNTING_UP, every=STEP)
-    assert counter.reported == [_wh((BASELINE, BASELINE))]
 
     shown = counter.read(BASELINE - REWIND, every=STEP)
 
@@ -397,30 +413,57 @@ def test_a_false_low_that_settled_is_still_re_measured_when_the_counter_resumes(
     assert counter.sensor.energy_offset == _wh(REWIND)
 
 
-def test_a_false_low_that_settled_leaves_nothing_when_the_counter_returns_in_full(
+def test_a_false_low_that_counted_up_leaves_nothing_when_the_counter_returns_in_full(
     counter: Counter,
 ) -> None:
     counter.read(*COUNTING_UP, every=STEP)
 
     shown = counter.read(BASELINE + 1.0, every=STEP)
+    counter.read(BASELINE + 2.0, every=ONCE_SETTLED)
 
     assert shown == _wh([BASELINE + 1.0])
     assert counter.sensor.energy_offset == _wh(0.0)
+    assert counter.reported == []
 
 
-def test_the_shortfall_is_reported_after_the_false_total_was(counter: Counter) -> None:
-    """Each panel has one notification, so the second report replaces the first."""
+def test_only_the_shortfall_is_reported_when_a_false_low_counted_up(counter: Counter) -> None:
+    """The false total is never reported, because the dip is still open to proof."""
     back = BASELINE - REWIND
+    counter.read(*COUNTING_UP, back, back + 0.1, back + 0.2, back + 0.3, every=STEP)
+    assert counter.reported == []
+
+    counter.read(back + 0.4, every=ONCE_SETTLED)
+
+    assert counter.reported == [_wh((REWIND, REWIND))]
+
+
+def test_a_low_that_lasts_past_the_proof_window_is_believed(counter: Counter) -> None:
+    """Even by the first reading after it, which is then too late to disprove anything."""
     counter.read(*COUNTING_UP, every=STEP)
 
-    counter.read(back, back + 0.1, back + 0.2, back + 0.3, back + 0.4, every=STEP)
+    shown = counter.read(BASELINE - REWIND, every=ONCE_SETTLED)
 
-    assert counter.reported == [_wh((BASELINE, BASELINE)), _wh((REWIND, REWIND))]
+    assert shown == _wh([2 * BASELINE - REWIND])
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
 
 
-def test_a_settled_false_low_is_re_measured_after_a_restart(counter: Counter) -> None:
+def test_the_proof_window_runs_on_across_a_restart(counter: Counter) -> None:
     counter.read(*COUNTING_UP, every=STEP)
     counter.restart()
+
+    counter.read(0.5, every=ONCE_SETTLED)
+
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
+
+
+@pytest.mark.parametrize("before", [1, 2, len(COUNTING_UP)], ids=["booked", "believed", "past"])
+def test_a_counted_up_false_low_is_re_measured_after_a_restart(
+    counter: Counter, before: int
+) -> None:
+    """Wherever the restart falls, the dip is as old after it as it was before."""
+    counter.read(*COUNTING_UP[:before], every=STEP)
+    counter.restart()
+    counter.read(*COUNTING_UP[before:], every=STEP)
 
     shown = counter.read(BASELINE - REWIND, every=STEP)
 
@@ -435,7 +478,7 @@ def test_a_settled_false_low_is_re_measured_after_a_restart(counter: Counter) ->
         [0.0, 5.0, 2.0, 3.0],
         [0.0, 2.0, 2.0, 2.0, 0.0],
     ],
-    ids=["both-settled", "first-superseded", "first-settled-by-the-second-fall"],
+    ids=["both-counted-up", "both-corroborated", "second-not-corroborated"],
 )
 def test_two_falls_before_the_counter_resumes_are_undone_together(
     counter: Counter, lows: list[float]
@@ -449,7 +492,7 @@ def test_two_falls_before_the_counter_resumes_are_undone_together(
     assert counter.sensor.energy_offset == _wh(REWIND)
 
 
-@pytest.mark.parametrize("lows", [[0.0, 0.1], COUNTING_UP], ids=["corroborated", "settled"])
+@pytest.mark.parametrize("lows", [[0.0, 0.1], COUNTING_UP], ids=["corroborated", "counted-up"])
 @pytest.mark.parametrize(("short", "kept"), [(REWIND, REWIND), (-1.0, 0.0)], ids=["short", "full"])
 def test_a_genuine_reset_stands_when_a_later_false_low_is_undone(
     counter: Counter, lows: list[float], short: float, kept: float
@@ -465,12 +508,95 @@ def test_a_genuine_reset_stands_when_a_later_false_low_is_undone(
     assert counter.sensor.energy_offset == _wh(BASELINE + kept)
 
 
+@pytest.mark.parametrize(
+    "lows",
+    [[0.0, 0.1], [50.0, 51.0], COUNTING_UP],
+    ids=["false-zero", "stale-burst", "counted-up"],
+)
+def test_a_false_low_minutes_after_a_genuine_reset_is_undone_on_its_own(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, lows: list[float]
+) -> None:
+    """Both dips are open at once, and the counter returns only to the newer one's baseline."""
+    counter = Counter(hass, freezer)
+    used = 400.0
+    counter.read(BASELINE, *COUNTING_UP, every=STEP)
+    counter.read(used, every=timedelta(minutes=5))
+
+    shown = counter.read(*lows, used + 0.5, every=STEP)
+
+    assert shown[-1] == _wh(BASELINE + used + 0.5)
+    assert counter.sensor.energy_offset == _wh(BASELINE)
+
+
+def test_a_reset_that_settles_as_a_later_false_low_is_undone_is_still_reported(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    counter = Counter(hass, freezer)
+    used = 1000.0
+    counter.read(BASELINE, *COUNTING_UP, every=STEP)
+    counter.read(used, every=timedelta(minutes=8))
+    counter.read(0.0, every=timedelta(seconds=75))
+    assert counter.reported == []
+
+    shown = counter.read(used - REWIND, every=timedelta(seconds=20))
+
+    assert shown == _wh([BASELINE + used])
+    assert counter.reported == [_wh((BASELINE, BASELINE + REWIND))]
+
+
+def test_a_dip_settles_when_the_clock_is_set_back_past_it(counter: Counter) -> None:
+    """Its age is not known then, so it is not held open on the strength of it."""
+    counter.read(*COUNTING_UP, every=STEP)
+    assert counter.reported == []
+
+    counter.read(0.5, every=timedelta(hours=-1))
+
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
+
+
+def _after_an_old_reset(counter: Counter) -> float:
+    """Reset the counter for good, use 400 kWh over the months after, and return its reading."""
+    used = 400_000.0
+    counter.read(BASELINE, *COUNTING_UP, every=STEP)
+    assert counter.read(used, every=timedelta(days=200)) == _wh([BASELINE + used])
+    return used
+
+
+@pytest.mark.parametrize(
+    "clock", [timedelta(seconds=5), timedelta(hours=-1)], ids=["lost-the-outage", "set-back"]
+)
+def test_an_old_reset_stands_when_the_clock_understates_the_time(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, clock: timedelta
+) -> None:
+    """Real use then looks like an impossible climb, with nothing low before it to disprove."""
+    counter = Counter(hass, freezer)
+    used = _after_an_old_reset(counter)
+
+    shown = counter.read(used + 1000.0, every=clock)
+
+    assert shown == _wh([BASELINE + used + 1000.0])
+
+
+def test_an_old_reset_stands_when_an_outage_ends_in_a_false_zero(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """What was used during the outage arrives seconds after the zero."""
+    counter = Counter(hass, freezer)
+    used = _after_an_old_reset(counter)
+    counter.read(0.0, every=timedelta(hours=2))
+
+    shown = counter.read(used + 1000.0, every=STEP)
+
+    assert shown == _wh([BASELINE + used + 1000.0])
+
+
 def test_a_reset_the_counter_has_since_outgrown_is_final(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """Past its old total by its own use, the counter has nowhere left to return to."""
     counter = Counter(hass, freezer)
     counter.read(50.0, *COUNTING_UP, 20.0, 60.0)
+    assert counter.reported == [_wh((50.0, 50.0))]
 
     shown = counter.read(9000.0)
 
