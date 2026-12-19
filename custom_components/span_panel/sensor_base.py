@@ -40,6 +40,7 @@ from .energy_orientation import EnergyBinding
 from .entity import SpanPanelEntity
 from .grace_period import (  # noqa: F401
     SpanEnergyExtraStoredData,
+    StoredDip,
     _parse_numeric_state,
     coerce_grace_period_minutes,
     handle_offline_grace_period,
@@ -61,6 +62,11 @@ def _parse_utc(value: str | None) -> datetime | None:
     except ValueError:
         return None
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
+
+
+def _stored_booked_at(dip: PendingDip | None) -> str | None:
+    """Return when a dip was booked as it is stored, or None without a dip or a known time."""
+    return dip.booked_at.isoformat() if dip is not None and dip.booked_at is not None else None
 
 
 # Sentinel value to distinguish "never synced" from "circuit name is None"
@@ -628,12 +634,15 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         self._last_panel_reading_at: datetime | None = None
         self._last_dip_delta: float | None = None
         # A dip that has been compensated but not yet settled — see
-        # `process_energy_dip`. Either being non-None means part of
+        # `process_energy_dip`. Any of these being set means part of
         # `_energy_offset` is provisional and may still be taken back: the
         # first is waiting on evidence, the second has it and is waiting out
-        # the window in which that evidence could still be an artefact.
+        # the window in which that evidence could still be an artefact, and the
+        # last are past that window but could still be disproved by a climb no
+        # use explains.
         self._pending_dip: PendingDip | None = None
         self._recently_confirmed_dip: PendingDip | None = None
+        self._disprovable_dips: tuple[PendingDip, ...] = ()
         # The reading this counter last published beyond what its breaker could
         # ever have passed, and when that first happened; both None while it
         # reads plausibly. Such a reading is never the dip baseline.
@@ -764,11 +773,14 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 self._pending_dip,
                 self._recently_confirmed_dip,
                 self._possible_climb(now),
+                now,
+                self._disprovable_dips,
             )
             self._apply_dip_event(outcome)
             self._energy_offset = outcome.offset
             self._pending_dip = outcome.pending
             self._recently_confirmed_dip = outcome.recently_confirmed
+            self._disprovable_dips = outcome.disprovable
             if raw_float != self._last_panel_reading:
                 self._last_panel_reading = raw_float
                 self._last_panel_reading_at = now
@@ -863,6 +875,7 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
             self._pending_dip = PendingDip(
                 baseline=restored.pending_dip_baseline,
                 delta=restored.pending_dip_delta,
+                booked_at=_parse_utc(restored.pending_dip_booked_at),
             )
         if (
             restored.confirmed_dip_baseline is not None
@@ -873,7 +886,12 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 baseline=restored.confirmed_dip_baseline,
                 delta=restored.confirmed_dip_delta,
                 confirmed_ticks_left=restored.confirmed_dip_ticks_left,
+                booked_at=_parse_utc(restored.confirmed_dip_booked_at),
             )
+        self._disprovable_dips = tuple(
+            PendingDip(dip["baseline"], dip["delta"], 0, _parse_utc(dip["booked_at"]))
+            for dip in restored.disprovable_dips or ()
+        )
         _LOGGER.debug(
             "Restored energy dip compensation for %s: offset=%s, last_reading=%s, last_dip=%s",
             self.entity_id or self._attr_unique_id,
@@ -1035,6 +1053,13 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 if self._recently_confirmed_dip
                 else None
             ),
+            pending_dip_booked_at=_stored_booked_at(self._pending_dip),
+            confirmed_dip_booked_at=_stored_booked_at(self._recently_confirmed_dip),
+            disprovable_dips=[
+                StoredDip(baseline=dip.baseline, delta=dip.delta, booked_at=_stored_booked_at(dip))
+                for dip in self._disprovable_dips
+            ]
+            or None,
             implausible_reading=self._implausible_reading,
             implausible_since=(
                 self._implausible_since.isoformat() if self._implausible_since else None
