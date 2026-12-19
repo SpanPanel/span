@@ -13,7 +13,7 @@ from span_panel_api import SpanCircuitSnapshot, SpanPanelSnapshot
 from .circuit_object_ids import CircuitIdBaseSource
 from .const import USE_CIRCUIT_NUMBERS
 from .coordinator import SpanPanelCoordinator
-from .counter_plausibility import exceeds_lifetime_bound
+from .counter_plausibility import exceeds_lifetime_bound, rated_power_w
 from .energy_orientation import CircuitMeter, EnergyBinding
 from .helpers import (
     circuit_device_name,
@@ -26,6 +26,7 @@ from .helpers import (
     construct_voltage_attribute,
     get_user_friendly_suffix,
 )
+from .package_ratings import mains_rated_power_w
 from .sensor_base import SpanEnergySensorBase, SpanSensorBase
 from .sensor_definitions import SpanPanelCircuitsSensorEntityDescription
 
@@ -440,6 +441,22 @@ class SpanCircuitEnergySensor(
         """Whether the reading is beyond anything this circuit's breaker could ever have passed."""
         circuit = self.coordinator.data.circuits.get(self.circuit_id)
         return circuit is not None and exceeds_lifetime_bound(circuit, reading)
+
+    def _rated_power_w(self) -> float | None:
+        """Return the power this circuit's breaker is rated to pass, in W; None where nothing bounds it.
+
+        A circuit whose rating the panel gives no value for, as MAIN 32 does its
+        solar, still cannot pass more than the mains. They do not bound a meter
+        outside the panel.
+        """
+        snapshot = self.coordinator.data
+        circuit = snapshot.circuits.get(self.circuit_id)
+        if circuit is None:
+            return None
+        rated = rated_power_w(circuit)
+        if rated is None and not circuit.measures_outside_panel:
+            return mains_rated_power_w(snapshot)
+        return rated
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:

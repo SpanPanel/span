@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+- **Energy dip compensation no longer adds a circuit's whole lifetime total when the panel briefly reports zero and then resumes slightly below its earlier
+  reading.**
+
 ## [2.4.0] - 12/2026
 
 - **Upgrading keeps the entity ID, device and name of each entity you have.**

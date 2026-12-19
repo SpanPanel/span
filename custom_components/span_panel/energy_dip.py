@@ -25,8 +25,14 @@ high-water mark — because that is what it has to return to in order to be
 undone. Folding them together would leave a small artefact judged against a
 baseline it can never reach, and so compensated for good.
 
-See `process_energy_dip` for the rule and `tests/test_energy_dip_retraction.py`
-for the sequences it is written against.
+A counter can also come back *short* of its baseline: a panel restarting its
+metering publishes zeros and then resumes from totals it saved a few minutes
+before. That climb is too large to be consumption, which is how it is told from
+a fresh counter's progress, and the dip is then re-measured as the shortfall.
+
+See `process_energy_dip` for the rule, and `tests/test_energy_dip_retraction.py`
+and `tests/test_energy_dip_false_zero_rewind.py` for the sequences it is written
+against.
 """
 
 from __future__ import annotations
@@ -51,7 +57,9 @@ lands. What it costs is a genuine reset that, within its next three readings,
 climbs the whole way back to the counter's old lifetime total — which would mean
 a circuit consuming its entire recorded history in a few polling intervals, so
 the exchange is a physically implausible mis-retraction for a plausible
-mis-confirmation. Longer would be safer against replays and costlier here; the
+mis-confirmation. A small rewind is the exception, re-measured or not: the
+circuit's own use can carry the counter back over a baseline a few Wh away, and
+the sensor then steps back by at most that rewind. Longer would be safer against replays and costlier here; the
 bound exists so the offset does become final rather than staying open forever.
 """
 
@@ -115,6 +123,13 @@ class DipEvent(StrEnum):
 
     RETRACTED = "retracted"
     """The counter came back, so no reset happened and the offset is removed."""
+
+    REMEASURED = "remeasured"
+    """The counter came back short of its baseline, so the dip is only the shortfall.
+
+    The low reading was false, and what is booked in its place is as
+    provisional as any other dip.
+    """
 
     SETTLED = "settled"
     """A corroborated dip ran out of window, so its offset is now final.
@@ -180,12 +195,24 @@ def _book(
     )
 
 
+def _climbed_impossibly(
+    raw_value: float, climbed_from: float | None, possible_climb: float | None
+) -> bool:
+    """Whether a reading is further above another than its meter could have passed since."""
+    return (
+        possible_climb is not None
+        and climbed_from is not None
+        and raw_value - climbed_from > possible_climb
+    )
+
+
 def process_energy_dip(
     raw_value: float,
     last_panel_reading: float | None,
     current_offset: float,
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None = None,
+    possible_climb: float | None = None,
 ) -> DipOutcome:
     """Advance dip compensation by one reading.
 
@@ -206,6 +233,11 @@ def process_energy_dip(
     - **A later reading above the dipped one but still below the baseline**
       corroborates it: the counter is demonstrably counting up from the lower
       base, which only a reset produces.
+    - **Unless it climbed further than `possible_climb`**, which no consumption
+      explains. The low reading was false and the counter resumed short of its
+      baseline, so the dip is re-measured as that shortfall: the rest of the
+      offset is removed, and the shortfall is booked as a dip still to settle.
+      A dip already corroborated is re-measured the same way inside its window.
     - **A repeat of the dipped reading** settles nothing and is held.
     - **A return to the baseline in the `CONFIRMED_RETRACTION_WINDOW` readings
       after that** retracts it after all, because a replayed burst can produce
@@ -213,7 +245,7 @@ def process_energy_dip(
     - **The reading that closes the window** settles the dip. The offset is
       final and the reset is reported.
 
-    That fourth case is why corroboration needs *progress* rather than just a
+    That repeat is why corroboration needs *progress* rather than just a
     second low reading. Snapshots are dispatched on a debounce, so one replay
     can deliver the same incomplete state twice; a rule that accepted any low
     reading as corroboration would be satisfied by a second copy of the very
@@ -245,6 +277,8 @@ def process_energy_dip(
         pending: An unsettled dip from an earlier reading, if there is one.
         recently_confirmed: A corroborated dip still inside its retraction
             window, if there is one.
+        possible_climb: The most energy this meter can have passed since the
+            counter came to `last_panel_reading`, or None where nothing bounds it.
 
     Returns:
         A `DipOutcome`. `event` names what happened, if anything; `delta` is the
@@ -259,21 +293,47 @@ def process_energy_dip(
     confirmed = recently_confirmed
     settled: float | None = None
     removed = 0.0
+    climbed_from = last_panel_reading
+
+    if pending is not None and _has_returned(raw_value, pending):
+        # The counter had already been this high, so only what lies above it is
+        # a climb for an older corroborated dip to be judged by.
+        removed = pending.delta
+        climbed_from = pending.baseline
+        pending = None
+
+    # An impossible climb disproves the low reading it started from, which is
+    # the unsettled dip's where there is one.
+    disproved: PendingDip | None = None
+    if _climbed_impossibly(raw_value, climbed_from, possible_climb):
+        disproved = pending if pending is not None else confirmed
 
     if confirmed is not None:
         if _has_returned(raw_value, confirmed):
-            removed = confirmed.delta
+            # A corroborated dip's baseline is the higher of the two, so a
+            # reading that reached it has reached the other as well: both come
+            # off together, and nothing is left to re-measure.
+            removed += confirmed.delta
+            confirmed = disproved = None
+        elif disproved is confirmed:
             confirmed = None
         else:
             aged = _count_down(confirmed)
             settled = _settled_by(confirmed, aged)
             confirmed = aged
 
-    if pending is not None and _has_returned(raw_value, pending):
-        # A corroborated dip's baseline is the higher of the two, so a reading
-        # that reached it has reached this one as well: both come off together.
-        removed += pending.delta
-        pending = None
+    if disproved is not None:
+        shortfall = disproved.baseline - raw_value
+        offset = current_offset - removed - disproved.delta + shortfall
+        return DipOutcome(
+            offset,
+            PendingDip(baseline=disproved.baseline, delta=shortfall),
+            raw_value + offset,
+            DipEvent.REMEASURED,
+            shortfall,
+            confirmed,
+            settled,
+        )
 
     if removed:
         offset = current_offset - removed
