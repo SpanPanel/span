@@ -32,7 +32,7 @@
     "span-panel-api-schema-1==1.7.1",
     "span-panel-api==3.11.0"
   ],
-  "version": "2.4.0",
+  "version": "2.4.1",
   "zeroconf": [
     {
       "type": "_span._tcp.local."
