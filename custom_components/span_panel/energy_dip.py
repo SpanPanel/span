@@ -16,30 +16,21 @@ either. A burst of stale samples can deliver a low reading and then a slightly
 higher low reading before the true value arrives, which looks exactly like a
 counter starting to climb from a fresh base. A corroborated dip is therefore
 kept for `CONFIRMED_RETRACTION_WINDOW` further readings, during which a return
-to its baseline still retracts it. For `PROOF_WINDOW` after the fall it stays
-open to proof as well, a climb no use explains. When both have passed the dip
-*settles*: only then is the offset final, and only then is the user told a reset
-happened.
+to its baseline still retracts it. When the window closes the dip *settles*:
+only then is the offset final, and only then is the user told a reset happened.
 
-The records are kept apart. A dip that occurs inside another dip's window is
+The two records are kept apart. A dip that occurs inside another dip's window is
 its own dip, with its own baseline — the reading it fell from, not the older
 high-water mark — because that is what it has to return to in order to be
 undone. Folding them together would leave a small artefact judged against a
 baseline it can never reach, and so compensated for good.
 
-A counter can also come back *short* of its baseline: a panel restarting its
-metering publishes zeros and then resumes from totals it saved a few minutes
-before. That climb is too large to be consumption, which is how it is told from
-a fresh counter's progress, and the dip is then re-measured as the shortfall.
-
-See `process_energy_dip` for the rule, and `tests/test_energy_dip_retraction.py`
-and `tests/test_energy_dip_false_zero_rewind.py` for the sequences it is written
-against.
+See `process_energy_dip` for the rule and `tests/test_energy_dip_retraction.py`
+for the sequences it is written against.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any, NamedTuple
 
@@ -60,38 +51,8 @@ lands. What it costs is a genuine reset that, within its next three readings,
 climbs the whole way back to the counter's old lifetime total — which would mean
 a circuit consuming its entire recorded history in a few polling intervals, so
 the exchange is a physically implausible mis-retraction for a plausible
-mis-confirmation. A small rewind is the exception, re-measured or not: the
-circuit's own use can carry the counter back over a baseline a few Wh away, and
-the sensor then steps back by at most that rewind. Longer would be safer against
-replays and costlier here; the bound exists so the offset does become final
-rather than staying open forever.
-"""
-
-PROOF_WINDOW = timedelta(minutes=10)
-"""How long after its fall a dip past its retraction window stays open to proof.
-
-The first reading to move after that can still disprove it, however late it comes:
-the bound it is judged by allows for the whole time since the counter last moved.
-A counter that does not move settles nothing, so its reset is reported when it does.
-
-Proof is an impossible climb, which disproves a dip still inside that window, or
-not yet corroborated, whatever its age.
-
-A counter that starts from zero and counts up until the panel loads its saved
-totals corroborates its own dip, and three readings pass in seconds at a short
-snapshot interval. So the readings bound what ambiguous evidence may undo, and
-this bounds what proof may.
-
-It is short because a climb can be misjudged: a false zero straight after an
-outage makes what was used during the outage look impossible. Disproving a
-genuine reset takes back all that was used since, so the time is kept short to
-keep that small.
-
-It cannot help a reset that happened during the outage itself, where the false
-zero is the first low reading: that dip is not yet corroborated, and what was
-used during the outage is lost. Allowing the climb the whole outage would keep
-it, but a false zero after an outage would then book the lifetime total of every
-counter that resumed short and was small enough to have run it up in that time.
+mis-confirmation. Longer would be safer against replays and costlier here; the
+bound exists so the offset does become final rather than staying open forever.
 """
 
 
@@ -105,60 +66,32 @@ class PendingDip(NamedTuple):
 
     `confirmed_ticks_left` is `None` for an unsettled dip, which waits
     open-endedly for evidence either way. On a corroborated dip it holds how
-    many further readings may still retract it; at 0 only proof can, for the
-    rest of `PROOF_WINDOW`. After that the dip settles and its offset is final.
-
-    `booked_at` is when its latest fall was seen, or `None` where that is not known, as
-    in a record an earlier release stored.
+    many further readings may still retract it; when that runs out the dip
+    settles and its offset is final.
     """
 
     baseline: float
     delta: float
     confirmed_ticks_left: int | None = None
-    booked_at: datetime | None = None
 
 
-def _open_to_proof(record: PendingDip, now: datetime | None, possible_climb: float | None) -> bool:
-    """Whether an impossible climb could still disprove a record on a later reading.
-
-    Never where nothing bounds the climb. A fall later than `now` means the clock
-    was set back, so the age is not known, and the record is not held open for it.
-    """
-    if possible_climb is None or now is None or record.booked_at is None:
-        return False
-    return timedelta(0) <= now - record.booked_at < PROOF_WINDOW
-
-
-def _release(
-    record: PendingDip, disprovable: tuple[PendingDip, ...], possible_climb: float | None
-) -> tuple[tuple[PendingDip, ...], float]:
-    """Close a corroborated record's retraction window.
-
-    Returns the dips still open to proof, with this one added, and what settled.
-    It settles here only where nothing could ever disprove it; how long it stays
-    open is for `_expire`.
-    """
-    if possible_climb is None or record.booked_at is None:
-        return disprovable, record.delta
-    return (*disprovable, record._replace(confirmed_ticks_left=0)), 0.0
-
-
-def _age(
-    record: PendingDip | None,
-    disprovable: tuple[PendingDip, ...],
-    possible_climb: float | None,
-) -> tuple[PendingDip | None, tuple[PendingDip, ...], float]:
+def _count_down(record: PendingDip | None) -> PendingDip | None:
     """Spend one reading of a corroborated record's retraction window.
 
-    Returns the record while its window lasts, the dips still open to proof, and
-    what settled.
+    Nothing, and an unsettled record, come back as they are — neither has a
+    window to spend. A corroborated record whose window runs out here is
+    dropped, which is what settling is.
     """
     if record is None or record.confirmed_ticks_left is None:
-        return record, disprovable, 0.0
-    if record.confirmed_ticks_left > 1:
-        aged = record._replace(confirmed_ticks_left=record.confirmed_ticks_left - 1)
-        return aged, disprovable, 0.0
-    return None, *_release(record, disprovable, possible_climb)
+        return record
+
+    remaining = record.confirmed_ticks_left - 1
+    return record._replace(confirmed_ticks_left=remaining) if remaining > 0 else None
+
+
+def _settled_by(before: PendingDip | None, after: PendingDip | None) -> float | None:
+    """Return what a record made final by running out of window, if it did."""
+    return before.delta if before is not None and after is None else None
 
 
 def _has_returned(raw_value: float, record: PendingDip) -> bool:
@@ -183,15 +116,8 @@ class DipEvent(StrEnum):
     RETRACTED = "retracted"
     """The counter came back, so no reset happened and the offset is removed."""
 
-    REMEASURED = "remeasured"
-    """The counter came back short of its baseline, so the dip is only the shortfall.
-
-    The low reading was false, and what is booked in its place is as
-    provisional as any other dip.
-    """
-
     SETTLED = "settled"
-    """A corroborated dip ran out of both windows, so its offset is now final.
+    """A corroborated dip ran out of window, so its offset is now final.
 
     This is the point at which the reset is worth telling the user about,
     because it is the first point at which nothing can take it back.
@@ -219,13 +145,6 @@ class DipOutcome(NamedTuple):
     either way.
     """
 
-    disprovable: tuple[PendingDip, ...] = ()
-    """The corroborated dips past their retraction window but still open to proof.
-
-    Oldest first. Each fell from below the baseline of the one before it, so the
-    newest has the lowest baseline and is the first a climb reaches.
-    """
-
 
 def _book(
     raw_value: float,
@@ -233,13 +152,10 @@ def _book(
     current_offset: float,
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None,
-    disprovable: tuple[PendingDip, ...],
-    possible_climb: float | None,
-    now: datetime | None,
 ) -> DipOutcome:
     """Compensate a fall, and age whatever was already provisional.
 
-    A fall cannot also be a return: every reading since any record was booked
+    A fall cannot also be a return: every reading since either record was booked
     has been below that record's baseline, and this one is below the last of
     them. So a corroborated dip only ages here, and the fall is a dip in its own
     right — booked against the reading it fell from, or accumulated into an
@@ -248,11 +164,11 @@ def _book(
     dip = last_panel_reading - raw_value
     offset = current_offset + dip
     booked = (
-        PendingDip(baseline=last_panel_reading, delta=dip, booked_at=now)
+        PendingDip(baseline=last_panel_reading, delta=dip)
         if pending is None
-        else pending._replace(delta=pending.delta + dip, booked_at=now)
+        else PendingDip(baseline=pending.baseline, delta=pending.delta + dip)
     )
-    aged, disprovable, settled = _age(recently_confirmed, disprovable, possible_climb)
+    aged = _count_down(recently_confirmed)
     return DipOutcome(
         offset,
         booked,
@@ -260,198 +176,7 @@ def _book(
         DipEvent.BOOKED,
         dip,
         aged,
-        settled or None,
-        disprovable,
-    )
-
-
-def _expire(outcome: DipOutcome, now: datetime | None, possible_climb: float | None) -> DipOutcome:
-    """Settle the dips a reading leaves standing that are no longer open to proof.
-
-    Only for a reading that moved, and only once it has judged them. A repeat is
-    no evidence, and after an outage it is what comes first: a reconnect has
-    every sensor read the snapshot from before it again. Settling on that would
-    leave the first real reading nothing to disprove.
-    """
-    still_open = tuple(
-        dip for dip in outcome.disprovable if _open_to_proof(dip, now, possible_climb)
-    )
-    expired = sum(dip.delta for dip in outcome.disprovable if dip not in still_open)
-    if not expired:
-        return outcome
-    settled = (outcome.settled or 0.0) + expired
-    outcome = outcome._replace(settled=settled, disprovable=still_open)
-    if outcome.event in (None, DipEvent.SETTLED):
-        return outcome._replace(event=DipEvent.SETTLED, delta=settled)
-    return outcome
-
-
-def _climbed_impossibly(
-    raw_value: float, climbed_from: float | None, possible_climb: float | None
-) -> bool:
-    """Whether a reading is further above another than its meter could have passed since."""
-    return (
-        possible_climb is not None
-        and climbed_from is not None
-        and raw_value - climbed_from > possible_climb
-    )
-
-
-class _Judgement(NamedTuple):
-    """What a reading above every other open dip says of the ones open only to proof."""
-
-    standing: tuple[PendingDip, ...]
-    removed: float
-    """The offset of the dips an impossible climb took back in full."""
-    settled: float
-    """The offset of the dips the counter has outgrown."""
-    disproved: PendingDip | None
-    """The dip to re-measure, if there is one."""
-
-
-def _judge(
-    raw_value: float,
-    climbed_from: float | None,
-    possible_climb: float | None,
-    disprovable: tuple[PendingDip, ...],
-) -> _Judgement:
-    """Judge the dips open only to proof, newest first.
-
-    Each climb is measured from the baseline of the dip below, because the
-    counter had been that high already. A dip whose baseline the reading reached
-    is taken back if the climb to it was impossible, and has been outgrown if
-    not. The first it did not reach is disproved if the climb was impossible,
-    and stands with all the older ones if not.
-    """
-    removed = settled = 0.0
-    while disprovable:
-        *older, newest = disprovable
-        impossible = _climbed_impossibly(raw_value, climbed_from, possible_climb)
-        if not _has_returned(raw_value, newest):
-            if impossible:
-                return _Judgement(tuple(older), removed, settled, newest)
-            break
-        if impossible:
-            removed += newest.delta
-        else:
-            settled += newest.delta
-        climbed_from = newest.baseline
-        disprovable = tuple(older)
-    return _Judgement(disprovable, removed, settled, None)
-
-
-def _advance(
-    raw_value: float,
-    last_panel_reading: float | None,
-    current_offset: float,
-    pending: PendingDip | None,
-    recently_confirmed: PendingDip | None,
-    possible_climb: float | None,
-    now: datetime | None,
-    disprovable: tuple[PendingDip, ...],
-) -> DipOutcome:
-    """Judge every open dip by one reading; see `process_energy_dip` for the rule."""
-    if last_panel_reading is not None and last_panel_reading - raw_value >= DIP_THRESHOLD_WH:
-        return _book(
-            raw_value,
-            last_panel_reading,
-            current_offset,
-            pending,
-            recently_confirmed,
-            disprovable,
-            possible_climb,
-            now,
-        )
-
-    confirmed = recently_confirmed
-    removed = settled = 0.0
-    climbed_from = last_panel_reading
-
-    if pending is not None and _has_returned(raw_value, pending):
-        # The counter had already been this high, so only what lies above it is
-        # a climb for an older dip to be judged by.
-        removed = pending.delta
-        climbed_from = pending.baseline
-        pending = None
-
-    # An impossible climb disproves the low reading it started from, which is
-    # the unsettled dip's where there is one.
-    disproved: PendingDip | None = None
-    if _climbed_impossibly(raw_value, climbed_from, possible_climb):
-        disproved = pending if pending is not None else confirmed
-
-    if confirmed is not None:
-        if _has_returned(raw_value, confirmed):
-            # A corroborated dip's baseline is the higher of the two, so a
-            # reading that reached it has reached the other as well: both come
-            # off together, and neither is left to re-measure.
-            removed += confirmed.delta
-            climbed_from = confirmed.baseline
-            confirmed = disproved = None
-        elif disproved is confirmed:
-            confirmed = None
-        else:
-            confirmed, disprovable, closed = _age(confirmed, disprovable, possible_climb)
-            settled += closed
-
-    if pending is None and confirmed is None and disproved is None:
-        judged = _judge(raw_value, climbed_from, possible_climb, disprovable)
-        disprovable, disproved = judged.standing, judged.disproved
-        removed += judged.removed
-        settled += judged.settled
-
-    if disproved is not None:
-        shortfall = disproved.baseline - raw_value
-        offset = current_offset - removed - disproved.delta + shortfall
-        return DipOutcome(
-            offset,
-            PendingDip(baseline=disproved.baseline, delta=shortfall, booked_at=now),
-            raw_value + offset,
-            DipEvent.REMEASURED,
-            shortfall,
-            confirmed,
-            settled or None,
-            disprovable,
-        )
-
-    if removed:
-        offset = current_offset - removed
-        return DipOutcome(
-            offset,
-            pending,
-            raw_value + offset,
-            DipEvent.RETRACTED,
-            removed,
-            confirmed,
-            settled or None,
-            disprovable,
-        )
-
-    if pending is not None and last_panel_reading is not None and raw_value > last_panel_reading:
-        if confirmed is not None:
-            # Superseded rather than merged, so its retraction window closes now.
-            disprovable, closed = _release(confirmed, disprovable, possible_climb)
-            settled += closed
-        return DipOutcome(
-            current_offset,
-            None,
-            raw_value + current_offset,
-            DipEvent.CONFIRMED,
-            pending.delta,
-            pending._replace(confirmed_ticks_left=CONFIRMED_RETRACTION_WINDOW),
-            settled or None,
-            disprovable,
-        )
-
-    return DipOutcome(
-        current_offset,
-        pending,
-        raw_value + current_offset,
-        DipEvent.SETTLED if settled else None,
-        settled or None,
-        confirmed,
-        settled or None,
-        disprovable,
+        _settled_by(recently_confirmed, aged),
     )
 
 
@@ -461,9 +186,6 @@ def process_energy_dip(
     current_offset: float,
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None = None,
-    possible_climb: float | None = None,
-    now: datetime | None = None,
-    disprovable: tuple[PendingDip, ...] = (),
 ) -> DipOutcome:
     """Advance dip compensation by one reading.
 
@@ -484,26 +206,14 @@ def process_energy_dip(
     - **A later reading above the dipped one but still below the baseline**
       corroborates it: the counter is demonstrably counting up from the lower
       base, which only a reset produces.
-    - **Unless it climbed further than `possible_climb`**, which no consumption
-      explains. The low reading was false and the counter resumed short of its
-      baseline, so the dip is re-measured as that shortfall: the rest of the
-      offset is removed, and the shortfall is booked as a dip still to settle.
-      A dip already corroborated is re-measured the same way, in the
-      `CONFIRMED_RETRACTION_WINDOW` readings after that and for as long as
-      `PROOF_WINDOW` after its fall.
     - **A repeat of the dipped reading** settles nothing and is held.
     - **A return to the baseline in the `CONFIRMED_RETRACTION_WINDOW` readings
       after that** retracts it after all, because a replayed burst can produce
       corroborating progress out of two stale samples.
-    - **A return after those readings** retracts it only by an impossible climb,
-      and only until `PROOF_WINDOW` closes. One the circuit's own use explains is
-      a counter that has outgrown its old total, and settles the dip.
-    - **The first reading to move once both windows are closed** can still undo
-      the dip, and settles it if it does not. The offset is then final and the
-      reset is reported. Where nothing bounds the climb there is no proof to wait
-      for, and the readings alone decide.
+    - **The reading that closes the window** settles the dip. The offset is
+      final and the reset is reported.
 
-    That repeat is why corroboration needs *progress* rather than just a
+    That fourth case is why corroboration needs *progress* rather than just a
     second low reading. Snapshots are dispatched on a debounce, so one replay
     can deliver the same incomplete state twice; a rule that accepted any low
     reading as corroboration would be satisfied by a second copy of the very
@@ -519,9 +229,9 @@ def process_energy_dip(
     a small artefact needing the counter's whole lifetime total back before it
     could ever be retracted. The older dip ages either way — a fall is not a
     return, so it does not buy a window more readings — and if an unsettled dip
-    is corroborated while an older one is still open, the older one's retraction
-    window closes then and there rather than merging, so the bound stays three
-    readings from the most recent corroboration.
+    is corroborated while an older one is still open, the older one settles then
+    and there rather than merging, so the bound stays three readings from the
+    most recent corroboration.
 
     The cost is that a genuine reset on a circuit drawing nothing stays
     unsettled until it next moves, deferring only the notification —
@@ -535,32 +245,68 @@ def process_energy_dip(
         pending: An unsettled dip from an earlier reading, if there is one.
         recently_confirmed: A corroborated dip still inside its retraction
             window, if there is one.
-        possible_climb: The most energy this meter can have passed since the
-            counter came to `last_panel_reading`, or None where nothing bounds it.
-        now: When this reading was taken, or None where its time is not known.
-        disprovable: The corroborated dips past their retraction window but
-            still open to proof, oldest first.
 
     Returns:
         A `DipOutcome`. `event` names what happened, if anything; `delta` is the
         amount it concerns; `settled` is what became final on this reading;
-        `pending`, `recently_confirmed` and `disprovable` are the state to carry
-        into the next call.
+        `pending` and `recently_confirmed` are the state to carry into the next
+        call.
 
     """
-    outcome = _advance(
-        raw_value,
-        last_panel_reading,
+    if last_panel_reading is not None and last_panel_reading - raw_value >= DIP_THRESHOLD_WH:
+        return _book(raw_value, last_panel_reading, current_offset, pending, recently_confirmed)
+
+    confirmed = recently_confirmed
+    settled: float | None = None
+    removed = 0.0
+
+    if confirmed is not None:
+        if _has_returned(raw_value, confirmed):
+            removed = confirmed.delta
+            confirmed = None
+        else:
+            aged = _count_down(confirmed)
+            settled = _settled_by(confirmed, aged)
+            confirmed = aged
+
+    if pending is not None and _has_returned(raw_value, pending):
+        # A corroborated dip's baseline is the higher of the two, so a reading
+        # that reached it has reached this one as well: both come off together.
+        removed += pending.delta
+        pending = None
+
+    if removed:
+        offset = current_offset - removed
+        return DipOutcome(
+            offset, pending, raw_value + offset, DipEvent.RETRACTED, removed, confirmed, settled
+        )
+
+    if pending is not None and last_panel_reading is not None and raw_value > last_panel_reading:
+        return DipOutcome(
+            current_offset,
+            None,
+            raw_value + current_offset,
+            DipEvent.CONFIRMED,
+            pending.delta,
+            PendingDip(
+                baseline=pending.baseline,
+                delta=pending.delta,
+                confirmed_ticks_left=CONFIRMED_RETRACTION_WINDOW,
+            ),
+            # An older corroborated dip is superseded rather than merged, so it
+            # is final as of now.
+            confirmed.delta if confirmed is not None else settled,
+        )
+
+    return DipOutcome(
         current_offset,
         pending,
-        recently_confirmed,
-        possible_climb,
-        now,
-        disprovable,
+        raw_value + current_offset,
+        DipEvent.SETTLED if settled is not None else None,
+        settled,
+        confirmed,
+        settled,
     )
-    if raw_value == last_panel_reading:
-        return outcome
-    return _expire(outcome, now, possible_climb)
 
 
 def build_dip_attributes(

@@ -57,7 +57,6 @@ from typing import Final, Literal, TypeIs, get_args
 
 from span_panel_api import FieldMetadata, SpanCircuitSnapshot, SpanPanelSnapshot
 
-from .counter_plausibility import LEG_VOLTAGE_V
 from .meter_capacity import meter_capacity_a
 
 type Declaration = Literal["declared", "undeclared", "unknown"]
@@ -182,12 +181,6 @@ def mains_limit_a(snapshot: SpanPanelSnapshot) -> float | None:
     if snapshot.upstream_protection_rating_a:
         return float(snapshot.upstream_protection_rating_a)
     return None
-
-
-def mains_rated_power_w(snapshot: SpanPanelSnapshot) -> float | None:
-    """Return the power the mains are rated to pass over both legs, in W; None where there is no mains limit."""
-    limit = mains_limit_a(snapshot)
-    return None if limit is None else limit * 2 * LEG_VOLTAGE_V
 
 
 def panel_describes_breakers(snapshot: SpanPanelSnapshot) -> bool:

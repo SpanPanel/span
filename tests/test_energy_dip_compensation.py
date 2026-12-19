@@ -59,12 +59,9 @@ class DummyDipSensor(SpanEnergySensorBase):
         # Energy dip compensation state
         self._energy_offset: float = 0.0
         self._last_panel_reading: float | None = None
-        self._last_panel_reading_at = None
-        self._known_rated_power_w = None
         self._last_dip_delta: float | None = None
         self._pending_dip: PendingDip | None = None
         self._recently_confirmed_dip: PendingDip | None = None
-        self._disprovable_dips: tuple[PendingDip, ...] = ()
         self._implausible_reading: float | None = None
         self._implausible_since = None
         self._is_total_increasing: bool = state_class == SensorStateClass.TOTAL_INCREASING
