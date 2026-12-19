@@ -6,14 +6,13 @@ from collections.abc import Callable, Mapping
 from datetime import timedelta
 import logging
 from time import time as _epoch_time
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Final, Protocol
 
 if TYPE_CHECKING:
     from .current_monitor import CurrentMonitor
     from .graph_horizon import GraphHorizonManager
     from .runtime import SpanPanelConfigEntry
 
-from homeassistant.components.persistent_notification import async_create
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -37,6 +36,7 @@ from .helpers import (
 )
 from .leaf_repairs import async_clear_leaf_name_mismatch
 from .naming import panel_label
+from .notices import async_raise_list
 from .package_rating_manager import PackageRatingManager
 from .schema_repairs import async_sync_schema_issues
 from .schema_validation import SchemaFindings, evaluate_field_metadata
@@ -54,6 +54,9 @@ class EnergyOffsetSource(Protocol):
 
 
 _LOGGER = logging.getLogger(__name__)
+
+_DIP_NOTICE: Final = "energy_dip"
+"""The notice id a panel's energy dips are listed under."""
 
 
 # Suppress the noisy "Manually updated span_panel data" DEBUG message that
@@ -359,7 +362,12 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
         return 0.0 if sensor is None else sensor.energy_offset
 
     async def _fire_dip_notification(self) -> None:
-        """Create a persistent notification summarising energy dips this cycle."""
+        """List this cycle's energy dips in the panel's dip notice.
+
+        They join the dips already listed there until the user dismisses it.
+        After one event each sensor's dip settles in its own time, so a notice
+        per cycle would replace the list with whichever settled last.
+        """
         if not self._pending_dip_events:
             return
 
@@ -368,27 +376,21 @@ class SpanPanelCoordinator(DataUpdateCoordinator[SpanPanelSnapshot]):
 
         # Several panels each raise one, so it names its panel, as a notice does.
         panel = panel_label(self.hass, self.config_entry)
-        title = f"{panel}: Energy Dip Detected"
-        preamble = (
-            f"The following energy sensors on {panel} reported a decrease in their "
-            "counter value. Dip compensation has automatically applied "
-            "offsets — no action is required for new data."
-        )
-
-        lines: list[str] = []
-        for entity_id, delta, offset in events:
-            lines.append(
-                f"- **{entity_id}**: dip {delta:.1f} Wh (cumulative offset {offset:.1f} Wh)"
-            )
-
-        body = preamble + "\n\n" + "\n".join(lines)
-
-        entry_id = self.config_entry.entry_id
-        async_create(
+        async_raise_list(
             self.hass,
-            body,
-            title=title,
-            notification_id=f"span_energy_dip_{entry_id}",
+            self.config_entry,
+            _DIP_NOTICE,
+            title=f"{panel}: Energy Dip Detected",
+            preamble=(
+                f"The following energy sensors on {panel} reported a decrease in their "
+                "counter value. Dip compensation has automatically applied "
+                "offsets — no action is required for new data."
+            ),
+            items={
+                entity_id: f"- **{entity_id}**: dip {delta:.1f} Wh "
+                f"(cumulative offset {offset:.1f} Wh)"
+                for entity_id, delta, offset in events
+            },
         )
 
     # --- Streaming ---

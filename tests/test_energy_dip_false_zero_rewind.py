@@ -450,13 +450,77 @@ def test_the_proof_window_runs_from_the_latest_fall(counter: Counter) -> None:
 
 
 def test_a_low_that_lasts_past_the_proof_window_is_believed(counter: Counter) -> None:
-    """Even by the first reading after it, which is then too late to disprove anything."""
+    """Once a reading after it is still low, the next is too late to disprove anything."""
+    counter.read(*COUNTING_UP, every=STEP)
+    counter.read(0.5, every=ONCE_SETTLED)
+
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([2 * BASELINE - REWIND])
+    assert counter.reported == [_wh((BASELINE, BASELINE))]
+
+
+def test_the_first_reading_after_an_outage_can_still_disprove_a_low(counter: Counter) -> None:
+    """Nothing was read in between, and the bound already allows for the whole outage."""
     counter.read(*COUNTING_UP, every=STEP)
 
     shown = counter.read(BASELINE - REWIND, every=ONCE_SETTLED)
 
-    assert shown == _wh([2 * BASELINE - REWIND])
-    assert counter.reported == [_wh((BASELINE, BASELINE))]
+    assert shown == _wh([BASELINE])
+    assert counter.sensor.energy_offset == _wh(REWIND)
+
+
+def test_a_rating_missing_from_one_reading_does_not_settle_a_low(
+    counter: Counter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    counter.read(*COUNTING_UP, every=STEP)
+    with monkeypatch.context() as unrated:
+        unrated.setattr(type(counter.sensor), "_rated_power_w", lambda _self: None)
+        counter.read(0.5, every=STEP)
+
+    shown = counter.read(BASELINE - REWIND, every=STEP)
+
+    assert shown == _wh([BASELINE])
+    assert counter.reported == []
+
+
+def test_an_older_reset_is_still_reported_after_a_newer_low_is_re_measured(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """Both were past their retraction window, so the climb judged them together."""
+    counter = Counter(hass, freezer)
+    used = 400.0
+    counter.read(BASELINE, *COUNTING_UP, every=STEP)
+    counter.read(used, every=timedelta(minutes=5))
+    counter.read(*COUNTING_UP, used - REWIND, every=STEP)
+    assert counter.reported == []
+
+    counter.read(used - REWIND, every=ONCE_SETTLED)
+
+    assert counter.reported == [_wh((BASELINE, BASELINE + REWIND))]
+
+
+def test_a_dip_that_settles_as_the_counter_falls_again_is_still_reported(
+    counter: Counter,
+) -> None:
+    counter.read(*COUNTING_UP, 5.0, every=STEP)
+
+    counter.read(0.0, every=ONCE_SETTLED)
+
+    assert counter.reported == [_wh((BASELINE, BASELINE + 5.0))]
+
+
+def test_a_re_measured_shortfall_gets_its_own_ten_minutes(counter: Counter) -> None:
+    short = BASELINE - 5000.0
+    counter.read(*COUNTING_UP, every=STEP)
+    counter.read(short, every=PROOF_WINDOW - timedelta(minutes=1))
+    counter.read(short + 0.1, short + 0.2, short + 0.3, short + 0.4, every=STEP)
+
+    counter.read(short + 0.5, every=timedelta(minutes=2))
+    assert counter.reported == []
+
+    counter.read(short + 0.6, every=ONCE_SETTLED)
+    assert counter.reported == [_wh((5000.0, 5000.0))]
 
 
 def test_the_proof_window_runs_on_across_a_restart(counter: Counter) -> None:

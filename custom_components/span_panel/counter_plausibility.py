@@ -47,7 +47,8 @@ CLIMB_SAMPLE_LAG: Final = timedelta(seconds=60)
 A reading is timed when it arrives, and the panel may have taken it earlier.
 Both allowances err towards a larger bound. One too large lets a false low
 reading stand on a counter whose whole total is within it. One too small loses
-what a circuit used after a real reset, though never the reset's own offset.
+what a circuit used after a real reset, and the reset's own offset too where
+that use carried the counter back to its old total.
 """
 
 

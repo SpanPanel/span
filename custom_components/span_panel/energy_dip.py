@@ -70,6 +70,9 @@ rather than staying open forever.
 PROOF_WINDOW = timedelta(minutes=10)
 """How long after its fall a dip past its retraction window stays open to proof.
 
+The first reading after that can still disprove it, however late it comes: the
+bound it is judged by allows for the whole time since the counter last moved.
+
 Proof is an impossible climb, which disproves a dip still inside that window, or
 not yet corroborated, whatever its age.
 
@@ -78,10 +81,16 @@ totals corroborates its own dip, and three readings pass in seconds at a short
 snapshot interval. So the readings bound what ambiguous evidence may undo, and
 this bounds what proof may.
 
-It is short because a climb can be misjudged: a clock that lost an outage, or a
-false zero straight after one, makes real use look impossible. Disproving a
+It is short because a climb can be misjudged: a false zero straight after an
+outage makes what was used during the outage look impossible. Disproving a
 genuine reset takes back all that was used since, so the time is kept short to
 keep that small.
+
+It cannot help a reset that happened during the outage itself, where the false
+zero is the first low reading: that dip is not yet corroborated, and what was
+used during the outage is lost. Allowing the climb the whole outage would keep
+it, but a false zero after an outage would then book the lifetime total of every
+counter small enough to have run it up in that time.
 """
 
 
@@ -235,7 +244,6 @@ def _book(
     pending: PendingDip | None,
     recently_confirmed: PendingDip | None,
     disprovable: tuple[PendingDip, ...],
-    settled: float,
     possible_climb: float | None,
     now: datetime | None,
 ) -> DipOutcome:
@@ -254,6 +262,7 @@ def _book(
         if pending is None
         else pending._replace(delta=pending.delta + dip, booked_at=now)
     )
+    disprovable, settled = _expire(disprovable, now, possible_climb)
     aged, disprovable, closed = _age(recently_confirmed, disprovable, now, possible_climb)
     return DipOutcome(
         offset,
@@ -364,8 +373,8 @@ def process_energy_dip(
     - **A return after those readings** retracts it only by an impossible climb,
       and only inside `PROOF_WINDOW`. One the circuit's own use explains is a
       counter that has outgrown its old total, and settles the dip.
-    - **The reading that closes both windows** settles the dip. The offset is
-      final and the reset is reported. Where nothing bounds the climb there is
+    - **The reading that closes both windows**, and did not undo it, settles the
+      dip. The offset is final and the reset is reported. Where nothing bounds the climb there is
       no proof to wait for, and the readings alone decide.
 
     That repeat is why corroboration needs *progress* rather than just a
@@ -413,8 +422,6 @@ def process_energy_dip(
         into the next call.
 
     """
-    disprovable, settled = _expire(disprovable, now, possible_climb)
-
     if last_panel_reading is not None and last_panel_reading - raw_value >= DIP_THRESHOLD_WH:
         return _book(
             raw_value,
@@ -423,13 +430,12 @@ def process_energy_dip(
             pending,
             recently_confirmed,
             disprovable,
-            settled,
             possible_climb,
             now,
         )
 
     confirmed = recently_confirmed
-    removed = 0.0
+    removed = settled = 0.0
     climbed_from = last_panel_reading
 
     if pending is not None and _has_returned(raw_value, pending):
@@ -464,6 +470,10 @@ def process_energy_dip(
         disprovable, disproved = judged.standing, judged.disproved
         removed += judged.removed
         settled += judged.settled
+
+    # After the judging, so that the first reading past a dip's time still counts.
+    disprovable, expired = _expire(disprovable, now, possible_climb)
+    settled += expired
 
     if disproved is not None:
         shortfall = disproved.baseline - raw_value
