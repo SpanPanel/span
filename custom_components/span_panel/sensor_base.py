@@ -632,6 +632,9 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         # the panel re-reads every counter, and so does a reconnect, from the
         # snapshot before the outage.
         self._last_panel_reading_at: datetime | None = None
+        # The last rating the panel gave this counter's meter. One missing from
+        # a single snapshot says nothing about the meter.
+        self._known_rated_power_w: float | None = None
         self._last_dip_delta: float | None = None
         # A dip that has been compensated but not yet settled — see
         # `process_energy_dip`. Any of these being set means part of
@@ -737,13 +740,15 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
     def _possible_climb(self, now: datetime) -> float | None:
         """Return the most this counter can have climbed since it last moved, in Wh.
 
-        None where nothing bounds it: an unrated meter, or a last reading whose
-        time is not known, as one an earlier release stored.
+        None where nothing bounds it: a meter no snapshot has given a rating, or
+        a last reading whose time is not known, as one an earlier release stored.
         """
         rated = self._rated_power_w()
-        if rated is None or self._last_panel_reading_at is None:
+        if rated is not None:
+            self._known_rated_power_w = rated
+        if self._known_rated_power_w is None or self._last_panel_reading_at is None:
             return None
-        return possible_climb_wh(rated, now - self._last_panel_reading_at)
+        return possible_climb_wh(self._known_rated_power_w, now - self._last_panel_reading_at)
 
     def _process_raw_value(self, raw_value: float | str | None) -> None:
         """Process the raw value with energy dip compensation for TOTAL_INCREASING sensors.

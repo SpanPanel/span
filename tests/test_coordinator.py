@@ -7,6 +7,7 @@ import logging
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from homeassistant.components.persistent_notification import async_dismiss
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.util import dt as dt_util
@@ -37,6 +38,7 @@ from custom_components.span_panel.helpers import (
     circuit_has_a_priority_select,
     detect_capabilities,
 )
+from custom_components.span_panel.notices import async_restore
 
 from .adapter_fixtures import schema_one_snapshot
 from .factories import (
@@ -86,9 +88,7 @@ async def test_capability_change_requests_reload(hass: HomeAssistant) -> None:
 
     coordinator._check_capability_change(upgraded)
 
-    assert coordinator._known_capabilities == frozenset(
-        {"bess", "evse", "power_flows", "pv"}
-    )
+    assert coordinator._known_capabilities == frozenset({"bess", "evse", "power_flows", "pv"})
     assert coordinator._reload_requested is True
 
 
@@ -97,9 +97,7 @@ async def test_async_update_data_returns_cached_snapshot_on_connection_error(
 ) -> None:
     """A transient connection error should return cached data when available."""
     client = MagicMock()
-    client.get_snapshot = AsyncMock(
-        side_effect=SpanPanelConnectionError("panel offline")
-    )
+    client.get_snapshot = AsyncMock(side_effect=SpanPanelConnectionError("panel offline"))
     coordinator = _create_coordinator(hass, client=client)
     cached_snapshot = SpanPanelSnapshotFactory.create(serial_number="sp3-cached-001")
     coordinator.data = cached_snapshot
@@ -141,9 +139,7 @@ async def test_run_post_update_tasks_validates_once_and_schedules_reload(
         coordinator._schema_validated = True
 
     with (
-        patch.object(
-            coordinator, "_run_schema_validation", side_effect=_succeed
-        ) as mock_validate,
+        patch.object(coordinator, "_run_schema_validation", side_effect=_succeed) as mock_validate,
         patch.object(coordinator, "_fire_dip_notification", AsyncMock()) as mock_notify,
         patch.object(hass.config_entries, "async_reload", AsyncMock()) as mock_reload,
     ):
@@ -232,24 +228,69 @@ async def test_shutdown_does_its_work_once_however_often_it_is_asked(
     monitor.async_stop.assert_called_once_with()
 
 
-async def test_report_dip_and_fire_notification_clears_events(
-    hass: HomeAssistant,
-) -> None:
+def _dip_notification(
+    hass: HomeAssistant, coordinator: SpanPanelCoordinator
+) -> dict[str, str] | None:
+    """Return the dip notification on screen for a coordinator's panel, if there is one."""
+    notifications: dict[str, dict[str, str]] = hass.data.get("persistent_notification", {})
+    return notifications.get(_dip_notification_id(coordinator))
+
+
+def _dip_notification_id(coordinator: SpanPanelCoordinator) -> str:
+    """Return the id a coordinator's panel raises its dip notification under."""
+    return f"{DOMAIN}_energy_dip_{coordinator.config_entry.entry_id}"
+
+
+async def test_dips_reported_together_are_listed_in_one_notification(hass: HomeAssistant) -> None:
     """Dip notifications should summarize and clear pending events."""
     coordinator = _create_coordinator(hass)
+    await async_restore(hass, coordinator.config_entry)
     coordinator.report_energy_dip("sensor.a", 2.5, 4.0)
     coordinator.report_energy_dip("sensor.b", 1.0, 1.5)
 
-    with patch(
-        "custom_components.span_panel.coordinator.async_create"
-    ) as mock_create:
-        await coordinator._fire_dip_notification()
+    await coordinator._fire_dip_notification()
 
-    mock_create.assert_called_once()
-    body = mock_create.call_args.args[1]
-    assert "sensor.a" in body
-    assert "dip 2.5 Wh" in body
+    notification = _dip_notification(hass, coordinator)
+    assert notification is not None
+    assert "**sensor.a**: dip 2.5 Wh (cumulative offset 4.0 Wh)" in notification["message"]
+    assert "**sensor.b**: dip 1.0 Wh (cumulative offset 1.5 Wh)" in notification["message"]
     assert coordinator._pending_dip_events == []
+
+
+async def test_a_later_dip_joins_the_notification_still_standing(hass: HomeAssistant) -> None:
+    """Circuits settle at different moments after one event, and each must stay listed."""
+    coordinator = _create_coordinator(hass)
+    await async_restore(hass, coordinator.config_entry)
+    coordinator.report_energy_dip("sensor.a", 2.5, 2.5)
+    await coordinator._fire_dip_notification()
+    coordinator.report_energy_dip("sensor.b", 1.0, 1.0)
+    await coordinator._fire_dip_notification()
+    coordinator.report_energy_dip("sensor.a", 3.0, 5.5)
+    await coordinator._fire_dip_notification()
+
+    notification = _dip_notification(hass, coordinator)
+    assert notification is not None
+    assert notification["message"].count("- **") == 2
+    assert "**sensor.a**: dip 3.0 Wh (cumulative offset 5.5 Wh)" in notification["message"]
+    assert "**sensor.b**: dip 1.0 Wh" in notification["message"]
+
+
+async def test_a_dip_after_a_dismissal_starts_a_new_list(hass: HomeAssistant) -> None:
+    """What the user has read and dismissed is not shown again."""
+    coordinator = _create_coordinator(hass)
+    await async_restore(hass, coordinator.config_entry)
+    coordinator.report_energy_dip("sensor.a", 2.5, 2.5)
+    await coordinator._fire_dip_notification()
+    async_dismiss(hass, _dip_notification_id(coordinator))
+    await hass.async_block_till_done()
+
+    coordinator.report_energy_dip("sensor.b", 1.0, 1.0)
+    await coordinator._fire_dip_notification()
+
+    notification = _dip_notification(hass, coordinator)
+    assert notification is not None
+    assert "sensor.a" not in notification["message"]
+    assert "sensor.b" in notification["message"]
 
 
 async def test_the_dip_notification_names_its_panel(hass: HomeAssistant) -> None:
@@ -258,13 +299,12 @@ async def test_the_dip_notification_names_its_panel(hass: HomeAssistant) -> None
     hass.config_entries.async_update_entry(coordinator.config_entry, title="Span Panel 13")
     coordinator.report_energy_dip("sensor.a", 2.5, 4.0)
 
-    with patch(
-        "custom_components.span_panel.coordinator.async_create"
-    ) as mock_create:
-        await coordinator._fire_dip_notification()
+    await coordinator._fire_dip_notification()
 
-    assert mock_create.call_args.kwargs["title"] == "Span Panel 13: Energy Dip Detected"
-    assert mock_create.call_args.args[1].startswith(
+    notification = _dip_notification(hass, coordinator)
+    assert notification is not None
+    assert notification["title"] == "Span Panel 13: Energy Dip Detected"
+    assert notification["message"].startswith(
         "The following energy sensors on Span Panel 13 reported"
     )
 
@@ -273,12 +313,9 @@ async def test_fire_dip_notification_noops_without_events(hass: HomeAssistant) -
     """No notification should be created when there are no pending dips."""
     coordinator = _create_coordinator(hass)
 
-    with patch(
-        "custom_components.span_panel.coordinator.async_create"
-    ) as mock_create:
-        await coordinator._fire_dip_notification()
+    await coordinator._fire_dip_notification()
 
-    mock_create.assert_not_called()
+    assert _dip_notification(hass, coordinator) is None
 
 
 async def test_async_setup_streaming_registers_callback_and_starts_client(
@@ -470,9 +507,7 @@ async def test_async_update_data_logs_unavailable_and_recovery_once(
 ) -> None:
     """Coordinator should log offline and recovery transitions once each."""
     cached_snapshot = SpanPanelSnapshotFactory.create(serial_number="sp3-cached-001")
-    recovered_snapshot = SpanPanelSnapshotFactory.create(
-        serial_number="sp3-recovered-001"
-    )
+    recovered_snapshot = SpanPanelSnapshotFactory.create(serial_number="sp3-recovered-001")
     client = MagicMock()
     client.get_snapshot = AsyncMock(
         side_effect=[
@@ -594,9 +629,7 @@ async def test_async_update_data_stale_data_error_marks_offline_and_returns_last
     last_snapshot = SpanPanelSnapshotFactory.create()
 
     client = MagicMock()
-    client.get_snapshot = AsyncMock(
-        side_effect=SpanPanelStaleDataError("MQTT broker disconnected")
-    )
+    client.get_snapshot = AsyncMock(side_effect=SpanPanelStaleDataError("MQTT broker disconnected"))
 
     coordinator = _create_coordinator(hass, client=client)
     # Simulate a prior successful update
@@ -641,9 +674,7 @@ async def test_entities_register_themselves_against_the_field_they_read(
     # Unknown pairs are ignored rather than raising: removal can outlive setup.
     coordinator.async_unregister_field_path_entity("panel.door_state", "binary_sensor.gone")
 
-    assert coordinator.entity_ids_by_field_path == {
-        "circuit.instant_power_w": ["sensor.b"]
-    }
+    assert coordinator.entity_ids_by_field_path == {"circuit.instant_power_w": ["sensor.b"]}
 
 
 async def test_sync_schema_repairs_raises_a_repair_naming_the_dead_entities(
@@ -677,7 +708,7 @@ async def test_sync_schema_repairs_raises_a_repair_naming_the_dead_entities(
 async def test_sync_schema_repairs_is_a_no_op_while_findings_are_unknown(
     hass: HomeAssistant,
 ) -> None:
-    """"Unknown" must not reconcile at all.
+    """ "Unknown" must not reconcile at all.
 
     `field_metadata` is None for the whole retained-message window, which an
     ordinary reconnect opens. Reconciling against no findings would delete every
@@ -730,9 +761,7 @@ async def test_a_none_first_pass_does_not_disable_validation_for_the_session(
     client = MagicMock(spec=SpanPanelClientProtocol)
     client.field_metadata = None
     coordinator = SpanPanelCoordinator(hass, cast(SpanMqttClient, client), entry)
-    coordinator.async_register_field_path_entity(
-        "circuit.instant_power_w", "sensor.kitchen_power"
-    )
+    coordinator.async_register_field_path_entity("circuit.instant_power_w", "sensor.kitchen_power")
     snapshot = SpanPanelSnapshotFactory.create()
 
     with patch.object(coordinator, "_fire_dip_notification", AsyncMock()):
@@ -805,9 +834,7 @@ def test_the_reload_trigger_sees_every_capability_the_platforms_gate_on() -> Non
 
     from custom_components.span_panel.helpers import detect_capabilities
 
-    assert SpanPanelCoordinator._detect_capabilities(snapshot) == detect_capabilities(
-        snapshot
-    )
+    assert SpanPanelCoordinator._detect_capabilities(snapshot) == detect_capabilities(snapshot)
     # The capabilities the old copy was blind to are present in this capture,
     # so the assertion above is not comparing two empty sets.
     assert {"shed_forecast", "pcs", "bess_telemetry", "der_link_health"} <= (
@@ -969,6 +996,8 @@ async def test_the_digest_is_stable_across_calls_and_distinguishes_devices() -> 
 
     assert adopted_capability_tokens(first) == adopted_capability_tokens(again)
     assert adopted_capability_tokens(first) != adopted_capability_tokens(other)
+
+
 async def test_a_circuit_that_becomes_controllable_requests_a_reload(
     hass: HomeAssistant,
 ) -> None:
