@@ -645,8 +645,8 @@ value.
 
 A dip is compensated as soon as it is seen, but not believed straight away. A counter reset is permanent — the counter restarts low and counts up from there —
 so a reading that drops and then returns to where it was is a transport artifact rather than a reset, and its offset is taken back. The offset stays provisional
-until a later reading disproves it (the counter comes back) or the dip settles, a few readings after it is corroborated (the counter climbs from the new, lower
-base).
+until a later reading disproves it (the counter comes back) or the dip settles, about ten minutes after the drop, once it is corroborated (the counter climbs
+from the new, lower base).
 
 **The persistent notification lists a dip once it settles**, because the offset can be taken back and a notification cannot. A dip that is disproved is not
 listed: the sensor was compensated the whole time and needs no attention.
