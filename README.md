@@ -648,10 +648,6 @@ so a reading that drops and then returns to where it was is a transport artifact
 until a later reading disproves it (the counter comes back) or the dip settles, a few readings after it is corroborated (the counter climbs from the new, lower
 base).
 
-A counter can also come back slightly below where it was, as when the panel reports zero while restarting and resumes from totals saved minutes earlier. The
-integration recognizes this when the counter climbs further than the circuit's breaker, or the mains where the circuit has no rating, could have allowed since
-it last moved. It then keeps only the shortfall as the dip.
-
 **The persistent notification lists a dip once it settles**, because the offset can be taken back and a notification cannot. A dip that is disproved is not
 listed: the sensor was compensated the whole time and needs no attention.
 
