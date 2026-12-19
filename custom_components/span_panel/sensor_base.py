@@ -28,7 +28,6 @@ from span_panel_api import SpanPanelSnapshot
 from .circuit_object_ids import CircuitIdBaseSource
 from .const import DEFAULT_ENERGY_DIP_COMPENSATION, DOMAIN, ENABLE_ENERGY_DIP_COMPENSATION
 from .coordinator import SpanPanelCoordinator
-from .counter_plausibility import possible_climb_wh
 from .energy_dip import (
     DipEvent,
     DipOutcome,
@@ -40,7 +39,6 @@ from .energy_orientation import EnergyBinding
 from .entity import SpanPanelEntity
 from .grace_period import (  # noqa: F401
     SpanEnergyExtraStoredData,
-    StoredDip,
     _parse_numeric_state,
     coerce_grace_period_minutes,
     handle_offline_grace_period,
@@ -62,11 +60,6 @@ def _parse_utc(value: str | None) -> datetime | None:
     except ValueError:
         return None
     return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed
-
-
-def _stored_booked_at(dip: PendingDip | None) -> str | None:
-    """Return when a dip was booked as it is stored, or None without a dip or a known time."""
-    return dip.booked_at.isoformat() if dip is not None and dip.booked_at is not None else None
 
 
 # Sentinel value to distinguish "never synced" from "circuit name is None"
@@ -627,25 +620,14 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         # Energy dip compensation state
         self._energy_offset: float = 0.0
         self._last_panel_reading: float | None = None
-        # When the counter came to read that, which bounds how far the next
-        # reading can have climbed. A repeat does not move it: any message from
-        # the panel re-reads every counter, and so does a reconnect, from the
-        # snapshot before the outage.
-        self._last_panel_reading_at: datetime | None = None
-        # The last rating the panel gave this counter's meter. One missing from
-        # a single snapshot says nothing about the meter.
-        self._known_rated_power_w: float | None = None
         self._last_dip_delta: float | None = None
         # A dip that has been compensated but not yet settled — see
-        # `process_energy_dip`. Any of these being set means part of
+        # `process_energy_dip`. Either being non-None means part of
         # `_energy_offset` is provisional and may still be taken back: the
         # first is waiting on evidence, the second has it and is waiting out
-        # the window in which that evidence could still be an artefact, and the
-        # last are past that window but could still be disproved by a climb no
-        # use explains.
+        # the window in which that evidence could still be an artefact.
         self._pending_dip: PendingDip | None = None
         self._recently_confirmed_dip: PendingDip | None = None
-        self._disprovable_dips: tuple[PendingDip, ...] = ()
         # The reading this counter last published beyond what its breaker could
         # ever have passed, and when that first happened; both None while it
         # reads plausibly. Such a reading is never the dip baseline.
@@ -730,26 +712,6 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         """
         return False
 
-    def _rated_power_w(self) -> float | None:
-        """Return the power this counter's meter is rated to pass, in W; None where unrated.
-
-        None here: each subclass knows the breaker its own meter stands behind.
-        """
-        return None
-
-    def _possible_climb(self, now: datetime) -> float | None:
-        """Return the most this counter can have climbed since it last moved, in Wh.
-
-        None where nothing bounds it: a meter no snapshot has given a rating, or
-        a last reading whose time is not known, as one an earlier release stored.
-        """
-        rated = self._rated_power_w()
-        if rated is not None:
-            self._known_rated_power_w = rated
-        if self._known_rated_power_w is None or self._last_panel_reading_at is None:
-            return None
-        return possible_climb_wh(self._known_rated_power_w, now - self._last_panel_reading_at)
-
     def _process_raw_value(self, raw_value: float | str | None) -> None:
         """Process the raw value with energy dip compensation for TOTAL_INCREASING sensors.
 
@@ -770,25 +732,18 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 return
             self._implausible_reading = None
             self._implausible_since = None
-            now = dt_util.utcnow()
             outcome = process_energy_dip(
                 raw_float,
                 self._last_panel_reading,
                 self._energy_offset,
                 self._pending_dip,
                 self._recently_confirmed_dip,
-                self._possible_climb(now),
-                now,
-                self._disprovable_dips,
             )
             self._apply_dip_event(outcome)
             self._energy_offset = outcome.offset
             self._pending_dip = outcome.pending
             self._recently_confirmed_dip = outcome.recently_confirmed
-            self._disprovable_dips = outcome.disprovable
-            if raw_float != self._last_panel_reading:
-                self._last_panel_reading = raw_float
-                self._last_panel_reading_at = now
+            self._last_panel_reading = raw_float
             super()._process_raw_value(outcome.compensated)
         else:
             super()._process_raw_value(raw_value)
@@ -818,21 +773,13 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         nothing can undo what it describes. A dip that gets retracted produces
         no notification at all, because nothing happened.
 
-        `last_dip_delta` is set when the dip is booked or re-measured, since it
-        describes what the counter did and the compensation is applied from that
-        moment, and cleared on retraction, since by then the counter turns out
-        not to have done it.
+        `last_dip_delta` is set when the dip is booked, since it describes what
+        the counter did and the compensation is applied from that moment, and
+        cleared on retraction, since by then the counter turns out not to have
+        done it.
         """
         if outcome.event is DipEvent.BOOKED:
             self._last_dip_delta = outcome.delta
-        elif outcome.event is DipEvent.REMEASURED:
-            self._last_dip_delta = outcome.delta
-            _LOGGER.debug(
-                "Energy dip re-measured for %s: the low reading was false, %s Wh short, offset now %s",
-                self.entity_id or self._attr_unique_id,
-                outcome.delta,
-                outcome.offset,
-            )
         elif outcome.event is DipEvent.RETRACTED:
             self._last_dip_delta = None
             _LOGGER.debug(
@@ -870,7 +817,6 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
             restored.last_panel_reading
         ):
             self._last_panel_reading = restored.last_panel_reading
-            self._last_panel_reading_at = _parse_utc(restored.last_panel_reading_at)
         if restored.implausible_reading is not None:
             self._implausible_reading = restored.implausible_reading
             self._implausible_since = _parse_utc(restored.implausible_since)
@@ -880,7 +826,6 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
             self._pending_dip = PendingDip(
                 baseline=restored.pending_dip_baseline,
                 delta=restored.pending_dip_delta,
-                booked_at=_parse_utc(restored.pending_dip_booked_at),
             )
         if (
             restored.confirmed_dip_baseline is not None
@@ -891,12 +836,7 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 baseline=restored.confirmed_dip_baseline,
                 delta=restored.confirmed_dip_delta,
                 confirmed_ticks_left=restored.confirmed_dip_ticks_left,
-                booked_at=_parse_utc(restored.confirmed_dip_booked_at),
             )
-        self._disprovable_dips = tuple(
-            PendingDip(dip["baseline"], dip["delta"], 0, _parse_utc(dip["booked_at"]))
-            for dip in restored.disprovable_dips or ()
-        )
         _LOGGER.debug(
             "Restored energy dip compensation for %s: offset=%s, last_reading=%s, last_dip=%s",
             self.entity_id or self._attr_unique_id,
@@ -938,6 +878,10 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
         binding = self._energy
         if binding.meter is not None and binding.counter is not None:
             self.coordinator.register_energy_sensor(binding.meter, binding.counter, self)
+            # Nothing has been read yet, so the first snapshot this sensor reads is
+            # already judged by whether its counter had counted before the restart.
+            if restored is not None and restored.counter_had_counted:
+                self.coordinator.mark_counted(binding.meter, binding.counter)
 
         # Register the coordinator listener (and base RestoreSensor setup).
         await super().async_added_to_hass()
@@ -1041,9 +985,6 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
             ),
             energy_offset=self._energy_offset or None,
             last_panel_reading=self._last_panel_reading,
-            last_panel_reading_at=(
-                self._last_panel_reading_at.isoformat() if self._last_panel_reading_at else None
-            ),
             last_dip_delta=self._last_dip_delta,
             pending_dip_baseline=self._pending_dip.baseline if self._pending_dip else None,
             pending_dip_delta=self._pending_dip.delta if self._pending_dip else None,
@@ -1058,13 +999,6 @@ class SpanEnergySensorBase[T: SensorEntityDescription, D](SpanSensorBase[T, D], 
                 if self._recently_confirmed_dip
                 else None
             ),
-            pending_dip_booked_at=_stored_booked_at(self._pending_dip),
-            confirmed_dip_booked_at=_stored_booked_at(self._recently_confirmed_dip),
-            disprovable_dips=[
-                StoredDip(baseline=dip.baseline, delta=dip.delta, booked_at=_stored_booked_at(dip))
-                for dip in self._disprovable_dips
-            ]
-            or None,
             implausible_reading=self._implausible_reading,
             implausible_since=(
                 self._implausible_since.isoformat() if self._implausible_since else None

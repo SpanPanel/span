@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 import logging
-from typing import Any, Self, TypedDict
+from typing import Any, Self
 
 from homeassistant.components.sensor import SensorExtraStoredData
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
@@ -48,14 +48,6 @@ def _parse_numeric_state(state: State | None) -> tuple[float | None, datetime | 
     return value, last_changed
 
 
-class StoredDip(TypedDict):
-    """One energy dip as it is stored."""
-
-    baseline: float
-    delta: float
-    booked_at: str | None  # ISO format datetime string
-
-
 @dataclass
 class SpanEnergyExtraStoredData(SensorExtraStoredData):
     """Extra stored data for Span energy sensors with grace period tracking.
@@ -72,8 +64,8 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
     `SensorExtraStoredData` -- need a `cast` to return one of these. Inheriting
     them says the relationship instead of asserting it.
 
-    The stored keys are unchanged by that: every name written before is still
-    written and read, so records written by earlier versions restore
+    The stored keys are unchanged by that: the same twelve names are written
+    and read as before, so records written by earlier versions restore
     identically. See `as_dict` for why it does not delegate to the base.
     """
 
@@ -97,22 +89,22 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
     confirmed_dip_baseline: float | None = None
     confirmed_dip_delta: float | None = None
     confirmed_dip_ticks_left: int | None = None
-    # When each was booked, which bounds how long proof can still undo it. None
-    # in a record written before they were stored, which is then not held open.
-    pending_dip_booked_at: str | None = None  # ISO format datetime string
-    confirmed_dip_booked_at: str | None = None  # ISO format datetime string
-    # Corroborated dips past their retraction window but still open to proof,
-    # oldest first. None in a record written before they were kept.
-    disprovable_dips: list[StoredDip] | None = None
     # A reading beyond what the circuit's breaker could ever have passed, and
     # when it was first seen. Kept so the flag outlives a restart; records
     # written before it existed restore both as None, which is what they were.
     implausible_reading: float | None = None
     implausible_since: str | None = None  # ISO format datetime string
-    # When the counter came to read `last_panel_reading`, which bounds how far
-    # the next one can have climbed. None in a record written before it existed,
-    # and so unbounded.
-    last_panel_reading_at: str | None = None  # ISO format datetime string
+
+    @property
+    def counter_had_counted(self) -> bool:
+        """Whether the panel's own counter was above zero when this was stored.
+
+        The panel's reading is stored only while dip compensation is on. With it
+        off the sensor shows that reading, so its last valid state answers.
+        """
+        if self.last_panel_reading is not None:
+            return self.last_panel_reading > 0
+        return bool(self.last_valid_state)
 
     def as_dict(self) -> dict[str, Any]:
         """Return a dict representation of the extra data.
@@ -139,12 +131,8 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
             "confirmed_dip_baseline": self.confirmed_dip_baseline,
             "confirmed_dip_delta": self.confirmed_dip_delta,
             "confirmed_dip_ticks_left": self.confirmed_dip_ticks_left,
-            "pending_dip_booked_at": self.pending_dip_booked_at,
-            "confirmed_dip_booked_at": self.confirmed_dip_booked_at,
-            "disprovable_dips": self.disprovable_dips,
             "implausible_reading": self.implausible_reading,
             "implausible_since": self.implausible_since,
-            "last_panel_reading_at": self.last_panel_reading_at,
         }
 
     @classmethod
@@ -172,12 +160,8 @@ class SpanEnergyExtraStoredData(SensorExtraStoredData):
                 confirmed_dip_baseline=restored.get("confirmed_dip_baseline"),
                 confirmed_dip_delta=restored.get("confirmed_dip_delta"),
                 confirmed_dip_ticks_left=restored.get("confirmed_dip_ticks_left"),
-                pending_dip_booked_at=restored.get("pending_dip_booked_at"),
-                confirmed_dip_booked_at=restored.get("confirmed_dip_booked_at"),
-                disprovable_dips=restored.get("disprovable_dips"),
                 implausible_reading=restored.get("implausible_reading"),
                 implausible_since=restored.get("implausible_since"),
-                last_panel_reading_at=restored.get("last_panel_reading_at"),
             )
         except (AttributeError, KeyError, TypeError):
             return None
