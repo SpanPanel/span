@@ -4,9 +4,9 @@
 to the pins in `manifest.json`, which is the only file whose versions reach a
 user. It runs on every commit through `prek.toml` and again in CI.
 
-Lives here rather than beside the script in `tests/scripts/`, which `pytest.ini`
-excludes with `norecursedirs`. A test that is never collected is the same failure
-as a hook that never matches: green, silent, and worth nothing.
+Lives here rather than beside the script, because `pytest.ini` collects `tests/`
+alone. A test that is never collected is the same failure as a hook that never
+matches: green, silent, and worth nothing.
 
 It is tested because the previous version was inert for its entire life and said
 so to nobody. It matched versions with `[0-9.]+`, so `3.0.0b7` was read as
