@@ -22,7 +22,7 @@
     {
       "label": "Run all pre-commit hooks",
       "type": "shell",
-      "command": "${workspaceFolder}/scripts/run-in-env.sh pre-commit run --all-files",
+      "command": "${workspaceFolder}/scripts/run-in-env.sh prek run --all-files",
       "group": {
         "kind": "test",
         "isDefault": true

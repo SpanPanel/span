@@ -21,7 +21,7 @@ The following operations are benign and should be executed without confirmation.
 - Run pre-commit hooks (`git commit` triggers hooks automatically)
 - Run project scripts (`./scripts/fix-markdown.sh`, `./scripts/new-worktree.sh`)
 - Standard git operations (`git status`, `git diff`, `git log`, `git add`, `git commit`)
-- Package management (`poetry`, `uv`, `pip install`)
+- Package management (`uv`, `pip install`)
 - File inspection (`ls`, `find`, `wc`, `head`, `tail`, `diff`, `cat`)
 
 ### Frontend (`custom_components/span_panel/frontend`)

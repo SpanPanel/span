@@ -21,8 +21,8 @@ Both bundles are committed as build artifacts in `custom_components/span_panel/f
 
 - [uv](https://docs.astral.sh/uv/) for Python dependency management
 - [prek](https://github.com/j178/prek) for pre-commit hooks (fast, Rust-based)
-- Python 3.14.2+
-- Node.js 18+ and npm (for the card repo)
+- Python 3.14.3+
+- Node.js 24+ and npm (for the card repo)
 - [Home Assistant Core](https://developers.home-assistant.io/docs/development_environment) for local development
 - [direnv](https://direnv.net/) (recommended, for automatic env setup)
 
@@ -152,6 +152,23 @@ the stale worktree declared the same version number as the corrected code.
 **A version string does not identify content. Only a filesystem location does.** That is what both guards check and why neither of them checks a version on its
 own.
 
+## Dependency updates
+
+Dependabot opens the routine updates on Mondays, for the Python packages (`pyproject.toml` and `uv.lock`) and for the GitHub Actions. A release has to be a week
+old before it is offered; security updates do not wait. The settings are in `.github/dependabot.yml`.
+
+| Update                                      | What happens                                                                  |
+| ------------------------------------------- | ----------------------------------------------------------------------------- |
+| Patch or minor version                      | Approved automatically, and merged once the required checks pass              |
+| Major version, alone or in a grouped PR     | Gets a comment saying so, and waits for a maintainer                          |
+| `span-panel-api`, `span-panel-api-schema-1` | By hand, starting from `manifest.json` (see "Releasing")                      |
+| `homeassistant`, `pytest-homeassistant`     | By hand, both to the same version, because the plugin pins its Home Assistant |
+
+For an update by hand, change the pin, run `uv lock`, then `uv sync`. Run the install of a local library again afterwards.
+
+`requirements_test.txt` repeats some of these pins for a setup with plain pip. The `sync-dependencies` hook copies only the library's pins into it, and
+Dependabot does not touch it, so carry any other change across by hand.
+
 ## Pre-commit Hooks
 
 This project uses prek for pre-commit hooks. Hooks run automatically on `git commit` and check formatting, linting, type checking, translations, and test
@@ -170,7 +187,7 @@ prek run
 prek run --all-files
 ```
 
-You can also use VS Code's `Tasks: Run Task` from the command palette to run `Run all Pre-commit checks`.
+You can also use VS Code's `Tasks: Run Task` from the command palette to run `Run all pre-commit hooks`.
 
 ## Frontend Build Workflow
 
