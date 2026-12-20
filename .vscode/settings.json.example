@@ -16,10 +16,10 @@
     "git.fetchOnPull": true,
     "git.pruneOnFetch": true,
     "git.supportCancellation": true,
-    "python.defaultInterpreterPath": "${workspaceFolder}/venv/bin/python",
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
     "python.terminal.activateEnvironment": true,
     "python.analysis.extraPaths": [
-        "${workspaceFolder}/venv/lib/python*/site-packages",
+        "${workspaceFolder}/.venv/lib/python*/site-packages",
         "${workspaceFolder}"
     ],
     "python.analysis.autoSearchPaths": true,
