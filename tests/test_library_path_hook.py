@@ -30,9 +30,9 @@ exercises the rule rather than the mistake. Only the states history does not
 isolate are constructed here: one block naming the checkout, a git source, and an
 `extraPaths` naming only unrelated repositories.
 
-Lives here rather than beside the script in `tests/scripts/`, which `pytest.ini`
-excludes with `norecursedirs`. A test that is never collected is the same failure
-as a hook that never matches.
+Lives here rather than beside the script, because `pytest.ini` collects `tests/`
+alone. A test that is never collected is the same failure as a hook that never
+matches.
 """
 
 from __future__ import annotations

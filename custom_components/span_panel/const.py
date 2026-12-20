@@ -5,8 +5,6 @@ from typing import Final
 
 DOMAIN: Final = "span_panel"
 
-CONF_SERIAL_NUMBER = "serial_number"
-CONF_USE_SSL = "use_ssl"
 CONF_DEVICE_NAME = "device_name"
 
 # v2 API / MQTT configuration (stored in config entry data)
@@ -72,10 +70,8 @@ says which circuit they were; see `solar_migration`."""
 # Binary sensor / status field keys (used in entity definitions)
 SYSTEM_DOOR_STATE = "doorState"
 SYSTEM_DOOR_STATE_CLOSED = "CLOSED"
-SYSTEM_DOOR_STATE_UNKNOWN = "UNKNOWN"
 SYSTEM_DOOR_STATE_OPEN = "OPEN"
 SYSTEM_ETHERNET_LINK = "eth0Link"
-SYSTEM_CELLULAR_LINK = "wwanLink"
 SYSTEM_WIFI_LINK = "wlanLink"
 PANEL_STATUS = "panel_status"
 PV_PANEL_LINK_KEY = "pv_panel_link"
@@ -108,11 +104,6 @@ EVSE_CHARGE_CURRENT_LIMIT_KEY: Final = "evse_charge_current_limit"
 
 USE_DEVICE_PREFIX = "use_device_prefix"
 USE_CIRCUIT_NUMBERS = "use_circuit_numbers"
-
-# Migration constants
-MIGRATION_COMPLETED = "migration_completed"
-GENERATED_YAML = "generated_yaml"
-MIGRATION_VERSION = "migration_version"
 
 # SPAN Panel State Constants
 # DSM (Demand Side Management) States
@@ -150,13 +141,6 @@ DEFAULT_NOTIFICATION_MESSAGE_TEMPLATE = (
     "{name} at {current_a}A ({utilization_pct}% of {breaker_rating_a}A rating) at {local_time}"
 )
 DEFAULT_NOTIFICATION_PRIORITY = "default"
-NOTIFICATION_PRIORITIES: Final[tuple[str, ...]] = (
-    "default",
-    "passive",
-    "active",
-    "time-sensitive",
-    "critical",
-)
 EVENT_CURRENT_ALERT = "span_panel_current_alert"
 
 # Fired whenever a circuit's package ratings, or what they are judged as, change,
@@ -172,14 +156,6 @@ EVENT_CONTROL_COMMAND = "span_panel_control_command"
 # Graph time horizon configuration
 VALID_GRAPH_HORIZONS: Final[tuple[str, ...]] = ("5m", "1h", "1d", "1w", "1M")
 DEFAULT_GRAPH_HORIZON = "5m"
-
-# Mains leg identifiers
-MAINS_LEGS: Final[tuple[str, ...]] = (
-    "upstream_l1",
-    "upstream_l2",
-    "downstream_l1",
-    "downstream_l2",
-)
 
 # Panel sidebar settings (domain-level, shared across config entries)
 PANEL_SHOW_SIDEBAR: Final = "show_panel"
