@@ -147,10 +147,9 @@ def test_requirements_test_is_governed(repo: Path) -> None:
 def test_only_the_project_dependencies_are_governed(repo: Path) -> None:
     """The manifest governs `[project] dependencies` and no other table.
 
-    `pyproject.toml` names these same packages in several places: as editable
-    path overrides under `[tool.uv.sources]`, in mypy's search path, and -- the
-    case that makes scoping load-bearing rather than merely tidy -- as a uv
-    constraint, which is a version specifier someone set deliberately and to a
+    Other tables can name these same packages: a path under `[tool.uv.sources]`,
+    as this file once had, and -- the case that makes scoping load-bearing rather
+    than merely tidy -- a uv constraint, which is a version specifier someone set deliberately and to a
     different value. A rewrite that walked the whole file would silently drag it
     to the manifest's pin and undo the constraint.
     """

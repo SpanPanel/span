@@ -94,10 +94,9 @@ def manifest_pins() -> dict[str, str]:
 def _project_dependencies_span(text: str) -> tuple[int, int]:
     """Return the character span of `[project]`'s `dependencies = [...]` array.
 
-    Scoped rather than global on purpose. `pyproject.toml` names these same
-    packages twice more -- as editable path overrides under `[tool.uv.sources]`,
-    and inside mypy's search path -- and rewriting either would replace a
-    filesystem path with a version specifier.
+    Scoped rather than global on purpose. Another table can name these same
+    packages, such as a uv constraint, and rewriting that would undo a version
+    someone set deliberately.
     """
     project = re.search(r"^\[project\]\s*$", text, re.MULTILINE)
     if project is None:

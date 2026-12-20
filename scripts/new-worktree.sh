@@ -6,8 +6,7 @@
 # Usage: scripts/new-worktree.sh <name> [<branch>]
 #
 #   <name>    The worktree is created at ../<repository>-<name>, beside the primary
-#             checkout. From there `../../span/span-panel-api` still resolves to the
-#             library checkout, so no bridge is needed.
+#             checkout.
 #   <branch>  The branch to create. Defaults to feat/<name>.
 #
 # The branch starts from origin/main as just fetched and does not track it, so a
@@ -16,16 +15,17 @@
 # lacks, because branching from origin/main would silently leave them out.
 #
 # The worktree gets a virtual environment of its own rather than a link to the
-# primary checkout's. The environment holds editable installs bound to one checkout's
-# sources, so a shared one imports whichever checkout synced last and tests pass
+# primary checkout's. The environment can hold an editable library bound to one
+# checkout, so a shared one imports whichever was installed last and tests pass
 # against the wrong code without an error. uv clones packages from its cache, so the
 # second environment costs little. Local configuration that is not bound to a path,
 # `.env`, is linked instead.
 #
-# When a library worktree of the same name exists, the command to test against it is
-# printed rather than run: it is a local override that the next `uv sync` silently
-# undoes, so it should be a step you take knowingly. See developer.md, "Working
-# against unreleased library code".
+# The environment starts with the published library. When a library worktree of the
+# same name exists, the command to install it instead is printed rather than run:
+# the next `uv sync` or plain `uv run` silently undoes it, so it should be a step you
+# take knowingly.
+# See developer.md, "Working against unreleased library code".
 
 set -euo pipefail
 
@@ -106,7 +106,7 @@ if [[ -d "$target/../../span/span-panel-api-$name" ]]; then
     echo
     echo "A library worktree of the same name exists. To test against it, install the library"
     echo "and its parent/child adapter from it into this worktree's environment; the next"
-    echo "\`uv sync\` undoes it:"
+    echo "\`uv sync\` or plain \`uv run\` undoes it:"
     echo "    uv pip install -e ../../span/span-panel-api-$name \\"
     echo "                   -e ../../span/span-panel-api-$name/packages/schema-1"
 fi

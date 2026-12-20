@@ -72,13 +72,14 @@ Create worktrees with `scripts/new-worktree.sh`, never with `git worktree add` o
 ./scripts/new-worktree.sh <name> [<branch>]    # <branch> defaults to feat/<name>
 ```
 
-It creates `../span-<name>` beside the primary checkout from a freshly fetched `origin/main`, prepares it with `setup-hooks.sh`, and links `.env`. From there
-`../../span/span-panel-api` still resolves to the library checkout, so no bridge is needed.
+It creates `../span-<name>` beside the primary checkout from a freshly fetched `origin/main`, prepares it with `setup-hooks.sh`, and links `.env`.
 
 - **Never share a virtual environment between checkouts.** Editable installs record one checkout's source path, so a shared `.venv` imports whichever checkout
   synced last and tests pass against the wrong code without an error.
-- **To test against a library worktree, install it explicitly.** When a library worktree of the same name exists, the script prints the `uv pip install -e`
-  command rather than running it, because the next `uv sync` silently undoes it. See `developer.md`, "Working against unreleased library code".
+- **To test against a library checkout or worktree, install it explicitly** with `uv pip install -e`. `pyproject.toml` names only the published library, and the
+  commit hook rejects a local path in it. See `developer.md`, "Working against unreleased library code".
+- **`uv sync` and a plain `uv run` silently put the published library back.** Use `.venv/bin/python -m pytest` or `uv run --no-sync`, and check
+  `span_panel_api.__file__` before reporting a result against unreleased library code.
 
 ## Service Registration Requirements
 

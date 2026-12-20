@@ -2420,8 +2420,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "homeassistant", specifier = "==2026.11.2" },
-    { name = "span-panel-api", editable = "../../span/span-panel-api" },
-    { name = "span-panel-api-schema-1", editable = "../../span/span-panel-api/packages/schema-1" },
+    { name = "span-panel-api", specifier = "==3.11.0" },
+    { name = "span-panel-api-schema-1", specifier = "==1.7.1" },
 ]
 
 [package.metadata.requires-dev]
@@ -2447,56 +2447,28 @@ dev = [
 [[package]]
 name = "span-panel-api"
 version = "3.11.0"
-source = { editable = "../../span/span-panel-api" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "httpx" },
     { name = "paho-mqtt" },
     { name = "pyyaml" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "httpx", specifier = ">=0.28.1,<1.0" },
-    { name = "paho-mqtt", specifier = ">=2.0.0,<3.0.0" },
-    { name = "pyyaml", specifier = ">=6.0.0" },
-    { name = "span-panel-api-schema-1", marker = "extra == 'schema-1'", editable = "../../span/span-panel-api/packages/schema-1" },
-]
-provides-extras = ["schema-1"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "bandit", specifier = ">=1.9.4" },
-    { name = "black" },
-    { name = "coverage" },
-    { name = "cryptography", specifier = ">=50.0.0" },
-    { name = "ebus-panel-sim", specifier = "==0.11.0" },
-    { name = "mypy" },
-    { name = "pre-commit" },
-    { name = "pylint" },
-    { name = "pytest", specifier = ">=9.0.2" },
-    { name = "pytest-asyncio", specifier = ">=1.3.0" },
-    { name = "pytest-cov" },
-    { name = "radon" },
-    { name = "ruff", specifier = ">=0.15.5" },
-    { name = "span-panel-api-schema-1", editable = "../../span/span-panel-api/packages/schema-1" },
-    { name = "twine", specifier = ">=7.0" },
-    { name = "types-pyyaml", specifier = ">=6.0.12.20250915" },
-    { name = "vulture", specifier = ">=2.14" },
+sdist = { url = "https://files.pythonhosted.org/packages/29/77/14d92eabe1eff9c73d0108c26d97d60b22bc98451d3f3a576c3ab6164df3/span_panel_api-3.11.0.tar.gz", hash = "sha256:1222f837e5693415bbb5be0c7563e325f303dfc50b6a073d5f04474f6cd82b9f", size = 709802, upload-time = "2026-12-12T22:09:33.566Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/1a/40/0da755b668fa3cd7f21023e6394a9d348af054bb60ab6457f4f886ae3b8c/span_panel_api-3.11.0-py3-none-any.whl", hash = "sha256:4258fee95ad2659fbf4712a01e822afe0db5f7d8902df7782d8f7417195d4c9a", size = 163330, upload-time = "2026-12-12T22:09:32.087Z" },
 ]
 
 [[package]]
 name = "span-panel-api-schema-1"
 version = "1.7.1"
-source = { editable = "../../span/span-panel-api/packages/schema-1" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ebus-sdk" },
     { name = "span-panel-api" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "ebus-sdk", specifier = ">=0.19.0,<0.24" },
-    { name = "span-panel-api", editable = "../../span/span-panel-api" },
+sdist = { url = "https://files.pythonhosted.org/packages/63/eb/af8d32a9211b01d54caf29d22171a5d05761144f480e439d5485b7d43972/span_panel_api_schema_1-1.7.1.tar.gz", hash = "sha256:0411456949896c5c485755edb477b87d28de63feb776e5cacf85cd08bd9e252e", size = 129812, upload-time = "2026-12-14T23:13:59.81Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ec/08/a7c2bca0a789eee98cdec9cbff4723f965aa8b9bbbfd886bd8e4c9857c5d/span_panel_api_schema_1-1.7.1-py3-none-any.whl", hash = "sha256:22af298cbbb5d41a2af8b9ab81b7f9dcd43541b4bd83733ffbbcce3ac5d3e800", size = 117646, upload-time = "2026-12-14T23:13:58.583Z" },
 ]
 
 [[package]]

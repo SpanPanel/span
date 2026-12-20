@@ -31,16 +31,16 @@ Both bundles are committed as build artifacts in `custom_components/span_panel/f
 ```bash
 # Clone all repos
 git clone <span-repo-url> ~/projects/HA/span
-git clone <span-panel-api-url> ~/projects/HA/span-panel-api
+git clone <span-panel-api-url> ~/projects/span/span-panel-api
 git clone <span-card-repo-url> ~/projects/HA/cards/span-card
 
-# Set up the integration
+# Set up the integration, with the published library
 cd ~/projects/HA/span
 uv sync
 prek install
 
-# Set up the API library
-cd ~/projects/HA/span-panel-api
+# Set up the API library, only needed to work on it
+cd ~/projects/span/span-panel-api
 uv sync
 
 # Set up the card
@@ -84,40 +84,42 @@ Create worktrees with the script rather than `git worktree add`:
 ```
 
 It fetches `origin`, fast-forwards `main` where that is safe, creates `../span-<name>` on a branch that does not track a remote, links `.env` from the primary
-checkout, and runs `setup-hooks.sh` inside it. The worktree gets a virtual environment of its own, which resolves the library from `../../span/span-panel-api`
-like the primary checkout does. When a library worktree of the same name exists, the script ends by printing the command to install it, described below.
+checkout, and runs `setup-hooks.sh` inside it. The worktree gets a virtual environment of its own, with the published library in it. When a library worktree of
+the same name exists, the script ends by printing the command to install it, described below.
+
+`setup-hooks.sh` creates an environment only where there is none, so that it never replaces a local library. After pulling a change to `uv.lock`, run `uv sync`
+yourself.
 
 ## Working against unreleased library code
 
-`pyproject.toml` installs `span-panel-api` and its parent/child adapter, `span-panel-api-schema-1`, from `../../span/span-panel-api` as editable path
-dependencies. That is a committed, shared file: whatever it names is what every import in this suite resolves to, for everyone, on every machine.
+`pyproject.toml` and `uv.lock` name the published `span-panel-api` and its parent/child adapter, `span-panel-api-schema-1`, at the versions `manifest.json`
+pins. That is what `uv sync` installs, what CI tests and what users get.
 
-Sooner or later you need to test against library work that is not on `main` yet — an unmerged branch in a worktree beside the checkout. **Do not edit
-`pyproject.toml` to point at it.** Put the worktree in your virtual environment instead:
-
-```bash
-uv sync                                                   # canonical, from the committed file
-uv pip install -e ../../span/span-panel-api-<worktree>    # local override, this venv only
-uv sync                                                   # back to canonical
-```
-
-`uv sync` is the undo. It rebuilds the environment from `pyproject.toml` and `uv.lock`, which never mentioned the worktree, so the override disappears with no
-record of having been there. Nothing is committed at any point.
-
-### What the second install actually does
-
-The venv holds one `.pth` file per editable distribution — `_editable_impl_span_panel_api.pth` and `_editable_impl_span_panel_api_schema_1.pth` — each holding
-the `src` directory of the main checkout. `uv pip install -e <worktree>` **replaces** the one for the distribution it installs: same filename, rewritten to the
-worktree, with the `dist-info` (including `direct_url.json`, which is where the redirection is recorded as data) replaced alongside it. There is no stacking and
-no shadowing, so no ordering question — the old target is gone.
-
-It replaces only that distribution. `span-panel-api` and the adapter are two separate distributions, and installing the bootstrap from a worktree leaves
-`span_panel_api_schema_1` resolving to the main checkout. If the branch under test changes the adapter, or moves `ADAPTER_CONTRACT_VERSION`, install both:
+To use the library you are developing, install your checkout, or a worktree of it, into your virtual environment:
 
 ```bash
-uv pip install -e ../../span/span-panel-api-<worktree> \
-                -e ../../span/span-panel-api-<worktree>/packages/schema-1
+uv pip install -e ../../span/span-panel-api -e ../../span/span-panel-api/packages/schema-1
 ```
+
+Edits to the library then take effect at once, and nothing is committed. Install both: they are two distributions, and the one left out stays at its published
+release.
+
+**`uv sync` and a plain `uv run` put the published library back, without saying so.** That is how you undo the install, and it is also easy to do by accident:
+
+- Use `python -m pytest` with the environment active, or `uv run --no-sync`. Setting `UV_NO_SYNC=1` in your shell makes every `uv run` behave that way.
+- After a `uv sync`, run the install again.
+- The commit hooks and `setup-hooks.sh` leave a local library in place.
+
+To see which one is in use, run `python -c "import span_panel_api; print(span_panel_api.__file__)"`.
+
+**Do not name a local library in `pyproject.toml`.** The file is shared, so the path would apply to everyone, and Dependabot cannot read the project while it
+names a folder outside the repository.
+
+### What the install actually does
+
+The venv holds one `.pth` file per editable distribution — `_editable_impl_span_panel_api.pth` and `_editable_impl_span_panel_api_schema_1.pth` — each holding a
+`src` directory of the checkout. The install **replaces** the published package: its files go, and the `dist-info` (including `direct_url.json`, which is where
+the redirection is recorded as data) is the checkout's. There is no stacking and no shadowing, so no ordering question.
 
 ### What not to do: `PYTHONPATH` and `MYPYPATH`
 
@@ -131,15 +133,15 @@ cannot disagree; the path prefix moves one and not the other.
 
 ### The two guards
 
-| Guard                                       | When        | Catches                                                                      |
-| ------------------------------------------- | ----------- | ---------------------------------------------------------------------------- |
-| `scripts/check-library-path.py` (prek hook) | commit time | a `span-panel-api` path in `pyproject.toml` naming anything but the checkout |
-| `tests/test_library_resolution.py`          | every run   | the library that actually resolved not being the one `manifest.json` pins    |
+| Guard                                       | When        | Catches                                                                   |
+| ------------------------------------------- | ----------- | ------------------------------------------------------------------------- |
+| `scripts/check-library-path.py` (prek hook) | commit time | a `pyproject.toml` that says where `span-panel-api` is                    |
+| `tests/test_library_resolution.py`          | every run   | the library that actually resolved not being the one `manifest.json` pins |
 
 The hook is why editing `pyproject.toml` is not the route: it rejects the commit and names this section. The test reads `span_panel_api.__file__` rather than
-metadata, so it sees the `PYTHONPATH` case as well as a stale checkout. A deliberate editable override **skips** it locally, naming the path and version it
-found, and **fails** under `CI` — where `[tool.uv.sources]` is deleted before installing and no legitimate override exists. A version behind or ahead of the pin
-fails everywhere; that one is never intentional.
+metadata, so it sees the `PYTHONPATH` case as well as a local install. A local install **skips** it on your machine, whatever its version, naming the path and
+version it found, and **fails** under `CI`, where the committed lock names PyPI and no legitimate override exists. A published release other than the pinned one
+fails everywhere.
 
 ### Why the version alone is not enough
 
@@ -237,8 +239,8 @@ Everything a release ships is committed in the tagged tree:
   that file requires, so these are the pins a user gets; the `sync-dependencies` hook copies them into `pyproject.toml` and `requirements_test.txt`.
 - **The card** is the two files in `custom_components/span_panel/frontend/dist/`, copied by `scripts/build-frontend.sh` from a card checkout at its release tag.
 
-`tests/test_library_resolution.py` fails when the library the suite imports is behind or ahead of the pins, so the library checkout at
-`../../span/span-panel-api` has to be at the pinned release before the suite runs.
+The pins can only name releases that are on PyPI, because `uv lock` resolves them there. `tests/test_library_resolution.py` fails when the installed release is
+not the pinned one, so run `uv sync` after the pins move.
 
 ### Versions and tags
 
@@ -282,8 +284,9 @@ The GitHub release notes are the section's body without its heading, with relati
 A final pins only finals. Its library and card go out first, so that the integration names releases rather than betas or unreleased commits.
 
 1. **Release the library finals** (span-panel-api `RELEASE.md`) **and the card final** (span-card `DEVELOPER.md`, "Releasing").
-2. **Repin the library** in `manifest.json` and commit; the `sync-dependencies` hook carries the pins into the other two files. Bring the library checkout to
-   that release, run `uv sync`, and run the suite.
+2. **Repin the library** in `manifest.json` and commit; the `sync-dependencies` hook carries the pins into the other two files. Run `uv lock` and `uv sync`,
+   which also replaces a local library, and run the suite. If uv has not seen the new release yet, run
+   `uv lock --refresh-package span-panel-api --refresh-package span-panel-api-schema-1`.
 3. **Bundle the card final.** Run `./scripts/build-frontend.sh` with the card checkout at its tag, then compare each file with the one the card committed at
    that tag. The hashes must be equal:
 
@@ -333,8 +336,8 @@ the library's own suite does.
 
 So the payload the suite replays is whichever one the pinned wheel ships, and the pin in `custom_components/span_panel/manifest.json` is the record of which
 that is. **Moving to a newer capture is a pin bump and nothing else**: bump the adapter version there, let `scripts/sync-dependencies.py` carry it into
-`pyproject.toml` and `requirements_test.txt`, then `uv sync`. There is no copy to refresh and nothing to keep honest — a claim about which release the bytes
-came from cannot disagree with the bytes when the bytes are the release's.
+`pyproject.toml` and `requirements_test.txt`, then `uv lock` and `uv sync`. There is no copy to refresh and nothing to keep honest — a claim about which release
+the bytes came from cannot disagree with the bytes when the bytes are the release's.
 
 `tests/test_library_resolution.py` is what makes the pin mean something: it checks that the `span_panel_api` actually imported is the one the pins name, rather
 than a worktree an override is pointing at.
