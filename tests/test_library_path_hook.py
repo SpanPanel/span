@@ -1,10 +1,9 @@
 """The commit-time gate on `pyproject.toml`'s library paths must actually fire.
 
 `scripts/check-library-path.py` runs on every commit that touches
-`pyproject.toml` and rejects a `span-panel-api` path naming anything but
-`../../span/span-panel-api`. It exists because `3cbf02a` pointed both blocks that
-decide where the library comes from at a scratch worktree and committed it, and
-nothing noticed for several commits.
+`pyproject.toml` and rejects one that says where `span-panel-api` is. It exists
+because `3cbf02a` pointed both blocks that decide where the library comes from at
+a scratch worktree and committed it, and nothing noticed for several commits.
 
 Tested for the same reason `tests/test_dependency_sync.py` exists: a hook that
 matches nothing produces no output, and no output is indistinguishable from a
@@ -27,9 +26,9 @@ wrong, taken straight out of this repository's history and held to it by
 `test_the_vendored_copies_are_the_commits_they_name`. A gate proven against a
 made-up example is proven against the wrong thing: the synthetic version of a
 defect is written by someone who already knows what the rule checks, so it
-exercises the rule rather than the mistake. The two states nothing in history
-provides -- an absent `[tool.uv.sources]` block, an `extraPaths` naming only
-unrelated repositories -- are the only ones constructed here.
+exercises the rule rather than the mistake. Only the states history does not
+isolate are constructed here: one block naming the checkout, a git source, and an
+`extraPaths` naming only unrelated repositories.
 
 Lives here rather than beside the script in `tests/scripts/`, which `pytest.ini`
 excludes with `norecursedirs`. A test that is never collected is the same failure
@@ -58,10 +57,8 @@ CHECKOUT = "../../span/span-panel-api"
 WORKTREE = "../../span/span-panel-api-security"
 """The worktree `3cbf02a` actually named.
 
-A sibling of the checkout, sharing every path component but the last, which is
-why a prefix comparison has to be separator-aware to tell them apart. Not written
-here as the definition of the defect -- the vendored copies are that -- but as
-what the failure output is checked to name.
+Not written here as the definition of the defect -- the vendored copies are that
+-- but as what the failure output is checked to name.
 """
 
 BOTH_BLOCKS = "pyproject_both_blocks_redirected"
@@ -206,9 +203,8 @@ def test_the_commit_that_left_the_type_checker_path_behind_is_rejected() -> None
     """`82a512f^`: half-corrected, and still wrong.
 
     The sources block had been moved back to the checkout by this point and the
-    type-checker path had not. The assertion that matters is the second one: the
-    corrected half must not be reported, so what fails here is the half that was
-    genuinely still broken rather than a hook that objects to the file in general.
+    type-checker path had not. Each is reported as the path the file holds, so the
+    last assertion is what shows the hook read this file and not the other copy.
     """
     result = _run(_historical(TYPE_CHECKER_ONLY))
 
@@ -230,22 +226,41 @@ def test_the_failure_says_what_to_do_instead() -> None:
     result = _run(_historical(BOTH_BLOCKS))
 
     assert "uv pip install -e" in result.stdout, "the failure does not name the alternative"
-    assert "uv sync" in result.stdout, "the failure does not say how to undo it"
     assert "developer.md" in result.stdout, "the failure does not point at the documentation"
 
 
-def test_an_absent_sources_block_passes(tmp_path: Path) -> None:
-    """CI deletes `[tool.uv.sources]` before installing, then re-runs these hooks.
+def test_a_source_naming_the_library_checkout_is_rejected(tmp_path: Path) -> None:
+    """The checkout itself, not only a worktree beside it.
 
-    Constructed rather than taken from history, because no commit here has ever
-    been in this state -- it exists only inside a CI job, after a `sed`. A block
-    that is not there declares nothing to be wrong about, and failing on its
-    absence would make the hook impossible to satisfy in the one environment that
-    resolves from PyPI.
+    This was the committed state until the library came from PyPI. A local path
+    here stops Dependabot reading the project at all, whichever checkout it names.
     """
+    result = _run(_synthetic(tmp_path, CHECKOUT, None))
+
+    assert result.returncode == 1, result.stdout
+    assert f"[tool.uv.sources] span-panel-api = '{CHECKOUT}'" in result.stdout
+
+
+def test_a_type_checker_path_naming_the_library_checkout_is_rejected(tmp_path: Path) -> None:
+    """The type checker reads the environment, so a second path could only disagree with it."""
     result = _run(_synthetic(tmp_path, None, CHECKOUT))
 
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == 1, result.stdout
+    assert f"extraPaths = '{CHECKOUT}/src'" in result.stdout
+
+
+def test_a_git_source_for_the_library_is_rejected(tmp_path: Path) -> None:
+    """Any source but the release is one a user does not get, path or not."""
+    target = tmp_path / "pyproject.toml"
+    target.write_text(
+        '[tool.uv.sources]\nspan-panel-api-schema-1 = { git = "https://example.invalid/library" }\n',
+        encoding="utf-8",
+    )
+
+    result = _run(target)
+
+    assert result.returncode == 1, result.stdout
+    assert "https://example.invalid/library" in result.stdout
 
 
 def test_an_unrelated_path_is_left_alone(tmp_path: Path) -> None:

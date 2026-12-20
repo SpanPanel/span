@@ -33,18 +33,21 @@ hooks = [
   { id = "mixed-line-ending", args = ["--fix=lf"], exclude = '^tests/fixtures/pyproject_.*\.toml$|\.\S*_cache/.*|dist/.*|venv/.*' },
 ]
 
-# The library path override in pyproject.toml must name the checkout, not a
-# worktree. `3cbf02a` committed a scratch worktree into `[tool.uv.sources]` and
+# `pyproject.toml` must not say where the library is: it comes from PyPI.
+# `3cbf02a` committed a scratch worktree into `[tool.uv.sources]` and
 # `[tool.pyright].extraPaths`; it redirected every import in the suite for
 # several commits, and the conformance tests ran against a producer defect the
 # library had already fixed. Runs early -- it is a read of one small file, and
 # a run that resolves the wrong library has nothing useful to say afterwards.
+#
+# Every hook below that needs the environment uses `uv run --no-sync`. A plain
+# `uv run` would replace a library installed from a local checkout.
 [[repos]]
 repo = "local"
 hooks = [
   {
     id = "library-path",
-    name = "span-panel-api paths name the checkout, not a worktree",
+    name = "span-panel-api comes from PyPI, not a local path",
     entry = "python scripts/check-library-path.py",
     language = "system",
     files = '^pyproject\.toml$',
@@ -73,7 +76,7 @@ hooks = [
   {
     id = "pylint-import-check",
     name = "pylint import-outside-toplevel check",
-    entry = "uv run pylint",
+    entry = "uv run --no-sync pylint",
     language = "system",
     args = ["--disable=all", "--enable=import-outside-toplevel", "--score=no", "custom_components/span_panel/"],
     pass_filenames = false,
@@ -98,7 +101,7 @@ hooks = [
   {
     id = "mypy",
     name = "mypy",
-    entry = "uv run mypy",
+    entry = "uv run --no-sync mypy",
     language = "system",
     args = ["--config-file=pyproject.toml", "custom_components/span_panel/"],
     pass_filenames = false,
@@ -118,7 +121,7 @@ hooks = [
   {
     id = "mypy-ha-beta-pins",
     name = "mypy --strict ha_beta_pins",
-    entry = "uv run mypy --strict --warn-unreachable --config-file=",
+    entry = "uv run --no-sync mypy --strict --warn-unreachable --config-file=",
     language = "system",
     args = ["scripts/ha_beta_pins.py", "tests/test_ha_beta_pins.py"],
     pass_filenames = false,
@@ -175,7 +178,7 @@ hooks = [
   {
     id = "vulture",
     name = "vulture dead code check",
-    entry = "uv run vulture",
+    entry = "uv run --no-sync vulture",
     language = "system",
     args = ["custom_components/span_panel/", "--min-confidence=80"],
     pass_filenames = false,
@@ -191,7 +194,7 @@ hooks = [
   {
     id = "radon-complexity",
     name = "radon complexity check",
-    entry = "uv run radon",
+    entry = "uv run --no-sync radon",
     language = "system",
     args = ["cc", "--min=B", "--show-complexity", "custom_components/span_panel/"],
     pass_filenames = false,
@@ -200,7 +203,7 @@ hooks = [
   {
     id = "radon-maintainability",
     name = "radon maintainability index",
-    entry = "uv run radon",
+    entry = "uv run --no-sync radon",
     language = "system",
     args = ["mi", "--min=B", "--show", "custom_components/span_panel/"],
     pass_filenames = false,
@@ -217,7 +220,7 @@ hooks = [
     name = "coverage summary",
     entry = "bash",
     language = "system",
-    args = ["-c", 'echo "Running tests with coverage..."; uv run pytest tests/ --cov=custom_components/span_panel --cov-config=pyproject.toml --cov-report=term-missing:skip-covered -v; exit_code=$?; echo; if [ $exit_code -eq 0 ]; then echo "Tests passed with coverage report above"; else echo "Tests failed"; fi; exit $exit_code'],
+    args = ["-c", 'echo "Running tests with coverage..."; uv run --no-sync pytest tests/ --cov=custom_components/span_panel --cov-config=pyproject.toml --cov-report=term-missing:skip-covered -v; exit_code=$?; echo; if [ $exit_code -eq 0 ]; then echo "Tests passed with coverage report above"; else echo "Tests failed"; fi; exit $exit_code'],
     pass_filenames = false,
     always_run = true,
     verbose = true,

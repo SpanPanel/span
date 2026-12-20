@@ -34,11 +34,10 @@ its git history. Each has a `.source` file beside it recording the commit it cam
 | `pyproject_both_blocks_redirected.toml`        | `3cbf02a`  | `[tool.uv.sources]` **and** `[tool.pyright].extraPaths` on a scratch worktree |
 | `pyproject_type_checker_path_left_behind.toml` | `82a512f^` | sources block corrected, `extraPaths` still on the worktree                   |
 
-They are the failing cases for `scripts/check-library-path.py`, the hook that rejects a `span-panel-api` path naming anything but `../../span/span-panel-api`.
-The real files rather than constructed ones, because **a gate proven against a made-up example is proven against the wrong thing** — a synthetic version of a
-defect is written by somebody who already knows what the rule checks, so it exercises the rule rather than the mistake. The second file matters as much as the
-first: it is the interval between the two corrections, several commits during which the repository looked fixed, and a hook covering only `[tool.uv.sources]`
-calls it clean.
+They are the failing cases for `scripts/check-library-path.py`, the hook that rejects a `pyproject.toml` saying where `span-panel-api` is. The real files rather
+than constructed ones, because **a gate proven against a made-up example is proven against the wrong thing** — a synthetic version of a defect is written by
+somebody who already knows what the rule checks, so it exercises the rule rather than the mistake. The second file matters as much as the first: it is the
+interval between the two corrections, several commits during which the repository looked fixed, and a hook covering only `[tool.uv.sources]` calls it clean.
 
 These cannot go stale. A commit is content-addressed, so `3cbf02a:pyproject.toml` cannot become different bytes; the only failure the comparison can report is a
 copy that was wrong when it was taken. That is why its guard **skips** when the object is unreachable — a shallow clone has no history to compare against, and

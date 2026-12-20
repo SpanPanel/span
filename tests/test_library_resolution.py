@@ -23,18 +23,18 @@ wrong.
 
 Nothing here writes down a version or a path. The pinned version is read from
 `manifest.json`, which is the only file whose pins reach a user, and the expected
-location is read from `[tool.uv.sources]` in `pyproject.toml`, which is what the
-environment is actually built from. A guard carrying its own copy of the fact it
-is guarding is the same duplicated-knowledge defect in miniature, and it fails
-the day somebody bumps the real one.
+location is the environment's own site-packages, which is where a published
+release lands. A guard carrying its own copy of the fact it is guarding is the
+same duplicated-knowledge defect in miniature, and it fails the day somebody
+bumps the real one.
 
 Deliberate local overrides **skip** rather than fail, and only off CI. Testing
 against an unreleased library is a supported workflow -- `developer.md`, "Working
 against unreleased library code" -- and a guard that punishes the workflow it is
 protecting gets deleted. Under `CI` there is no such thing as a legitimate
-override: the workflow deletes `[tool.uv.sources]` and resolves from PyPI, so
-anything but the pinned distribution in the environment's own site-packages means
-the wiring has come undone. The reason a skip is not a pass is `span-panel-api`'s,
+override: the workflow installs the committed lock, which names PyPI, so anything
+but the pinned distribution in the environment's own site-packages means the
+wiring has come undone. The reason a skip is not a pass is `span-panel-api`'s,
 stated in its DEVELOPMENT.md -- "A skip reads in a summary line exactly like a
 pass, and that is how a stale vendored capture went unnoticed for nine days".
 """
@@ -46,7 +46,6 @@ from importlib.metadata import Distribution, PackageNotFoundError, distribution
 import json
 import os
 from pathlib import Path
-import tomllib
 from typing import NamedTuple
 from urllib.parse import unquote, urlparse
 
@@ -59,7 +58,6 @@ DISTRIBUTION = "span-panel-api"
 """The bootstrap distribution: the one every import in this suite goes through."""
 
 MANIFEST = _REPO_ROOT / "custom_components" / "span_panel" / "manifest.json"
-PYPROJECT = _REPO_ROOT / "pyproject.toml"
 
 WORKFLOW = "developer.md, 'Working against unreleased library code'"
 """Where the supported way to test against unreleased library work is written down."""
@@ -90,7 +88,7 @@ class Resolution(NamedTuple):
     """Where the installed distribution says its code lives: an editable target, or site-packages."""
 
     expected: Path
-    """Where `pyproject.toml` says it should come from, or site-packages when nothing overrides."""
+    """The environment's site-packages, which is where the published release is installed."""
 
     installed: str
     """The version `importlib.metadata` reports."""
@@ -130,23 +128,21 @@ def explain(outcome: Verdict, resolution: Resolution) -> str:
             f"installed distribution and passes while the code under test comes from "
             f"somewhere else entirely. Install the worktree instead -- "
             f"`uv pip install -e <worktree>` gives a consistent path and consistent "
-            f"metadata, and `uv sync` puts it back. See {WORKFLOW}."
+            f"metadata. See {WORKFLOW}."
         )
     if outcome is Verdict.OVERRIDDEN:
         return (
             f"{DISTRIBUTION} resolves to {resolution.imported} at {resolution.installed}, "
-            f"not to {resolution.expected}, which is what pyproject.toml names. That is what "
-            f"a local override looks like and it is a supported one -- `uv sync` ends it. "
+            f"not to the published {resolution.pinned} the pins name. That is what a local "
+            f"install looks like and it is a supported one -- `uv sync` ends it. "
             f"This check cannot say anything useful about a library it was not pointed at, "
             f"so it stops here rather than reporting a pass it did not earn. See {WORKFLOW}."
         )
     return (
-        f"{DISTRIBUTION} resolves to {resolution.imported}, which is where pyproject.toml "
-        f"names, but the installed version is {resolution.installed} and manifest.json pins "
-        f"{resolution.pinned}. The checkout is behind or ahead of the pin, and every version "
-        f"check in this suite reads {resolution.installed} and agrees with itself. Run "
-        f"`uv sync` to rebuild the environment from the pins, or move the checkout to the "
-        f"release {resolution.pinned} names."
+        f"{DISTRIBUTION} resolves to {resolution.imported}, a published release, but the "
+        f"installed version is {resolution.installed} and manifest.json pins "
+        f"{resolution.pinned}. The environment is behind or ahead of the pin. Run `uv sync` "
+        f"to rebuild it from the pins."
     )
 
 
@@ -168,30 +164,6 @@ def _pinned_version() -> str:
         f"{MANIFEST} has no exact `{DISTRIBUTION}==` requirement. That pin is what Home "
         f"Assistant installs and what this check reads; it cannot be derived from anything else."
     )
-
-
-def _declared_source() -> Path | None:
-    """Return the checkout `[tool.uv.sources]` points `span-panel-api` at, if it points anywhere.
-
-    `None` is the ordinary CI answer, not an error. The workflow deletes the whole
-    block before installing so that uv resolves from PyPI, then re-runs the suite
-    against a file that no longer has one. Nothing is declared, so nothing is
-    overridden, and site-packages is where the library is supposed to be.
-
-    Relative values resolve against the repository root rather than the working
-    directory, which is what they mean in the file uv reads -- and pytest can be
-    run from anywhere.
-    """
-    document: object = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))
-    if not isinstance(document, dict):
-        return None
-    for key in ("tool", "uv", "sources", DISTRIBUTION):
-        document = document.get(key) if isinstance(document, dict) else None
-    path = document.get("path") if isinstance(document, dict) else None
-    if not isinstance(path, str):
-        return None
-    declared = Path(path)
-    return (declared if declared.is_absolute() else _REPO_ROOT / declared).resolve()
 
 
 def _metadata_origin(installed: Distribution) -> Path:
@@ -236,11 +208,16 @@ def resolve() -> Resolution:
             f"path with no code in it. Run `uv sync`."
         )
 
+    return _resolution_of(installed, Path(imported).resolve())
+
+
+def _resolution_of(installed: Distribution, imported: Path) -> Resolution:
+    """Judge one imported module against the distribution that claims to provide it."""
     metadata_origin = _metadata_origin(installed)
     return Resolution(
-        imported=Path(imported).resolve(),
+        imported=imported,
         metadata_origin=metadata_origin,
-        expected=_declared_source() or metadata_origin,
+        expected=Path(str(installed.locate_file(""))).resolve(),
         installed=installed.version,
         pinned=_pinned_version(),
     )
@@ -288,12 +265,12 @@ _WORKTREE = "/w/span/span-panel-api-security"
 _SITE_PACKAGES = "/w/span/.venv/lib/python3.14/site-packages"
 
 
-def test_the_checkout_at_the_pinned_version_is_the_only_clean_answer() -> None:
-    """Case 1: the module is where the pins point, at the version they pin."""
+def test_the_release_at_the_pinned_version_is_the_only_clean_answer() -> None:
+    """Case 1: the published package, at the version the pins name."""
     resolution = _resolution(
-        imported=f"{_CHECKOUT}/src/span_panel_api/__init__.py",
-        metadata=_CHECKOUT,
-        expected=_CHECKOUT,
+        imported=f"{_SITE_PACKAGES}/span_panel_api/__init__.py",
+        metadata=_SITE_PACKAGES,
+        expected=_SITE_PACKAGES,
         installed="3.1.0",
         pinned="3.1.0",
     )
@@ -301,19 +278,16 @@ def test_the_checkout_at_the_pinned_version_is_the_only_clean_answer() -> None:
     assert verdict(resolution) is Verdict.AS_PINNED
 
 
-def test_the_checkout_at_another_version_is_the_defect_this_file_exists_for() -> None:
+def test_a_release_at_another_version_is_stale() -> None:
     """Case 2: the right location, the wrong content.
 
-    A checkout that has not been re-synced after a pin moves, or one sitting on
-    unreleased work. Nothing else in either repository can see this: the version
-    the environment reports is the checkout's own, so every copy of the pin agrees
-    with it, and the tests pass against a library that is not the one being
-    shipped.
+    An environment that has not been synced since a pin moved. The tests would
+    pass against a library that is not the one being shipped.
     """
     resolution = _resolution(
-        imported=f"{_CHECKOUT}/src/span_panel_api/__init__.py",
-        metadata=_CHECKOUT,
-        expected=_CHECKOUT,
+        imported=f"{_SITE_PACKAGES}/span_panel_api/__init__.py",
+        metadata=_SITE_PACKAGES,
+        expected=_SITE_PACKAGES,
         installed="3.0.1",
         pinned="3.1.0",
     )
@@ -333,11 +307,41 @@ def test_an_editable_worktree_is_an_override_rather_than_a_defect() -> None:
     resolution = _resolution(
         imported=f"{_WORKTREE}/src/span_panel_api/__init__.py",
         metadata=_WORKTREE,
-        expected=_CHECKOUT,
+        expected=_SITE_PACKAGES,
         installed="3.2.0",
         pinned="3.1.0",
     )
 
+    assert verdict(resolution) is Verdict.OVERRIDDEN
+
+
+@pytest.mark.parametrize("ahead", [False, True], ids=["at the pin", "ahead of the pin"])
+def test_a_local_install_is_an_override_whatever_its_version(tmp_path: Path, ahead: bool) -> None:
+    """A local checkout must be reported as one even when it declares the pinned version.
+
+    Built from a real `dist-info` rather than from a `Resolution`, because the
+    expected location is what this is about: derived from the editable install's
+    own record, it would be the checkout itself, and every local install at the
+    pinned version would read as the published release, in CI too. Ahead of the
+    pin is the ordinary state between a library's version bump and its release.
+    """
+    site_packages = tmp_path / "site-packages"
+    checkout = tmp_path / "span-panel-api"
+    version = "9999.0" if ahead else _pinned_version()
+    dist_info = site_packages / f"span_panel_api-{version}.dist-info"
+    dist_info.mkdir(parents=True)
+    (dist_info / "METADATA").write_text(
+        f"Metadata-Version: 2.4\nName: {DISTRIBUTION}\nVersion: {version}\n", encoding="utf-8"
+    )
+    (dist_info / "direct_url.json").write_text(
+        json.dumps({"url": checkout.as_uri(), "dir_info": {"editable": True}}), encoding="utf-8"
+    )
+
+    resolution = _resolution_of(
+        Distribution.at(dist_info), checkout.resolve() / "src/span_panel_api/__init__.py"
+    )
+
+    assert resolution.expected == site_packages.resolve()
     assert verdict(resolution) is Verdict.OVERRIDDEN
 
 
@@ -358,31 +362,12 @@ def test_metadata_describing_one_copy_while_another_runs_is_not_a_pass() -> None
     resolution = _resolution(
         imported=f"{_WORKTREE}/src/span_panel_api/__init__.py",
         metadata=_CHECKOUT,
-        expected=_CHECKOUT,
-        installed="3.1.0",
-        pinned="3.1.0",
-    )
-
-    assert verdict(resolution) is Verdict.INCONSISTENT
-
-
-def test_site_packages_is_the_expected_location_when_nothing_overrides() -> None:
-    """CI: no `[tool.uv.sources]`, so the pins name PyPI and the venv is where it lands.
-
-    The workflow deletes the block before installing. `_declared_source` returns
-    `None` there and the expected location becomes the distribution's own, which
-    makes the check in CI exactly "the pinned version, out of site-packages" --
-    the only correct answer when there is nothing to override with.
-    """
-    resolution = _resolution(
-        imported=f"{_SITE_PACKAGES}/span_panel_api/__init__.py",
-        metadata=_SITE_PACKAGES,
         expected=_SITE_PACKAGES,
         installed="3.1.0",
         pinned="3.1.0",
     )
 
-    assert verdict(resolution) is Verdict.AS_PINNED
+    assert verdict(resolution) is Verdict.INCONSISTENT
 
 
 @pytest.mark.parametrize(
@@ -407,7 +392,7 @@ def test_an_override_fails_in_ci_and_skips_locally(
     resolution = _resolution(
         imported=f"{_WORKTREE}/src/span_panel_api/__init__.py",
         metadata=elsewhere,
-        expected=_CHECKOUT,
+        expected=_SITE_PACKAGES,
         installed="3.1.0",
         pinned="3.1.0",
     )
@@ -429,7 +414,7 @@ def test_an_override_fails_in_ci_and_skips_locally(
         report(resolution)
     assert in_ci.type is pytest.fail.Exception, (
         f"under CI, {outcome.value} must fail rather than {in_ci.typename.lower()}: the "
-        f"workflow deletes [tool.uv.sources] and resolves from PyPI, so no legitimate "
+        f"workflow installs the committed lock, which names PyPI, so no legitimate "
         f"override exists there and a skip is indistinguishable from a pass"
     )
 
@@ -444,7 +429,7 @@ def test_every_message_names_the_paths_it_is_talking_about() -> None:
     resolution = _resolution(
         imported=f"{_WORKTREE}/src/span_panel_api/__init__.py",
         metadata=_CHECKOUT,
-        expected=_CHECKOUT,
+        expected=_SITE_PACKAGES,
         installed="3.0.1",
         pinned="3.1.0",
     )

@@ -1,7 +1,7 @@
 version: 2
 updates:
   # Python dependencies managed by uv
-  - package-ecosystem: "pip"
+  - package-ecosystem: "uv"
     directory: "/"
     schedule:
       interval: "weekly"
@@ -12,8 +12,6 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 1
-    allow:
-      - dependency-type: "all"
     # `ebus-panel-sim` is deliberately in none of these groups. Its data is the
     # reference captures the replay tests read, so its bump can move the expected
     # entity and topology files, and that diff deserves a PR of its own rather
@@ -47,7 +45,7 @@ updates:
       - "python"
     ignore:
       # Bumped by hand with each integration release, together with
-      # manifest.json, so the manifest and the pip pins never drift.
+      # manifest.json, so the manifest and the copies of its pins never drift.
       - dependency-name: "span-panel-api"
       - dependency-name: "span-panel-api-schema-1"
       # Bumped by hand as a pair: each `pytest-homeassistant` release pins the

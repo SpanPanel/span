@@ -58,10 +58,7 @@ jobs:
           echo >> "$GITHUB_STEP_SUMMARY"
 
       - name: Lock from PyPI
-        run: |
-          # Remove local path source overrides so uv resolves from PyPI
-          sed -i '/^\[tool\.uv\.sources\]/,/^$/d' pyproject.toml
-          uv lock
+        run: uv lock
 
       # Pre-releases are allowed for every package, so a red run can come from
       # one that is not Core's. The summary names any the lock resolved. Only a

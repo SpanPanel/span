@@ -26,11 +26,7 @@ jobs:
         run: curl --proto '=https' --tlsv1.2 -LsSf https://github.com/j178/prek/releases/latest/download/prek-installer.sh | sh
 
       - name: Install dependencies
-        run: |
-          # Remove local path source overrides so uv resolves from PyPI
-          sed -i '/^\[tool\.uv\.sources\]/,/^$/d' pyproject.toml
-          uv lock
-          uv sync
+        run: uv sync --locked
 
       - name: Format check with ruff
         run: uv run ruff format --check custom_components/span_panel
