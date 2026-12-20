@@ -7,6 +7,10 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "09:00"
+    # Patch and minor updates merge unreviewed, so wait for a bad release to be caught
+    # first. Security updates are not delayed.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 1
     allow:
       - dependency-type: "all"
@@ -59,6 +63,10 @@ updates:
       interval: "weekly"
       day: "monday"
       time: "09:00"
+    # Patch and minor updates merge unreviewed, so wait for a bad release to be caught
+    # first. Security updates are not delayed.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 1
     reviewers:
       - "cayossarian"

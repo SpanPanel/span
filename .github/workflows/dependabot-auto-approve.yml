@@ -1,7 +1,9 @@
 name: Dependabot Auto-Approve
 
+# `pull_request`, not `pull_request_target`: GitHub blocks the latter by default on
+# public repositories, and a Dependabot run gets the write permission below without it.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -15,19 +17,13 @@ jobs:
     steps:
       - name: Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v3.1.0
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
       # Not `span-panel-api`, for the reason given in dependabot-auto-merge.yml.
       - name: Auto-approve patch and minor updates
         if: ${{ (steps.metadata.outputs.update-type == 'version-update:semver-patch' || steps.metadata.outputs.update-type == 'version-update:semver-minor') && !contains(steps.metadata.outputs.dependency-names, 'span-panel-api') }}
-        uses: hmarr/auto-approve-action@v4
+        uses: hmarr/auto-approve-action@f0939ea97e9205ef24d872e76833fa908a770363 # v4.0.0
         with:
           review-message: "Auto-approved ${{ steps.metadata.outputs.update-type }} update for ${{ steps.metadata.outputs.dependency-names }}"
-
-      - name: Auto-approve GitHub Actions updates
-        if: ${{ steps.metadata.outputs.package-ecosystem == 'github_actions' }}
-        uses: hmarr/auto-approve-action@v4
-        with:
-          review-message: "Auto-approved GitHub Actions update for ${{ steps.metadata.outputs.dependency-names }}"
