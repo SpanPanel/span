@@ -166,8 +166,8 @@ old before it is offered; security updates do not wait. The settings are in `.gi
 
 For an update by hand, change the pin, run `uv lock`, then `uv sync`. Run the install of a local library again afterwards.
 
-`requirements_test.txt` repeats some of these pins for a setup with plain pip. The `sync-dependencies` hook copies only the library's pins into it, and
-Dependabot does not touch it, so carry any other change across by hand.
+`requirements_test.txt` repeats some of these pins for a setup with plain pip. Dependabot updates it together with `pyproject.toml`, and the `sync-dependencies`
+hook copies the library's pins into it. Carry any other pin you change by hand across yourself, such as the Home Assistant pair.
 
 ## Pre-commit Hooks
 
