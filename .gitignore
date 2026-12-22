@@ -11,7 +11,8 @@ xnotes/*
 !.vscode/tasks.json
 .git/
 .direnv/
-docs/
+docs/*
+!docs/dev/
 env/
 .envrc
 .env
