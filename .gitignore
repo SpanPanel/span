@@ -11,11 +11,13 @@ xnotes/*
 !.vscode/tasks.json
 .git/
 .direnv/
-docs/
+docs/*
+!docs/dev/
 env/
 .envrc
 .env
 .deps-installed
+lefthook.yml
 .cursor/*
 .cursorignore
 .cursorindexingignore
