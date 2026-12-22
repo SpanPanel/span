@@ -68,6 +68,13 @@ async def test_no_circuit_name_or_serial_reaches_the_download(
         config_entry=entry,
         suggested_object_id="span_panel_oliver_heater_power",
     )
+    entities.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"span_{serial}_evse_planted_status",
+        config_entry=entry,
+        suggested_object_id="charger_oliver_s_den_status",
+    )
 
     payload = await async_get_config_entry_diagnostics(hass, entry)
 
@@ -75,6 +82,8 @@ async def test_no_circuit_name_or_serial_reaches_the_download(
     assert len(rows) == len(er.async_entries_for_config_entry(entities, entry.entry_id))
     assert rows[f"span_masked-panel_{_GONE}_power"] == "sensor.span_panel_masked_power"
     assert "sensor.masked" in rows.values()
+    charger_row = rows["span_masked-panel_evse_planted_status"]
+    assert charger_row.startswith("sensor.charger_"), "a card named after a renamed circuit device"
     without_the_tree = json.dumps(
         {key: value for key, value in payload.items() if key != "device_tree"}, default=str
     ).casefold()

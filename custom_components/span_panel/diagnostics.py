@@ -176,9 +176,7 @@ def _entity_ids_shown(
         for circuit_id, circuit in snapshot.circuits.items()
     }
     circuit_of_device: dict[str, str] = {}
-    for device in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
-        if not isinstance(device, dr.ChildDeviceEntry):
-            continue
+    for device in dr.async_child_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
         circuit_id = circuit_id_of_device(serial, device)
         if circuit_id is None:
             continue
