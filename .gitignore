@@ -17,6 +17,7 @@ env/
 .envrc
 .env
 .deps-installed
+lefthook.yml
 .cursor/*
 .cursorignore
 .cursorindexingignore
