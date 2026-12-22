@@ -16,6 +16,7 @@ from span_panel_api import shared_meter_groups
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.current_monitor import monitored_circuits
 from custom_components.span_panel.diagnostics import async_get_config_entry_diagnostics
+from custom_components.span_panel.diagnostics_masking import without_serial
 from custom_components.span_panel.helpers import construct_circuit_label, shared_relay_groups
 from custom_components.span_panel.id_builder import build_circuit_unique_id, build_switch_unique_id
 
@@ -111,5 +112,6 @@ async def test_topology_and_diagnostics_carry_the_groups(
         assert row["shared_relay_group"] == relay_of.get(circuit_id), circuit_id
 
     diagnostics = await async_get_config_entry_diagnostics(hass, entry)
-    assert diagnostics["shared_meter_groups"] == meter_groups
-    assert diagnostics["shared_relay_groups"] == relay_groups
+    serial = replayed.serial_number
+    assert diagnostics["shared_meter_groups"] == without_serial(meter_groups, serial)
+    assert diagnostics["shared_relay_groups"] == without_serial(relay_groups, serial)

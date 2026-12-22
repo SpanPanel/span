@@ -38,6 +38,7 @@ from custom_components.span_panel.bess_binding import (
 from custom_components.span_panel.const import BESS_CONNECTED_KEY, DOMAIN
 from custom_components.span_panel.curation import CurationRecord, async_save_record
 from custom_components.span_panel.diagnostics import async_get_config_entry_diagnostics
+from custom_components.span_panel.diagnostics_masking import MASKED_SERIAL
 from custom_components.span_panel.entity_resolver import resolve_circuit_id
 from custom_components.span_panel.extension import (
     battery_subject,
@@ -1256,7 +1257,9 @@ async def test_diagnostics_read_no_other_integration_s_identifier_as_a_card(
     diagnostics = await async_get_config_entry_diagnostics(hass, panel.entry)
 
     shown = {row["entity_id"]: row["unique_id"] for row in diagnostics["entities"]}
-    assert shown[panel.entity_id("binary_sensor", link)] == link
+    assert shown[panel.entity_id("binary_sensor", link)] == link.replace(
+        panel.serial, MASKED_SERIAL
+    )
 
 
 async def test_diagnostics_name_the_one_battery_an_unbound_card_reads(

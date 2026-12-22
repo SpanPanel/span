@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2.4.2] - 12/2026
+
+### Fixed
+
+- **The diagnostics download no longer contains circuit names or the panel's serial number.** Each circuit is shown by the breaker spaces it occupies, such as
+  `Circuit 14-16`, in the device tree, the circuit list and entity IDs alike.
+
 ## [2.4.1] - 12/2026
 
 ### Fixed
