@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
@@ -28,13 +29,23 @@ from .const import (
     PANEL_CA_PENDING,
 )
 from .counter_plausibility import implausible_counters
+from .diagnostics_masking import (
+    MASKED,
+    circuit_labels,
+    has_circuit_id_shape,
+    mask_circuit_entity_id,
+    replace_names,
+    without_serial,
+)
 from .extension import battery_key_of_scope, charger_key_of_scope
 from .helpers import (
+    circuit_device_name,
     has_solar_source,
     identity_digest,
-    outside_meter_label,
     shared_relay_groups,
 )
+from .id_builder import match_circuit_id
+from .naming import panel_label
 from .runtime import SpanPanelConfigEntry, loaded_runtime_data
 from .schema_validation import SchemaFindings
 from .util import (
@@ -42,10 +53,12 @@ from .util import (
     SUB_DEVICE_EVSE,
     battery_key_of_device_identifier,
     charger_key_of_device_identifier,
+    circuit_id_of_device,
 )
 
 if TYPE_CHECKING:
     from .bess_binding import BessBinding, BessBindingMode
+    from .package_rating_manager import PackageRatingsDiagnostics
     from .pv_binding import PvBinding, PvBindingMode
 
 TO_REDACT = {
@@ -101,9 +114,10 @@ def _entity_registry_rows(
     name looks, and that is the one answer that would make an upgrade a defect
     rather than a surprise.
 
-    Safe by construction rather than by redaction, which is the rule this payload
-    is built to: every field is registry bookkeeping. `unique_id` embeds the panel
-    serial, which `panel.serial_number` already carries. An entity on a
+    Every field is registry bookkeeping, and two carry what must not leave.
+    `entity_id` holds a circuit's name, so `_entity_ids_shown` shows its label
+    instead. `unique_id` embeds the panel serial, which `without_serial` replaces
+    over the whole payload. An entity on a
     battery's own card also embeds that card's battery key, which is usually
     the battery's serial, and one on a charger's card the charger's key, its
     serial; each is shown where it appears as the `battery` and `evse` blocks
@@ -111,6 +125,7 @@ def _entity_registry_rows(
     on.
     """
     registry = er.async_get(hass)
+    entity_id_shown = _entity_ids_shown(hass, entry, snapshot)
     cards = _keyed_cards(hass, entry, snapshot)
 
     def unique_id_shown(registry_entry: er.RegistryEntry) -> str:
@@ -124,7 +139,7 @@ def _entity_registry_rows(
     return sorted(
         (
             EntityRow(
-                entity_id=registry_entry.entity_id,
+                entity_id=entity_id_shown(registry_entry),
                 unique_id=unique_id_shown(registry_entry),
                 disabled_by=registry_entry.disabled_by.value
                 if registry_entry.disabled_by
@@ -136,6 +151,81 @@ def _entity_registry_rows(
         ),
         key=lambda row: row["entity_id"],
     )
+
+
+def _entity_ids_shown(
+    hass: HomeAssistant, entry: SpanPanelConfigEntry, snapshot: SpanPanelSnapshot
+) -> Callable[[er.RegistryEntry], str]:
+    """Return how each registry entry's entity id is shown: with no circuit's name in it.
+
+    An entity of a circuit, one the panel no longer reports included, keeps
+    only what is known to be no one's text (`mask_circuit_entity_id`). One on a
+    battery's, an inverter's or a charger's card can be named after the circuit
+    feeding it, so every circuit's name is replaced there. The panel's own
+    entities are named after no circuit, and are shown as they are: replacing
+    names in them would only turn a circuit called "Main" into a false reading.
+    """
+    serial = snapshot.serial_number
+    labels = circuit_labels(snapshot)
+    names: dict[str, dict[str, str]] = {
+        circuit_id: {
+            name: labels[circuit_id] or "Circuit"
+            for name in (circuit.name, circuit_device_name(circuit, circuit_id))
+            if name
+        }
+        for circuit_id, circuit in snapshot.circuits.items()
+    }
+    circuit_of_device: dict[str, str] = {}
+    for device in dr.async_child_entries_for_config_entry(dr.async_get(hass), entry.entry_id):
+        circuit_id = circuit_id_of_device(serial, device)
+        if circuit_id is None:
+            continue
+        circuit_of_device[device.id] = circuit_id
+        for name in (device.name, device.name_by_user):
+            if name:
+                names.setdefault(circuit_id, {}).setdefault(
+                    name, labels.get(circuit_id) or "Circuit"
+                )
+    every_name = {name: label for own in names.values() for name, label in own.items()}
+    panel_name = panel_label(hass, entry)
+    panel_device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, serial), entry.entry_id
+    )
+    panel_device_id = None if panel_device is None else panel_device.id
+    card_prefixes = tuple(
+        f"span_{serial}_{token}_" for token in ("pv", SUB_DEVICE_EVSE, SUB_DEVICE_BESS)
+    )
+
+    def shown(row: er.RegistryEntry) -> str:
+        circuit_id = None if row.device_id is None else circuit_of_device.get(row.device_id)
+        if circuit_id is None and not row.unique_id.startswith(card_prefixes):
+            circuit_id = match_circuit_id(row.unique_id, snapshot.circuits)
+            if circuit_id is None and has_circuit_id_shape(row.unique_id):
+                return mask_circuit_entity_id(row.entity_id, {}, panel_name)
+        if circuit_id is not None:
+            return mask_circuit_entity_id(row.entity_id, names[circuit_id], panel_name)
+        if row.device_id == panel_device_id:
+            return row.entity_id
+        return replace_names(row.entity_id, every_name)
+
+    return shown
+
+
+def _package_ratings(
+    reported: PackageRatingsDiagnostics, labels: Mapping[str, str]
+) -> PackageRatingsDiagnostics:
+    """Return the package ratings with each circuit's name as its label, or masked where the circuit has left the panel."""
+    return {
+        **reported,
+        "packages": {
+            circuit_id: {**row, "label": labels.get(circuit_id, MASKED)}
+            for circuit_id, row in reported["packages"].items()
+        },
+        "unacknowledged": {
+            circuit_id: {**row, "label": labels.get(circuit_id, MASKED)}
+            for circuit_id, row in reported["unacknowledged"].items()
+        },
+    }
 
 
 class DiscoveredRow(TypedDict):
@@ -597,7 +687,7 @@ async def async_get_config_entry_diagnostics(
     """Return diagnostics for a config entry, or why it is not loaded when it has no runtime data."""
     runtime_data = loaded_runtime_data(entry)
     if runtime_data is None:
-        return _not_loaded(entry)
+        return without_serial(_not_loaded(entry), entry.unique_id)
     coordinator = runtime_data.coordinator
     snapshot = coordinator.data
 
@@ -624,12 +714,11 @@ async def async_get_config_entry_diagnostics(
     if snapshot.wlan_link is not None:
         panel_data["wlan_link"] = snapshot.wlan_link
 
+    labels = circuit_labels(snapshot)
     circuit_data: dict[str, dict[str, Any]] = {}
     for circuit_id, circuit in snapshot.circuits.items():
         circuit_data[circuit_id] = {
-            "name": outside_meter_label(circuit_id)
-            if circuit.measures_outside_panel
-            else circuit.name,
+            "name": labels[circuit_id],
             "relay_state": circuit.relay_state,
             "relay_state_target": circuit.relay_state_target,
             "priority": circuit.priority,
@@ -655,7 +744,7 @@ async def async_get_config_entry_diagnostics(
                 "advertised_current_a": evse.advertised_current_a,
             }
 
-    return {
+    payload = {
         "config_entry": async_redact_data(entry.as_dict(), TO_REDACT),
         "panel_ca": _panel_ca(entry),
         "entities": _entity_registry_rows(hass, entry, snapshot),
@@ -669,8 +758,10 @@ async def async_get_config_entry_diagnostics(
         # The package ratings the user copied from the SPAN app, keyed by circuit
         # id as `circuits` is, with the spaces each was copied for, and the ones
         # the rule removed that the notice still lists, none once it is
-        # dismissed. Labels are circuit names, which `circuits` already carries.
-        "package_ratings": coordinator.package_rating_manager.diagnostics(snapshot),
+        # dismissed. Labels are the ones `circuits` carries.
+        "package_ratings": _package_ratings(
+            coordinator.package_rating_manager.diagnostics(snapshot), labels
+        ),
         # Counter readings beyond what the circuit's breaker could ever have
         # passed: shown as published, never used as the dip baseline.
         "implausible_counters": [asdict(row) for row in implausible_counters(snapshot)],
@@ -694,3 +785,4 @@ async def async_get_config_entry_diagnostics(
         # as the adoption block above.
         "adopted_curation": _curation_shown(snapshot, runtime_data.curation.as_dicts()),
     }
+    return without_serial(payload, snapshot.serial_number)

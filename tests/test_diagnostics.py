@@ -59,6 +59,7 @@ from custom_components.span_panel.migrations import (
     CURRENT_CONFIG_MINOR_VERSION,
     CURRENT_CONFIG_VERSION,
 )
+from custom_components.span_panel.diagnostics_masking import MASKED_SERIAL
 from custom_components.span_panel.notices import async_restore
 from custom_components.span_panel.package_rating_manager import PackageRatingManager
 from custom_components.span_panel.pv_binding import PvBinding, StoredPvBinding, resolve
@@ -156,7 +157,7 @@ async def test_config_entry_diagnostics_includes_redacted_runtime_data(
     assert result["config_entry"]["data"][CONF_HOP_PASSPHRASE] == REDACTED
 
     assert result["panel"] == {
-        "serial_number": "sp3-diag-001",
+        "serial_number": MASKED_SERIAL,
         "firmware_version": "spanos3/r202639/03",
         "panel_size": 32,
         "lugs_at_service_entrance": True,
@@ -167,7 +168,7 @@ async def test_config_entry_diagnostics_includes_redacted_runtime_data(
         "wlan_link": False,
     }
     assert result["circuits"]["uuid_kitchen"] == {
-        "name": "Kitchen",
+        "name": "Circuit 5-6",
         "relay_state": "CLOSED",
         "relay_state_target": None,
         "priority": "SOC_THRESHOLD",
@@ -268,7 +269,7 @@ async def test_config_entry_diagnostics_omits_optional_sections_when_unavailable
     result = await async_get_config_entry_diagnostics(hass, entry)
 
     assert result["panel"] == {
-        "serial_number": "sp3-diag-002",
+        "serial_number": MASKED_SERIAL,
         "firmware_version": "spanos3/r202633/02",
         "panel_size": None,
         "lugs_at_service_entrance": True,
@@ -449,7 +450,7 @@ async def test_diagnostics_reports_the_entity_registry(hass: HomeAssistant) -> N
     assert "sensor.span_panel_l1_voltage" in rows
     row = rows["sensor.span_panel_l1_voltage"]
     assert row["disabled_by"] == "integration"
-    assert row["unique_id"] == "span_sp3_diag_003_l1_voltage"
+    assert row["unique_id"] == "span_masked_panel_l1_voltage"
 
 
 async def test_diagnostics_reports_the_stored_curation(hass: HomeAssistant) -> None:
@@ -894,10 +895,10 @@ async def test_diagnostics_report_the_stored_package_ratings_and_the_removals_no
         "panel_describes_breakers": False,
         "service_rating_declaration": "declared",
         "packages": {
-            "uuid_kitchen": {"label": "Kitchen", "package_ratings_a": [20, 20], "spaces": [3], "state": "applies"},
-            "uuid_dryer": {"label": "Dryer", "package_ratings_a": [30, 15], "spaces": [5], "state": "pending"},
+            "uuid_kitchen": {"label": "Circuit 3", "package_ratings_a": [20, 20], "spaces": [3], "state": "applies"},
+            "uuid_dryer": {"label": "Circuit 5", "package_ratings_a": [30, 15], "spaces": [5], "state": "pending"},
             "uuid_heater": {
-                "label": "Heater",
+                "label": "Circuit 9-11",
                 "package_ratings_a": [30, 20],
                 "spaces": [9, 11],
                 "state": "averaged_legs",
@@ -906,7 +907,7 @@ async def test_diagnostics_report_the_stored_package_ratings_and_the_removals_no
         "unacknowledged": {
             "uuid_oven": {
                 "circuit_id": "uuid_oven",
-                "label": "Oven",
+                "label": "Circuit 7",
                 "reason": "panel_rating_changed",
                 "package_ratings_a": [40, 20],
                 "panel_after_a": 45.0,

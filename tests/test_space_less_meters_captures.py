@@ -15,6 +15,7 @@ from pytest_homeassistant.typing import WebSocketGenerator
 from custom_components.span_panel.const import DOMAIN
 from custom_components.span_panel.current_monitor import CurrentMonitor
 from custom_components.span_panel.diagnostics import async_get_config_entry_diagnostics
+from custom_components.span_panel.diagnostics_masking import MASKED_SERIAL
 from custom_components.span_panel.helpers import outside_meter_label
 from custom_components.span_panel.id_builder import (
     build_circuit_unique_id,
@@ -171,6 +172,7 @@ async def test_a_space_less_meter_never_looks_like_a_breaker(
 
         row = topology["circuits"][meter]
         assert (row["always_on"], row["is_never_backup"]) == (None, None)
-        assert diagnostics["circuits"][meter]["name"] == label
+        shown_id = meter.replace(serial, MASKED_SERIAL)
+        assert diagnostics["circuits"][shown_id]["name"] == label
         assert monitor.get_circuit_state(meter) is None
         assert all(meter not in entity_id for entity_id in monitored), monitored
